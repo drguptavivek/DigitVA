@@ -7,10 +7,10 @@ ranked step 1."
 
 ## Start here
 
-Staging runs `19fc01be4` (deployed 2026-11-27, owner go; migrations at
-`a4d7e2c9b1f6`; rollback, the new table is additive:
-`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh c7b1ac797bc4fa4d45a33f6dfb6a85d2c774f54d`;
-backup and checks in `CHANGELOG.md` 2026-11-27). The demo stack runs
+Staging runs `6999aa3fd` (deployed 2026-11-30, owner go; no migrations,
+still at `a4d7e2c9b1f6`; rollback:
+`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 19fc01be4b6b4a5c6f62849daa6a3cd4f1004739`;
+the People & Grants page is unchecked signed in on staging). The demo stack runs
 `eeb8e4815` (`digitva-demo-app:eeb8e4815`, env backup
 `/data/digitva-demo.env.pre-eeb8e4815`). The image carries 0.3.33
 (`android-v0.3.33`, `collect-plus-v0.3.33-plus.1`, web

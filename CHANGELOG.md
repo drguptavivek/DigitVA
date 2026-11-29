@@ -3,9 +3,18 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-11-30
+
+- Staging deployed `6999aa3fd` (owner go; image run 46279665150; backup
+  verified by `deploy-staging.sh`; no migrations; hosted APK checksums
+  unchanged; `/` 200 and `/admin/` redirects to sign-in). Carries the
+  People & Grants drawer (`digitva-t4jb`), the repeat placement answered
+  with the existing worker, and the Standalone SmartVA country dropdown
+  (mobile source only). Rollback to `19fc01be4`.
+
 ## 2026-11-29
 
-- Project Setup People & Grants (`digitva-t4jb`, not deployed). Coding
+- Project Setup People & Grants (`digitva-t4jb`). Coding
   Languages column and an admin-only bulk "Set Coding Languages" (audited
   `coding_languages_changed` per user changed). Edit user side drawer:
   profile with a checkbox language dropdown, email and mobile read-only,

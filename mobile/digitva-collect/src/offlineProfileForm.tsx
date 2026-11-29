@@ -6,6 +6,8 @@ import type { OfflineProfile, StandaloneProfileField } from "./offlineProfile";
 import { radius, spacing } from "./theme";
 import { Button, Card, ChoiceRow, FieldLabel, Separator, TextField, TextLink, useUiStyles } from "./ui";
 import { formatWhen } from "./ui/interviewRows";
+import { Select } from "./ui/Select";
+import { SMARTVA_COUNTRIES } from "./smartvaCountries";
 
 type Sex = NonNullable<OfflineProfile["sex"]>;
 type Level = NonNullable<OfflineProfile["hiv_mortality"]>;
@@ -179,7 +181,18 @@ export function OfflineProfileForm({
     <View style={{ gap: spacing.md }}>
       <Card label={t("offlineProfileSectionProfile")}>
         <Field label={t("offlineProfileName")} value={draft.name} onChange={(value) => update("name", value)} />
-        <Field label={t("offlineProfileCountry")} value={draft.country} onChange={(value) => update("country", value)} />
+        <FieldLabel label={t("offlineProfileCountry")} required />
+        <Select
+          label={t("offlineProfileCountry")}
+          placeholder={t("offlineProfileCountry")}
+          testID="profile-country"
+          searchable
+          searchLabel={t("offlineProfileCountry")}
+          // An older profile may hold free text: keep it selectable so saving does not drop it.
+          options={(SMARTVA_COUNTRIES.includes(draft.country) || !draft.country ? SMARTVA_COUNTRIES : [draft.country, ...SMARTVA_COUNTRIES]).map((code) => ({ value: code, label: code }))}
+          value={draft.country}
+          onChange={(value) => update("country", value)}
+        />
         {allRequired ? null : (
           <TextLink
             label={t(optionalOpen ? "offlineProfileHideOptional" : "offlineProfileShowOptional")}

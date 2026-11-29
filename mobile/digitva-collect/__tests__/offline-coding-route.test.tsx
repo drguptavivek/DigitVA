@@ -1013,7 +1013,7 @@ describe("the offline profile screen", () => {
     expect(inputs.find((node) => node.props.accessibilityLabel === "offlineProfileName")?.props.value).toBe("Saved Coder");
     expect(inputs.find((node) => node.props.accessibilityLabel === "offlineProfileAge")?.props.value).toBe("41");
     expect(inputs.map((node) => node.props.accessibilityLabel)).toEqual([
-      "offlineProfileName", "offlineProfileCountry", "offlineProfileAge", "offlineProfileDesignation",
+      "offlineProfileName", "offlineProfileAge", "offlineProfileDesignation",
       "offlineProfileFacility", "offlineProfileState", "offlineProfileOrgCode",
     ]);
     const name = inputs.find((node) => node.props.accessibilityLabel === "offlineProfileName")!;

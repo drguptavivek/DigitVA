@@ -710,6 +710,25 @@ def _may_place_at(raw_unit_id):
     )))
 
 
+
+def _refuse_repeat_placement(project_id, user, p):
+    """A repeated submit (double click, a retry after an error) must not place
+    one person twice at the same unit with the same cadre. The account row is
+    locked first, so two concurrent requests cannot both pass the check."""
+    from app.models import MasOrgUnitWorker
+
+    try:
+        unit_id, cadre_id = uuid.UUID(str(p.get("org_unit_id"))), uuid.UUID(str(p.get("cadre_id")))
+    except ValueError:
+        return  # create_worker refuses a bad unit or cadre with its own message
+    db.session.execute(sa.select(VaUsers.user_id).where(VaUsers.user_id == user.user_id).with_for_update())
+    W = MasOrgUnitWorker
+    if db.session.scalar(sa.select(sa.exists().where(
+        W.project_id == project_id, W.user_id == user.user_id, W.org_unit_id == unit_id,
+        W.cadre_id == cadre_id, W.is_active.is_(True),
+    ))):
+        raise org.OrganizationError(f"{user.name or 'This person'} is already placed at this unit with this cadre.")
+
 @admin.post(f"{_API}/workers")
 @role_required("admin", "project_pi", "data_manager")
 def admin_org_create_worker(project_id):
@@ -756,6 +775,7 @@ def admin_org_create_worker(project_id):
         linked, email, phone, _mobile = _worker_identity(p)
         if linked:
             org.require_on_project_roster(project_id, [linked.user_id], actor=current_user)
+            _refuse_repeat_placement(project_id, linked, p)
         defaults = _worker_default_roles(project_id, p)
         # An existing email/mobile resolves to the account even when the
         # roster payload does not carry the internal user UUID.
@@ -1518,35 +1538,57 @@ def _roster_person(project_id, user_id):
     )
 
 
-def _panel_grants(user_id):
-    """The person's active grants in the projects the caller manages
-    (``authz.roster_project_ids``; every project for an admin)."""
+def _panel_grants(project_id, user_id, status=VaStatuses.active):
+    """The person's grants of *status* in *project_id* only (owner
+    2026-11-29): the panel is one person in one project, so other projects'
+    grants are not listed, for an admin too. The roster gate already checked
+    the caller manages *project_id*. Inactive (past) grants come newest
+    change first, at most ``_PANEL_LIMIT``; ``updated_at`` is when the grant
+    last changed, for a past grant when it was removed."""
     from app.models import VaProjectSites
     from app.services.grant_queries import (
         _grant_org_unit_columns,
         _grant_project_id_expression,
         _grant_site_id_expression,
     )
-    from app.services import authz
-
     G = VaUserAccessGrants
     project_expr = _grant_project_id_expression()
     stmt = (
-        sa.select(G.grant_id, G.role, G.scope_type, project_expr.label("project_id"),
+        sa.select(G.grant_id, G.role, G.scope_type, G.grant_updated_at, project_expr.label("project_id"),
                   _grant_site_id_expression().label("site_id"), *_grant_org_unit_columns())
         .outerjoin(VaProjectSites, VaProjectSites.project_site_id == G.project_site_id)
-        .where(G.user_id == user_id, G.grant_status == VaStatuses.active)
-        .order_by(project_expr, G.role)
+        .where(G.user_id == user_id, G.grant_status == status, project_expr == project_id)
+        .order_by(G.role if status == VaStatuses.active else G.grant_updated_at.desc())
     )
-    grants = authz.resolve_grants(current_user)
-    if not grants.is_admin:
-        stmt = stmt.where(project_expr.in_(sorted(authz.roster_project_ids(grants))))
+    if status != VaStatuses.active:
+        stmt = stmt.limit(_PANEL_LIMIT)
     return [
         {"grant_id": str(r.grant_id), "role": r.role.value, "scope_type": r.scope_type.value,
          "project_id": r.project_id, "site_id": r.site_id, "unit_code": r.resolved_unit_code,
-         "unit_name": r.resolved_unit_name, "cadre_code": r.resolved_cadre_code}
+         "unit_name": r.resolved_unit_name, "cadre_code": r.resolved_cadre_code,
+         "updated_at": r.grant_updated_at.isoformat() if r.grant_updated_at else None}
         for r in db.session.execute(stmt).all()
     ]
+
+
+def _panel_placements(project_id, user_id):
+    """The person's worker placements in *project_id* (unit, level, cadre),
+    active first; one query."""
+    from app.models import MasCadre, MasOrgLevel, MasOrgUnitWorker
+
+    W = MasOrgUnitWorker
+    rows = db.session.execute(
+        sa.select(MasOrgUnit.unit_code, MasOrgUnit.unit_name, MasOrgLevel.level_name,
+                  MasCadre.cadre_code, MasCadre.cadre_name, W.is_active)
+        .join(MasOrgUnit, MasOrgUnit.org_unit_id == W.org_unit_id)
+        .join(MasOrgLevel, MasOrgLevel.org_level_id == MasOrgUnit.org_level_id)
+        .join(MasCadre, MasCadre.cadre_id == W.cadre_id)
+        .where(W.project_id == project_id, W.user_id == user_id)
+        .order_by(W.is_active.desc(), MasOrgUnit.path)
+    ).all()
+    return [{"unit_code": r.unit_code, "unit_name": r.unit_name, "level_name": r.level_name,
+             "cadre_code": r.cadre_code, "cadre_name": r.cadre_name, "is_active": bool(r.is_active)}
+            for r in rows]
 
 
 def _panel_activity(project_id, user_id):
@@ -1603,12 +1645,12 @@ def admin_project_user_panel(project_id, target_user_id):
 
     may_edit = mobile.may_edit_account(current_user, user.user_id, project_id)
     target_admin = user.is_admin()
-    phones = [{k: d[k] for k in ("name", "platform", "app_version", "enrolled_at", "last_seen_at")}
+    phones = [{k: d[k] for k in ("device_id", "name", "platform", "app_version", "enrolled_at", "last_seen_at")}
               for d in list_account_devices(user.user_id)]
     body = {
         "user": {
             "user_id": str(user.user_id), "name": user.name, "email": user.email,
-            "email_verified": bool(user.email_verified), "phone": user.phone,
+            "email_verified": bool(user.email_verified), "phone": user.phone or user.mobile_login,
             "mobile_only": user.is_mobile_only, "is_active": user.is_active, "is_admin": target_admin,
             "year_of_birth": user.year_of_birth,
             "age": (datetime.now(UTC).year - user.year_of_birth) if user.year_of_birth else None,
@@ -1617,7 +1659,12 @@ def admin_project_user_panel(project_id, target_user_id):
         "may_edit_account": may_edit,
         "may_issue_code": user.is_active and mobile.may_issue_code_in_project(current_user, user.user_id, project_id),
         "may_remove": user.user_id != current_user.user_id and (current_user.is_admin() or not target_admin),
-        "grants": _panel_grants(user.user_id),
+        "grants": _panel_grants(project_id, user.user_id),
+        "past_grants": _panel_grants(project_id, user.user_id, status=VaStatuses.deactive),
+        "placements": _panel_placements(project_id, user.user_id),
+        "project": {"project_id": project_id,
+                    "project_name": db.session.scalar(
+                        sa.select(VaProjectMaster.project_name).where(VaProjectMaster.project_id == project_id))},
         "phones": phones,
         "activity": _panel_activity(project_id, user.user_id),
     }

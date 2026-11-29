@@ -216,6 +216,35 @@ class BulkApplyOperationsCharacterizationTests(BaseTestCase):
                 )
                 self.assertEqual(self.u1.user_status, before)
 
+    def test_set_languages_replaces_profile_languages_admin_only(self):
+        from app.models.mas_languages import MasLanguages
+
+        for code in ("english", "hindi"):
+            if db.session.get(MasLanguages, code) is None:
+                db.session.add(MasLanguages(language_code=code, language_name=code.title(), is_active=True))
+        db.session.flush()
+        self.u2.vacode_language = ["english"]
+        db.session.flush()
+        summary, grants = self._apply([self.u2, self.u3], "set_languages", "bogus",
+                                      languages=["hindi", "english", "hindi"])
+        self.assertEqual(sorted(self.u2.vacode_language), ["english", "hindi"])
+        self.assertEqual(sorted(self.u3.vacode_language), ["english", "hindi"])
+        self.assertEqual(summary["accounts_updated"], 2)
+        self.assertEqual(grants, [])
+        from app.models import AuthSecurityEvent
+        events = db.session.scalars(sa.select(AuthSecurityEvent).where(
+            AuthSecurityEvent.event_type == "coding_languages_changed",
+            AuthSecurityEvent.user_id == self.u2.user_id)).all()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].detail["old"], ["english"])
+        with self.assertRaises(org.OrganizationError):
+            self._apply([self.u2], "set_languages", languages=["klingon"])
+        with self.assertRaises(org.OrganizationError):
+            self._apply([self.u2], "set_languages", languages=[])
+        with self.assertRaises(org.OrganizationError):
+            self._apply([self.u1], "set_languages", actor=self.u1, languages=["english"])
+        self.assertEqual(sorted(self.u2.vacode_language), ["english", "hindi"])
+
     # -- ordering of writes and audit rows --------------------------------
 
     def _record_writes(self, fn):

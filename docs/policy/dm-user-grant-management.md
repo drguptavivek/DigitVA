@@ -3,7 +3,7 @@ title: Data-Manager User and Grant Management Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-17
+last_updated: 2026-11-29
 ---
 
 # Data-Manager User and Grant Management Policy
@@ -316,9 +316,9 @@ for accounts.
 
 - Profile: name, age (from `year_of_birth`), sex, languages
   (`vacode_language`); contacts as the roster grid already shows them.
-- Effective grants: the person's active grants in the projects the viewer
-  manages (`authz.roster_project_ids`; every project for an admin). Grants in
-  other projects are neither listed nor counted.
+- Effective grants: the person's active grants in this project only, for an
+  admin too (owner 2026-11-29, replacing "every project the viewer
+  manages"). Grants in other projects are neither listed nor counted.
 - Phones: `device_auth_service.list_account_devices` (label, model, last
   seen, signed in or not). No tokens, keys or device secrets.
 - Activity: the person's submission actions in this project
@@ -381,6 +381,26 @@ shared with other projects.
   or deleted. The revoke reaches the phone through `access_changed`, and
   unsent work on the phone is not deleted. Audited as `removed_from_project`
   with the project id and counts.
+
+**Drawer (owner 2026-11-29).** Project Setup "All Users" opens the same
+panel as a side drawer from each row's Edit, shows the project code and
+name, and shows email and mobile read-only. On top of the page it offers,
+all through endpoints that already enforce their own rules:
+
+- Placement: the grid's Place / Edit / Remove editor (cadres offered are the
+  ones defined at the unit's level; a move replaces unit roles as in
+  "Placement changes replace unit roles"). Placing a person again at a unit
+  and cadre they already hold is refused, so a repeated submit adds no
+  second worker.
+- Grants: Remove on each active grant, and a folded "Past grants" list (this
+  project's inactive grants, newest change first, at most 100) with
+  Reactivate. Both use the grant toggle (admin or data-management route, as
+  the grid) with `expected_status`, so a stale drawer's click is refused
+  (409) instead of the opposite change. The standalone page stays read-only.
+- Phones: Sign out (only this person's sessions on that phone end; its data
+  stays: `DELETE /api/v1/users/<id>/devices/<device>`) or Revoke (Retired /
+  Lost or stolen: the Users page's per-person revoke and its shared-phone
+  rule).
 
 Data managers get no account-level power here: no deactivation, no email
 change beyond the existing creator rule, no admin flag.

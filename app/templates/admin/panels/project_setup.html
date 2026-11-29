@@ -380,7 +380,8 @@
           <div class="tab-pane fade show active" id="setup-people-pane-grid" role="tabpanel">
             <style>
               /* Roster full screen: covers the window, scrolls inside; Esc or the button restores it. */
-              #setup-ug-card.ug-fullscreen { position: fixed; inset: 0; z-index: 1060; margin: 0 !important; border-radius: 0; overflow: auto; background: var(--bs-body-bg); }
+              #panel-project-setup .form-check-input:not(:checked) { border-color: var(--bs-secondary-color, #6c757d); }
+              #setup-ug-card.ug-fullscreen { position: fixed; inset: 0; z-index: 1035; margin: 0 !important; border-radius: 0; overflow: auto; background: var(--bs-body-bg); }
             </style>
             <div class="card mb-3 border-primary-subtle" id="setup-ug-card">
               <div class="card-body p-3 small">
@@ -393,9 +394,6 @@
                     {% if is_org and not roster_only %}
                     <button type="button" class="btn btn-sm btn-outline-primary" data-open-in-place="org-worker-add-btn" data-jump-section="structure" data-jump-org-tab="workers">
                       <i class="fa-solid fa-user-plus me-1"></i>Enrol Worker / App QR
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-primary" data-open-in-place="org-worker-app-qr-btn" data-jump-section="structure" data-jump-org-tab="workers" title="Generate a project device enrolment QR code for the DigitVA app">
-                      <i class="fa-solid fa-qrcode me-1"></i>Project App QR
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-jump-section="structure" data-jump-org-tab="mentoring">
                       <i class="fa-solid fa-building-columns me-1"></i>Mentoring Scientists
@@ -449,16 +447,15 @@
                   <div class="col-md-4">
                     <select id="setup-ug-filter" class="form-select form-select-sm" aria-label="Filter users by role or PII tier">
                       <option value="">All users in project</option>
-                      <option value="pii">🔴 Tier 3: Users WITH PII access (Inside Health System)</option>
-                      <option value="non_pii">🟢 Tier 1 &amp; 2: Users with Non-PII (Blinded) access only</option>
-                      <option value="coder_non_pii">🩺 Coders (Tier 1/2 Non-PII — Blinded Name &amp; Reg IDs)</option>
-                      <option value="coder_pii">🩺🔑 Coders (Tier 3 In-System — Sees Name &amp; Reg IDs)</option>
-                      <option value="reviewer">📋 Reviewers (QA / Adjudication)</option>
-                      <option value="in_charge">🏥 In-charge / Project PI</option>
-                      <option value="field">📱 Field Collectors (Interviewer / Supervisor / Death Reporter)</option>
-                      <option value="multi_unit">🔀 Multi-unit / Cross-tree users (&gt;1 unit)</option>
-                      {% if is_org %}<option value="no_unit">🚫 No unit assigned (project-level grants only)</option>{% endif %}
-                      <option value="inactive">⏸ Inactive user accounts</option>
+                      <option value="pii">Tier 3: Users WITH PII access (Inside Health System)</option>
+                      <option value="non_pii">Tier 1 &amp; 2: Users with Non-PII (Blinded) access only</option>
+                      <option value="coder_non_pii">Coders (Tier 1/2 Non-PII — Blinded Name &amp; Reg IDs)</option>
+                      <option value="coder_pii">Coders (Tier 3 In-System — Sees Name &amp; Reg IDs)</option>
+                      <option value="reviewer">Reviewers (QA / Adjudication)</option>
+                      <option value="in_charge">In-charge / Project PI</option>
+                      <option value="field">Field Collectors (Interviewer / Supervisor / Death Reporter)</option>
+                      <option value="multi_unit">Multi-unit / Cross-tree users (&gt;1 unit)</option>
+                      {% if is_org %}<option value="no_unit">No unit assigned (project-level grants only)</option>{% endif %}
                     </select>
                   </div>
                   <div class="col-md-4">
@@ -486,7 +483,14 @@
                       <option value="none">No grant</option>
                     </select>
                   </div>
-                  <div class="col-md-8">
+                  <div class="col-md-3">
+                    <select id="setup-ug-status" class="form-select form-select-sm" aria-label="Filter users by account status">
+                      <option value="">All accounts</option>
+                      <option value="active">Active accounts only</option>
+                      <option value="inactive">Inactive accounts only</option>
+                    </select>
+                  </div>
+                  <div class="col-md-5">
                     <div class="input-group input-group-sm">
                       <span class="input-group-text" title="Account created between these dates (inclusive)">Account created</span>
                       <input type="date" id="setup-ug-created-from" class="form-control" aria-label="Account created on or after">
@@ -540,26 +544,36 @@
                           {% endif %}
                         </optgroup>
                         <optgroup label="Revoke Roles / Account Status">
-                          <option value="revoke_coder">&minus; Revoke Coding Roles at Target Scope</option>
-                          <option value="revoke_all">&minus; Revoke ALL Grants in Project</option>
+                          <option value="revoke_coder">Revoke Coding Roles at Target Scope</option>
+                          <option value="revoke_all">Revoke ALL Grants in Project</option>
                           {% if current_user.is_admin() %}
-                          <option value="activate_users">&check; Activate Selected User Accounts</option>
-                          <option value="deactivate_users">&#9208; Deactivate Selected User Accounts</option>
+                          <option value="activate_users">Activate Selected User Accounts</option>
+                          <option value="deactivate_users">Deactivate Selected User Accounts</option>
+                          <option value="set_languages">Set Coding Languages for Selected Users</option>
                           {% endif %}
                         </optgroup>
                       </select>
+                    </div>
+                    <div class="col-12 col-md-4 d-none" id="setup-ug-lang-col">
+                      <label class="form-label small fw-semibold mb-0 text-muted" for="setup-ug-bulk-langs-btn" style="font-size:0.7rem;">2. Coding languages, pick one or more (replaces each user's profile languages)</label>
+                      <div class="dropdown" id="setup-ug-bulk-langs">
+                        <button type="button" class="form-select form-select-sm text-start text-truncate text-muted" id="setup-ug-bulk-langs-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">Select languages…</button>
+                        <div class="dropdown-menu w-100 px-2 py-1" style="max-height:16rem;overflow-y:auto;">
+                          {% for l in available_languages %}<label class="dropdown-item form-check d-flex align-items-center gap-2 mb-0 px-2 rounded"><input class="form-check-input m-0" type="checkbox" value="{{ l.code }}" data-name="{{ l.name }}"><span>{{ l.name }}</span></label>{% endfor %}
+                        </div>
+                      </div>
                     </div>
                     <div class="col-12 col-md-4" id="setup-ug-scope-col">
                       <label class="form-label small fw-semibold mb-0 text-muted" for="setup-ug-bulk-scope" style="font-size:0.7rem;">2. Target Unit Scope (Single or Multi-Unit)</label>
                       <select id="setup-ug-bulk-scope" class="form-select form-select-sm">
                         {% if is_org %}
-                        <option value="own">🏠 Each user's own home unit</option>
-                        <option value="cross_level">🔀 Cross-tree: All OTHER units at user's level (exclude own)</option>
-                        <option value="all_user_level">🏥 All units at user's level (own + cross-tree)</option>
-                        <option value="custom">☑️ Pick specific unit(s)…</option>
-                        <option value="project">🌐 Project-wide</option>
+                        <option value="own">Each user's own home unit</option>
+                        <option value="cross_level">Cross-tree: All OTHER units at user's level (exclude own)</option>
+                        <option value="all_user_level">All units at user's level (own + cross-tree)</option>
+                        <option value="custom">Pick specific unit(s)…</option>
+                        <option value="project">Project-wide</option>
                         {% else %}
-                        <option value="project">🌐 Project-wide</option>
+                        <option value="project">Project-wide</option>
                         {% endif %}
                       </select>
                     </div>
@@ -584,6 +598,19 @@
                   <div class="text-muted small py-2">Loading project users…</div>
                 </div>
                 <div id="setup-ug-matrix-wrap" class="table-responsive d-none"></div>
+                <div class="offcanvas offcanvas-end" tabindex="-1" id="setup-ug-edit-drawer" aria-labelledby="person-name" style="width:min(36rem,100vw);">
+                  <div class="offcanvas-body small" id="setup-ug-edit-root"
+                       data-project-id="{{ project.project_id }}" data-user-id=""
+                       data-timezone="{{ current_user.timezone or 'UTC' }}" data-roster-url="">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                      <h5 class="mb-0" id="person-name">Edit user</h5>
+                      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                    </div>
+                    <div id="person-msg" class="d-none mb-2" role="status"></div>
+                    <div id="person-body"></div>
+                  </div>
+                </div>
+                <script src="{{ url_for('static', filename='js/admin/project_person.js') }}?v={{ config.STATIC_ASSET_VERSION|urlencode }}"></script>
               </div>
             </div>
           </div>
@@ -1295,23 +1322,26 @@
     if (!sel || grid.structure_mode !== 'organization') return;
     var keep = sel.value || 'own';
     var levelOpts = (grid.levels || []).map(function (lv) {
-      return '<option value="level:' + esc(lv.org_level_id) + '">🏥 All units at Level: ' + esc(lv.level_name) + ' (' + esc(lv.level_code) + ')</option>';
+      return '<option value="level:' + esc(lv.org_level_id) + '">All units at Level: ' + esc(lv.level_name) + ' (' + esc(lv.level_code) + ')</option>';
     }).join('');
-    sel.innerHTML = '<option value="own">🏠 Each user\'s own home unit</option>'
-      + '<option value="cross_level">🔀 Cross-tree: All OTHER units at user\'s level (exclude own)</option>'
-      + '<option value="all_user_level">🏥 All units at user\'s level (own + cross-tree)</option>'
+    sel.innerHTML = '<option value="own">Each user\'s own home unit</option>'
+      + '<option value="cross_level">Cross-tree: All OTHER units at user\'s level (exclude own)</option>'
+      + '<option value="all_user_level">All units at user\'s level (own + cross-tree)</option>'
       + levelOpts
-      + '<option value="custom">☑️ Pick specific unit(s)…</option>'
-      + '<option value="project">🌐 Project-wide</option>';
+      + '<option value="custom">Pick specific unit(s)…</option>'
+      + '<option value="project">Project-wide</option>';
     if (sel.querySelector('option[value="' + CSS.escape(keep) + '"]')) sel.value = keep;
 
     // Populate custom unit checkboxes
     var customList = document.getElementById('setup-ug-custom-units-list');
     var levelBtns = document.getElementById('setup-ug-custom-level-btns');
     if (customList) {
+      // A reload (after any grant change) keeps the units already ticked.
+      var ticked = {};
+      customList.querySelectorAll('.ug-custom-unit-cb:checked').forEach(function (cb) { ticked[cb.value] = true; });
       customList.innerHTML = (grid.units || []).map(function (u) {
         return '<label class="form-check form-check-inline mb-0 small text-nowrap">'
-          + '<input type="checkbox" class="form-check-input ug-custom-unit-cb" value="' + esc(u.org_unit_id) + '" data-level="' + esc(u.org_level_id) + '"> '
+          + '<input type="checkbox" class="form-check-input ug-custom-unit-cb" value="' + esc(u.org_unit_id) + '" data-level="' + esc(u.org_level_id) + '"' + (ticked[u.org_unit_id] ? ' checked' : '') + '> '
           + '<code>' + esc(u.unit_code) + '</code> <span class="text-muted">' + esc(u.unit_name) + ' (' + esc(u.level_code) + ')</span>'
           + '</label>';
       }).join('') || '<span class="text-muted small">No active units in this project yet.</span>';
@@ -1379,7 +1409,9 @@
       if (flt === 'multi_unit' && (u.distinct_unit_count || 0) <= 1) return false;
       // No active unit grant: Tier 1 on a tree project, and free to file under any unit.
       if (flt === 'no_unit' && (u.distinct_unit_count || 0) > 0) return false;
-      if (flt === 'inactive' && u.is_active) return false;
+      var status = document.getElementById('setup-ug-status').value || '';
+      if (status === 'active' && !u.is_active) return false;
+      if (status === 'inactive' && u.is_active) return false;
       if (!q) return true;
       var hay = [
         u.name, u.email, u.phone,
@@ -1443,6 +1475,27 @@
   // checks as the Access Grants panel), so it is logged and can be turned back on there.
   // Confirmed inline, not with window.confirm: embedded browsers can dismiss that dialog
   // silently, and the x then did nothing (owner, 2026-11-16).
+  // Inline Yes / No next to *btn* (window.confirm is dismissed silently in
+  // embedded browsers). False until Yes, which runs *again* to redo the
+  // action with the confirmation set; true on that second pass.
+  function ugConfirmed(btn, question, again) {
+    if (btn.dataset.confirmed) { delete btn.dataset.confirmed; return true; }
+    if (btn.dataset.confirming) return false;
+    btn.dataset.confirming = '1';
+    var ask = document.createElement('span');
+    ask.className = 'd-inline-flex flex-wrap align-items-center gap-1 ms-1';
+    var q = document.createElement('span'); q.className = 'small'; q.textContent = question;
+    var yes = document.createElement('button'); yes.type = 'button'; yes.className = 'btn btn-sm btn-danger py-0 px-1'; yes.style.fontSize = '0.7rem'; yes.textContent = 'Yes';
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn-sm btn-outline-secondary py-0 px-1'; no.style.fontSize = '0.7rem'; no.textContent = 'No';
+    ask.appendChild(q); ask.appendChild(yes); ask.appendChild(no);
+    btn.style.display = 'none';
+    btn.insertAdjacentElement('afterend', ask);
+    function close() { ask.remove(); btn.style.display = ''; delete btn.dataset.confirming; }
+    no.addEventListener('click', close);
+    yes.addEventListener('click', function () { close(); btn.dataset.confirmed = '1'; again(); });
+    yes.focus();
+    return false;
+  }
   function ugRemoveGrant(btn) {
     if (btn.dataset.confirming) return;
     btn.dataset.confirming = '1';
@@ -1461,12 +1514,15 @@
   function ugDeactivateGrant(btn, ask) {
     btn.disabled = true;
     var toggleBase = UG_GRANTS_VIA_ADMIN ? '/admin/api/access-grants/' : '/data-management/api/access-grants/';
-    fetch(toggleBase + encodeURIComponent(btn.getAttribute('data-grant-id')) + '/toggle', { method: 'POST', headers: csrfHeaders() })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+    // expected_status: a grant already removed elsewhere is refused (409), not turned back on.
+    fetch(toggleBase + encodeURIComponent(btn.getAttribute('data-grant-id')) + '/toggle',
+          { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ expected_status: 'active' }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
       .then(function (res) {
         if (!res.ok || res.data.status !== 'deactive') {
           btn.disabled = false; ask.remove(); btn.style.display = ''; delete btn.dataset.confirming;
           ugShowMsg('danger', (res.data && res.data.error) || 'Could not remove the grant.');
+          if (res.status === 409) loadUsersGrid();
           return;
         }
         ugShowMsg('success', 'Grant removed.');
@@ -1484,12 +1540,29 @@
     }
     return pw
       ? '<div><span class="badge text-bg-light border text-dark">' + esc(pw.cadre_code) + '</span>'
-        + (pw.is_active === false ? ' <span class="badge text-bg-secondary">inactive</span>' : '') + '</div>'
-        + '<div>at <strong title="' + esc(pw.unit_code) + '">' + esc(pw.unit_name || pw.unit_code) + '</strong></div>'
-        + '<button type="button" class="btn btn-sm btn-link p-0 ug-place-edit" aria-label="' + esc('Edit unit and cadre of ' + u.name) + '"><i class="fa-solid fa-pen me-1"></i>Edit</button>'
-        + (pw.is_active === false ? '' : ' · <button type="button" class="btn btn-sm btn-link p-0 text-danger ug-place-remove" data-uid="' + esc(u.user_id) + '" aria-label="' + esc('Remove placement of ' + u.name) + '"><i class="fa-solid fa-xmark me-1"></i>Remove</button>')
+        + (pw.is_active === false ? ' <span class="badge text-bg-secondary">inactive</span>' : '')
+        + ' at <strong title="' + esc(pw.unit_code) + '">' + esc(pw.unit_name || pw.unit_code) + '</strong></div>'
+        + '<div class="small text-nowrap"><button type="button" class="btn btn-sm btn-link p-0 ug-place-edit" aria-label="' + esc('Edit unit and cadre of ' + u.name) + '"><i class="fa-solid fa-pen me-1"></i>Edit</button>'
+        + (pw.is_active === false ? '' : ' · <button type="button" class="btn btn-sm btn-link p-0 text-danger ug-place-remove" data-uid="' + esc(u.user_id) + '" aria-label="' + esc('Remove placement of ' + u.name) + '"><i class="fa-solid fa-xmark me-1"></i>Remove</button>') + '</div>'
       : '<span class="text-muted">Not placed in a unit</span><br>'
         + '<button type="button" class="btn btn-sm btn-outline-primary py-0 mt-1 ug-place-edit" aria-label="' + esc('Place ' + u.name + ' in a unit') + '"><i class="fa-solid fa-location-dot me-1"></i>Place</button>';
+  }
+  // The drawer's one-line placement: cadre, its name and the unit, then the
+  // same Place / Edit / Remove controls the grid cell binds (ugBindPlaceCell).
+  function ugDrawerPlacementHtml(u) {
+    var pw = u.primary_worker;
+    if (!pw) {
+      return '<div class="d-flex flex-wrap align-items-center gap-2"><span class="text-muted">Not placed in a unit</span>'
+        + '<button type="button" class="btn btn-sm btn-outline-primary py-0 ug-place-edit"><i class="fa-solid fa-location-dot me-1"></i>Place</button></div>';
+    }
+    var cadre = (_ugData.cadres || []).find(function (c) { return c.cadre_id === pw.cadre_id; });
+    return '<div class="d-flex flex-wrap align-items-center gap-2">'
+      + '<span class="badge text-bg-light border text-dark">' + esc(pw.cadre_code) + '</span>'
+      + '<span>' + (cadre ? esc(cadre.cadre_name) + ' at ' : 'at ') + '<strong>' + esc(pw.unit_code + (pw.unit_name ? ' · ' + pw.unit_name : '')) + '</strong></span>'
+      + (pw.is_active === false ? '<span class="badge text-bg-secondary">inactive</span>' : '')
+      + '<span class="ms-auto text-nowrap"><button type="button" class="btn btn-sm btn-link p-0 ug-place-edit"><i class="fa-solid fa-pen me-1"></i>Edit</button>'
+      + (pw.is_active === false ? '' : ' · <button type="button" class="btn btn-sm btn-link p-0 text-danger ug-place-remove" data-uid="' + esc(u.user_id) + '"><i class="fa-solid fa-xmark me-1"></i>Remove</button>')
+      + '</span></div>';
   }
   function ugCadresAtLevel(levelId) {
     var byId = {};
@@ -1498,11 +1571,14 @@
       return lc.org_level_id === levelId && lc.is_active !== false && byId[lc.cadre_id] && byId[lc.cadre_id].is_active !== false;
     }).map(function (lc) { return { cadre_id: lc.cadre_id, cadre_code: lc.cadre_code, cadre_name: byId[lc.cadre_id].cadre_name, default_roles: lc.default_roles || [] }; });
   }
-  function ugBindPlaceCell(cell) {
+  // *after* (optional) runs instead of a plain grid reload once a placement is
+  // saved or removed: the Edit user drawer passes one to reload itself too.
+  function ugBindPlaceCell(cell, after) {
+    if (typeof after !== 'function') after = null;
     var edit = cell.querySelector('.ug-place-edit');
-    if (edit) edit.addEventListener('click', function () { ugOpenPlacementEditor(cell); });
+    if (edit) edit.addEventListener('click', function () { ugOpenPlacementEditor(cell, after); });
     var rm = cell.querySelector('.ug-place-remove');
-    if (rm) rm.addEventListener('click', function () { ugRemovePlacement(rm); });
+    if (rm) rm.addEventListener('click', function () { ugRemovePlacement(rm, after); });
   }
   // "Revoked: coder at PHC1; granted: interviewer at PHC2" from the worker PATCH response's grants.
   function ugPlacementGrantsText(grants) {
@@ -1511,18 +1587,18 @@
     return ' Revoked: ' + fmt(grants.revoked) + '; granted: ' + fmt(grants.granted) + '.';
   }
   // Remove placement: deactivates the worker and revokes their unit roles at that unit (project/site roles stay).
-  function ugRemovePlacement(btn) {
+  function ugRemovePlacement(btn, after) {
     var user = (_ugData.users || []).find(function (x) { return x.user_id === btn.getAttribute('data-uid'); });
     var pw = user && user.primary_worker;
     if (!pw) return;
-    if (!window.confirm('Remove ' + user.name + "'s placement as " + pw.cadre_code + ' at ' + (pw.unit_name || pw.unit_code) + '? Their unit roles at that unit are revoked; project-wide roles stay.')) return;
+    if (!ugConfirmed(btn, 'Remove ' + user.name + "'s placement as " + pw.cadre_code + ' at ' + (pw.unit_name || pw.unit_code) + '? Their unit roles there are revoked; project-wide roles stay.', function () { ugRemovePlacement(btn, after); })) return;
     btn.disabled = true;
     fetch('/admin/api/organization/' + encodeURIComponent(projectId) + '/workers/' + encodeURIComponent(pw.worker_id), { method: 'PATCH', headers: csrfHeaders(), body: JSON.stringify({ is_active: false }) })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
         if (!res.ok) { btn.disabled = false; ugShowMsg('danger', (res.data && res.data.error) || 'Could not remove the placement.'); return; }
         ugShowMsg('success', 'Placement removed.' + ugPlacementGrantsText(res.data.grants));
-        loadUsersGrid();
+        if (after) after(); else loadUsersGrid();
       })
       .catch(function () { btn.disabled = false; ugShowMsg('danger', 'Could not remove the placement.'); });
   }
@@ -1530,7 +1606,7 @@
   function ugResetPassword(btn) {
     var user = (_ugData.users || []).find(function (x) { return x.user_id === btn.getAttribute('data-uid'); });
     if (!user) return;
-    if (!window.confirm('Send a password reset email to ' + user.name + ' at ' + user.email + '?')) return;
+    if (!ugConfirmed(btn, 'Send a password reset email to ' + user.email + '?', function () { ugResetPassword(btn); })) return;
     btn.disabled = true;
     fetch('/admin/api/projects/' + encodeURIComponent(projectId) + '/users-grid/' + encodeURIComponent(user.user_id) + '/password-reset', { method: 'POST', headers: csrfHeaders() })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
@@ -1544,7 +1620,7 @@
   function ugRemoveFromProject(btn) {
     var user = (_ugData.users || []).find(function (x) { return x.user_id === btn.getAttribute('data-uid'); });
     if (!user) return;
-    if (!window.confirm('Remove ' + user.name + ' from project ' + projectId + '?\n\nThis revokes their grants in this project and removes their unit placement here. Their account and other projects are kept.')) return;
+    if (!ugConfirmed(btn, 'Remove ' + user.name + ' from ' + projectId + '? Their grants and placement here go; their account and other projects stay.', function () { ugRemoveFromProject(btn); })) return;
     btn.disabled = true;
     fetch('/admin/api/projects/' + encodeURIComponent(projectId) + '/users-grid/' + encodeURIComponent(user.user_id) + '/remove', { method: 'POST', headers: csrfHeaders() })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
@@ -1555,7 +1631,7 @@
       })
       .catch(function () { btn.disabled = false; ugShowMsg('danger', 'Could not remove this person from the project.'); });
   }
-  function ugOpenPlacementEditor(cell) {
+  function ugOpenPlacementEditor(cell, after) {
     var uid = cell.getAttribute('data-uid');
     var user = (_ugData.users || []).find(function (x) { return x.user_id === uid; });
     var pw = user.primary_worker;
@@ -1598,7 +1674,7 @@
         picker = new TomSelect(unitSel, { maxOptions: null, placeholder: 'Search units…', allowEmptyOption: true, onChange: function () { fillCadres(cadreSel.value); } });
       }
     });
-    cell.querySelector('.ug-place-cancel').addEventListener('click', function () { cell.innerHTML = ugPlacementHtml(user); ugBindPlaceCell(cell); });
+    cell.querySelector('.ug-place-cancel').addEventListener('click', function () { cell.innerHTML = (cell._placeHtml || ugPlacementHtml)(user); ugBindPlaceCell(cell, after); });
     cell.querySelector('.ug-place-save').addEventListener('click', function () {
       var unit = unitObj();
       if (!unit || !cadreSel.value) { note.textContent = 'Choose both a unit and a cadre.'; return; }
@@ -1616,7 +1692,7 @@
           }
           var made = res.data.onboarding && res.data.onboarding.changed_grants;
           ugShowMsg('success', pw ? 'Moved.' + ugPlacementGrantsText(res.data.grants) : ('Placed' + (made ? '; ' + made + ' default grant(s) added.' : '.')));
-          loadUsersGrid();
+          if (after) after(); else loadUsersGrid();
         })
         .catch(function () { cell.querySelector('.ug-place-save').disabled = false; note.textContent = 'Could not save the placement.'; });
     });
@@ -1867,11 +1943,8 @@
 
       var projRolesHtml = (u.project_grants || []).length
         ? u.project_grants.map(function (pg) {
-            var piiColor = pg.with_pii ? 'danger' : 'success';
-            return '<span class="badge text-bg-light border text-dark me-1 mb-1">'
-              + esc(pg.label)
-              + (pg.site_id ? ' <code class="ms-1">' + esc(pg.site_id) + '</code>' : ' <span class="text-muted">(Project)</span>')
-              + ' <span class="badge text-bg-' + piiColor + '-subtle border border-' + piiColor + '-subtle text-' + piiColor + '-emphasis ms-1" style="font-size:0.62rem;">' + esc(pg.pii_badge) + '</span>'
+            return '<span class="badge text-bg-light border text-dark fw-normal me-1 mb-1">'
+              + esc(pg.label) + (pg.site_id ? ' <code class="ms-1">' + esc(pg.site_id) + '</code>' : '')
               + '</span>';
           }).join('')
         : '<span class="text-muted">—</span>';
@@ -1939,14 +2012,14 @@
         // touches the other grants, and each grant is removed on its own.
         drawerHtml = '<tr class="table-light ug-drawer-row" data-drawer-uid="' + esc(uid) + '">'
           + '<td></td>'
-          + '<td colspan="6" class="p-2">'
+          + '<td colspan="7" class="p-2">'
           + '<div class="small fw-semibold mb-1">Unit grants for ' + esc(u.name) + '</div>'
           + (grantRows ? '<ul class="list-unstyled mb-2">' + grantRows + '</ul>' : '<div class="small text-muted mb-2">No unit grants yet.</div>')
           + '<div class="d-flex flex-wrap align-items-center gap-2">'
           + '<span class="small">Add</span>'
           + '<select class="form-select form-select-sm w-auto ug-drawer-role-sel" data-uid="' + esc(uid) + '" aria-label="Role">' + roleOpts + '</select>'
           + '<span class="small">on</span>'
-          + '<div style="min-width:18rem;"><select class="form-select form-select-sm ug-drawer-unit-sel" data-uid="' + esc(uid) + '" aria-label="Unit">' + unitOpts + '</select></div>'
+          + '<div style="width:24rem;max-width:100%;"><select class="form-select form-select-sm ug-drawer-unit-sel" data-uid="' + esc(uid) + '" aria-label="Unit">' + unitOpts + '</select></div>'
           + '<button type="button" class="btn btn-sm btn-success ug-drawer-save" data-uid="' + esc(uid) + '"><i class="fa-solid fa-plus me-1"></i>Add grant</button>'
           + '</div>'
           + '<div class="small text-muted mt-1 ug-drawer-note" data-uid="' + esc(uid) + '"></div>'
@@ -1955,13 +2028,15 @@
 
       return '<tr class="' + (u.is_active ? '' : 'opacity-75') + '" data-ug-uid="' + esc(uid) + '">'
         + '<td style="width:32px;"><input type="checkbox" class="form-check-input setup-ug-row-cb" value="' + esc(uid) + '" ' + checked + ' aria-label="Select ' + esc(u.name) + '"></td>'
-        + '<td><a class="fw-semibold text-start" href="' + personUrl(uid) + '">' + esc(u.name) + '</a>'
+        + '<td style="min-width:13rem;"><a class="fw-semibold text-start" href="' + personUrl(uid) + '">' + esc(u.name) + '</a>'
         // No worker code here: it read as a username (owner, 2026-11-16).
         + '<div class="mt-1">' + renderPiiStatusBadge(u.pii_status) + '</div>'
-        + (String(uid) === ugSelfId ? '' : '<div class="mt-1"><button type="button" class="btn btn-sm btn-link p-0 text-danger ug-remove-member" data-uid="' + esc(uid) + '" aria-label="' + esc('Remove ' + u.name + ' from this project') + '"><i class="fa-solid fa-user-minus me-1"></i>Remove from project</button></div>')
-        + '</td>'
-        + '<td>' + contactHtml + '</td>'
+        + '<div class="mt-1 small text-nowrap"><button type="button" class="btn btn-sm btn-link p-0 ug-edit-user" data-uid="' + esc(uid) + '" aria-label="' + esc('Edit ' + u.name) + '"><i class="fa-solid fa-user-pen me-1"></i>Edit</button>'
+        + (String(uid) === ugSelfId ? '' : ' · <button type="button" class="btn btn-sm btn-link p-0 text-danger ug-remove-member" data-uid="' + esc(uid) + '" aria-label="' + esc('Remove ' + u.name + ' from this project') + '"><i class="fa-solid fa-user-minus me-1"></i>Remove</button>')
+        + '</div></td>'
+        + '<td style="min-width:16rem;">' + contactHtml + '</td>'
         + '<td>' + statusBadge + '</td>'
+        + '<td class="small" style="min-width:8rem;">' + esc((u.languages || []).join(', ') || '—') + '</td>'
         // Fixed width: opening the editor must not reflow the table (owner, 2026-11-16).
         + '<td class="ug-place-cell" style="width:11rem;min-width:11rem;max-width:11rem;" data-uid="' + esc(uid) + '">' + ugPlacementHtml(u) + '</td>'
         + '<td>' + projRolesHtml + '</td>'
@@ -1977,6 +2052,7 @@
       + '<th>User &amp; PII tier</th>'
       + '<th>Email &amp; 10-Digit Mobile</th>'
       + '<th>Status</th>'
+      + '<th>Coding Languages</th>'
       + '<th style="width:11rem;min-width:11rem;">Unit / Cadre</th>'
       + '<th>Project / Site Roles</th>'
       + '<th>Unit-Level Roles (Smart Multi-Unit Grouping)</th>'
@@ -1999,9 +2075,12 @@
         updateUgSelectionCount();
       });
     });
-    wrap.querySelectorAll('.ug-place-cell').forEach(ugBindPlaceCell);
+    wrap.querySelectorAll('.ug-place-cell').forEach(function (cell) { ugBindPlaceCell(cell); });
     wrap.querySelectorAll('.ug-reset-pw').forEach(function (btn) {
       btn.addEventListener('click', function () { ugResetPassword(btn); });
+    });
+    wrap.querySelectorAll('.ug-edit-user').forEach(function (btn) {
+      btn.addEventListener('click', function () { ugOpenEditUser(btn.getAttribute('data-uid')); });
     });
     wrap.querySelectorAll('.ug-remove-member').forEach(function (btn) {
       btn.addEventListener('click', function () { ugRemoveFromProject(btn); });
@@ -2044,11 +2123,14 @@
           picker.refreshOptions(false);
           picker.clear(true);
         } else unitSel.value = '';
-        var flagLabel = { coder: "'Code VA'", interview_supervisor: "'Supervise interviews'", death_reporter: "'Report deaths'" }[rawRole];
+        // Column names of Structure & Cadres → Level × Cadre Role Matrix.
+        var flagLabel = { site_pi: 'In-charge', data_manager: 'Data manager', coder: 'Coder (In-System)', reviewer: 'Reviewer (In-System)',
+          coding_tester: 'Coding tester', interviewer: 'Interviewer', interview_supervisor: 'Interview supervisor',
+          death_reporter: 'Death reporter', collaborator: 'Viewer (Non-PII)' }[rawRole] || rawRole;
         if (!allowed.length) {
-          note.textContent = 'No unit level allows this role yet: tick ' + flagLabel + ' for a cadre in Structure & Cadres → Cadres & Role Matrix.';
-        } else if (flagLabel && allowed.length < allUnitsHere.length) {
-          note.textContent = 'Only units at levels where a cadre may ' + flagLabel.replace(/'/g, '').toLowerCase() + ' are offered; change that in the Cadres & Role Matrix.';
+          note.textContent = 'No unit level allows this role yet: tick "' + flagLabel + '" for a cadre at that level in Structure & Cadres → Level × Cadre Role Matrix.';
+        } else if (allowed.length < allUnitsHere.length) {
+          note.textContent = 'Only units at levels where a cadre is allowed "' + flagLabel + '" are offered; change that in the Level × Cadre Role Matrix.';
         } else {
           note.textContent = '';
         }
@@ -2126,6 +2208,12 @@
 
   function renderUgAll() {
     if (!_ugData) return;
+    // Bulk actions apply only to ticked people still shown: a filter change, a
+    // reload or a removal drops ticks on anyone no longer listed.
+    var shown = {};
+    filteredUgUsers().forEach(function (u) { shown[u.user_id] = true; });
+    Object.keys(_ugSelected).forEach(function (k) { if (!shown[k]) delete _ugSelected[k]; });
+    updateUgSelectionCount();
     renderUgKpis(_ugData.counts);
     renderSiteGatesTable(_ugData.sites);
     if (_ugViewMode === 'matrix') {
@@ -2139,8 +2227,39 @@
     }
   }
 
+  // Edit user: the roster person page's form (js/admin/project_person.js) in a
+  // drawer. Email and phone are read-only there; the server decides the rest.
+  function ugOpenEditUser(uid) {
+    var drawer = document.getElementById('setup-ug-edit-drawer');
+    var root = document.getElementById('setup-ug-edit-root');
+    // Out of the users card: in full screen the card is its own stacking
+    // context, which would put the drawer under Bootstrap's body backdrop.
+    var panelRoot = document.getElementById('panel-project-setup');
+    if (panelRoot && drawer.parentElement !== panelRoot) panelRoot.appendChild(drawer);
+    root.setAttribute('data-user-id', uid);
+    root.querySelector('#person-msg').className = 'd-none';
+    root.querySelector('#person-body').replaceChildren(document.createTextNode('Loading…'));
+    var oc = bootstrap.Offcanvas.getOrCreateInstance(drawer);
+    window.mountProjectPerson(root, {
+      onChange: loadUsersGrid,
+      grantToggleBase: UG_GRANTS_VIA_ADMIN ? '/admin/api/access-grants/' : '/data-management/api/access-grants/',
+      // The grid's Place / Edit / Remove placement editor, in the drawer.
+      placementEditor: function (holder, reload) {
+        var user = ((_ugData && _ugData.users) || []).find(function (x) { return x.user_id === uid; });
+        if (!user) return false;
+        holder.setAttribute('data-uid', uid);
+        holder._placeHtml = ugDrawerPlacementHtml;
+        holder.innerHTML = ugDrawerPlacementHtml(user);
+        ugBindPlaceCell(holder, function () { loadUsersGrid().then(reload); });
+        return true;
+      },
+      onRemoved: function () { oc.hide(); loadUsersGrid(); }
+    });
+    oc.show();
+  }
+
   function loadUsersGrid() {
-    fetch('/admin/api/projects/' + encodeURIComponent(projectId) + '/users-grid')
+    return fetch('/admin/api/projects/' + encodeURIComponent(projectId) + '/users-grid')
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
         if (!res.ok) {
@@ -2156,7 +2275,11 @@
       });
   }
 
-  function runBulkApply(userIds, operation, scopeMode, customUnitIds, keepOtherUnits) {
+  // One bulk request at a time: a double click must not send it twice.
+  var _ugApplying = false;
+  function runBulkApply(userIds, operation, scopeMode, customUnitIds, keepOtherUnits, languages) {
+    if (_ugApplying) return;
+    _ugApplying = true;
     ugShowMsg('info', 'Applying changes…');
     fetch('/admin/api/projects/' + encodeURIComponent(projectId) + '/users-grid/bulk-apply', {
       method: 'POST',
@@ -2166,6 +2289,7 @@
         operation: operation,
         scope_mode: scopeMode,
         custom_unit_ids: customUnitIds || [],
+        languages: languages || [],
         // The drawer's Add keeps the role's other units; presets and the bulk bar set the scope exactly.
         sync_scope: !keepOtherUnits
       })
@@ -2190,7 +2314,8 @@
       })
       .catch(function () {
         ugShowMsg('danger', 'Network error applying bulk operation.');
-      });
+      })
+      .then(function () { _ugApplying = false; });
   }
 
   var ugScopeSel = document.getElementById('setup-ug-bulk-scope');
@@ -2200,6 +2325,20 @@
       if (customWrap) customWrap.classList.toggle('d-none', ugScopeSel.value !== 'custom');
     });
   }
+
+  var ugLangsMenu = document.getElementById('setup-ug-bulk-langs');
+  if (ugLangsMenu) ugLangsMenu.addEventListener('change', function () {
+    var names = Array.prototype.map.call(ugLangsMenu.querySelectorAll('input:checked'), function (b) { return b.getAttribute('data-name'); });
+    var btn = document.getElementById('setup-ug-bulk-langs-btn');
+    btn.textContent = names.length ? names.join(', ') : 'Select languages…';
+    btn.classList.toggle('text-muted', !names.length);
+  });
+  var ugOpSel = document.getElementById('setup-ug-bulk-op');
+  if (ugOpSel) ugOpSel.addEventListener('change', function () {
+    var lang = ugOpSel.value === 'set_languages';
+    document.getElementById('setup-ug-lang-col').classList.toggle('d-none', !lang);
+    document.getElementById('setup-ug-scope-col').classList.toggle('d-none', lang);
+  });
 
   var ugApplyBtn = document.getElementById('setup-ug-bulk-apply-btn');
   if (ugApplyBtn) {
@@ -2215,6 +2354,12 @@
         return;
       }
       var scope = ugScopeSel ? ugScopeSel.value : 'project';
+      if (op === 'set_languages') {
+        var langs = Array.prototype.map.call(document.querySelectorAll('#setup-ug-bulk-langs input:checked'), function (o) { return o.value; });
+        if (!langs.length) { ugShowMsg('warning', 'Pick at least one language.'); return; }
+        runBulkApply(selectedIds, op, 'project', [], false, langs);
+        return;
+      }
       var customIds = [];
       if (scope === 'custom') {
         customIds = Array.prototype.map.call(
@@ -2234,7 +2379,7 @@
   if (ugSearch) ugSearch.addEventListener('input', renderUgAll);
   var ugFilter = document.getElementById('setup-ug-filter');
   if (ugFilter) ugFilter.addEventListener('change', renderUgAll);
-  ['setup-ug-role', 'setup-ug-granttype', 'setup-ug-created-from', 'setup-ug-created-to'].forEach(function (id) {
+  ['setup-ug-role', 'setup-ug-granttype', 'setup-ug-status', 'setup-ug-created-from', 'setup-ug-created-to'].forEach(function (id) {
     var input = document.getElementById(id);
     if (input) input.addEventListener('change', renderUgAll);
   });
@@ -2253,9 +2398,12 @@
       if (e.key === 'Escape' && ugCard.isConnected && ugCard.classList.contains('ug-fullscreen')) setUgFullscreen(false);
     });
     // Leaving the panel (htmx swap) while full screen must not leave the page unscrollable.
-    document.body.addEventListener('htmx:beforeSwap', function () {
-      if (ugCard.classList.contains('ug-fullscreen')) setUgFullscreen(false);
-    }, { once: true });
+    // Only a swap that replaces this card counts; the listener goes with the card.
+    document.body.addEventListener('htmx:beforeSwap', function onSwap(e) {
+      if (!ugCard.isConnected) { document.body.removeEventListener('htmx:beforeSwap', onSwap); return; }
+      var target = e.detail && e.detail.target;
+      if (target && target.contains(ugCard) && ugCard.classList.contains('ug-fullscreen')) setUgFullscreen(false);
+    });
   }
   var ugRefresh = document.getElementById('setup-ug-refresh-btn');
   if (ugRefresh) ugRefresh.addEventListener('click', loadUsersGrid);

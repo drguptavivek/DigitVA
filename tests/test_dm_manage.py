@@ -590,6 +590,13 @@ class DmManageTests(BaseTestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.get_json()["status"], "deactive")
+        stale = self.client.post(
+            f"/data-management/api/access-grants/{grant.grant_id}/toggle",
+            headers=headers, json={"expected_status": "active"},
+        )
+        self.assertEqual(stale.status_code, 409)
+        db.session.expire_all()
+        self.assertEqual(db.session.get(VaUserAccessGrants, grant.grant_id).grant_status, VaStatuses.deactive)
 
     def test_dm_can_toggle_coding_tester_grant_within_scope(self):
         grant = self._grant(

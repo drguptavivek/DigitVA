@@ -499,6 +499,15 @@ class AdminApiTests(BaseTestCase):
         refreshed_grant = db.session.get(VaUserAccessGrants, uuid.UUID(grant_id))
         self.assertEqual(refreshed_grant.grant_status, VaStatuses.deactive)
 
+        # A stale page removing it again states what it saw: refused, not re-activated.
+        stale = self.client.post(
+            f"/admin/api/access-grants/{grant_id}/toggle",
+            headers=headers, json={"expected_status": "active"},
+        )
+        self.assertEqual(stale.status_code, 409)
+        db.session.expire_all()
+        self.assertEqual(db.session.get(VaUserAccessGrants, uuid.UUID(grant_id)).grant_status, VaStatuses.deactive)
+
     def test_project_site_toggle_deactivates_then_activates(self):
         self._login(self.manager_id)
         headers = self._csrf_headers()

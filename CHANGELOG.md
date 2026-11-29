@@ -3,6 +3,25 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-11-29
+
+- Project Setup People & Grants (`digitva-t4jb`, not deployed). Coding
+  Languages column and an admin-only bulk "Set Coding Languages" (audited
+  `coding_languages_changed` per user changed). Edit user side drawer:
+  profile with a checkbox language dropdown, email and mobile read-only,
+  placement editor, project-wide and unit roles with Remove, a folded Past
+  grants list with Reactivate, phones with Sign out or Revoke, activity
+  folded. The person panel now lists only this project's grants, for an
+  admin too (policy `docs/policy/dm-user-grant-management.md`, Roster User
+  Panel). Fixes: Add grant needed two clicks (picker width shift); grid
+  placement saves after the first row reported failure and skipped the
+  refresh, so retries placed people twice (a repeat placement is now
+  refused); a stale Remove re-activated the grant (toggle takes
+  `expected_status`, 409); window.confirm replaced inline; bulk actions
+  apply only to ticked rows still shown; custom-unit ticks survive reloads;
+  full screen no longer hides drawers. Project App QR buttons removed (each
+  user's Sign-in QR replaces them); Status filter for inactive accounts.
+
 ## 2026-11-27
 
 - Staging runs `19fc01be4` (deployed 2026-11-27 evening, owner go; migrations

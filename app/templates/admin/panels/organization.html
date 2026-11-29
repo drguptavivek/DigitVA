@@ -437,9 +437,6 @@
     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
       <span class="text-muted small">Health workers attached to units. Configure per-worker within-tree or cross-tree coding &amp; supervision units, link existing DigitVA users, or generate an Expo app QR code.</span>
       <div class="d-flex gap-2">
-        <button class="btn btn-sm btn-outline-secondary" type="button" id="org-worker-app-qr-btn" title="Generate a project device enrolment QR code for the DigitVA Expo mobile app">
-          <i class="fa-solid fa-qrcode me-1"></i>Project App QR
-        </button>
         <button class="btn btn-sm btn-primary" id="org-worker-add-btn"><i class="fa-solid fa-plus me-1"></i>Add worker</button>
       </div>
     </div>
@@ -1981,10 +1978,6 @@
     var go = function () { api(base() + '/workers/' + w.worker_id, 'PATCH', { is_active: on }).then(function (res) { if (!res.ok) { fail(res); return; } workerGrantsAlert(res.data && res.data.grants); loadAll(); }); };
     if (on) go(); else askConfirm('Deactivate worker ' + w.worker_name + '? Their unit roles at ' + (w.unit_name || w.unit_code || 'this unit') + ' are revoked; project-wide roles stay.', go);
   });
-  var appQrBtn = $('org-worker-app-qr-btn');
-  if (appQrBtn) {
-    appQrBtn.addEventListener('click', function () { showExpoQrModalForWorker(null); });
-  }
   $('org-worker-empty').addEventListener('click', function (ev) {
     var a = ev.target.closest('[data-org-goto]');
     if (!a) return;

@@ -146,10 +146,14 @@ class RosterUserPanelTests(BaseTestCase):
         # Grants in other projects are neither listed nor counted.
         self.assertEqual({(g["role"], g["project_id"]) for g in body["grants"]}, {("coder", self.A)})
         self.assertEqual(body["phones"], [])
+        self.assertEqual(body["placements"], [])
+        self.assertEqual(body["project"]["project_id"], self.A)
+        self.assertEqual(body["past_grants"], [])
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self._login(self.base_admin_id)
         admin_body = self.client.get(self._url(person.user_id)).get_json()
-        self.assertEqual({g["project_id"] for g in admin_body["grants"]}, {self.A, self.B})
+        # Only this project's grants, for an admin too (owner 2026-11-29).
+        self.assertEqual({g["project_id"] for g in admin_body["grants"]}, {self.A})
 
     def test_another_projects_person_is_404_and_another_projects_url_403(self):
         b_person = self._person(members=[self.B])
@@ -281,6 +285,31 @@ class RosterUserPanelTests(BaseTestCase):
         db.session.refresh(person)
         self.assertEqual(person.name, "Panel Person")
         self.assertEqual(self._members(person), {self.A})
+
+    def test_past_grants_are_this_projects_revoked_grants_only(self):
+        person = self._person(members=[self.A],
+                              grants=[(R.coder, self.A), (R.reviewer, self.A), (R.reviewer, self.B)])
+        for g in db.session.scalars(sa.select(VaUserAccessGrants).where(
+                VaUserAccessGrants.user_id == person.user_id, VaUserAccessGrants.role == R.reviewer)):
+            g.grant_status = VaStatuses.deactive
+        db.session.commit()
+        self._login(self.base_admin_id)
+        body = self.client.get(self._url(person.user_id)).get_json()
+        self.assertEqual([g["role"] for g in body["grants"]], ["coder"])
+        self.assertEqual([(g["role"], g["project_id"]) for g in body["past_grants"]], [("reviewer", self.A)])
+        self.assertIsNotNone(body["past_grants"][0]["updated_at"])
+
+    def test_panel_lists_the_unit_placement_with_level_and_cadre(self):
+        person = self._person(members=[self.A])
+        worker = self._worker(person, self.A)
+        self._login(self.base_admin_id)
+        body = self.client.get(self._url(person.user_id)).get_json()
+        self.assertEqual(len(body["placements"]), 1)
+        place = body["placements"][0]
+        self.assertEqual(place["unit_code"], worker.unit.unit_code)
+        self.assertEqual(place["cadre_code"], "MO")
+        self.assertEqual(place["level_name"], worker.unit.level.level_name)
+        self.assertTrue(place["is_active"])
 
     # -- remove from project -----------------------------------------------
 

@@ -2826,7 +2826,7 @@ def admin_create_access_grant():
 @admin.post("/api/access-grants/<uuid:grant_id>/toggle")
 @role_required("admin", "project_pi")
 def admin_toggle_access_grant(grant_id):
-    grant = db.session.get(VaUserAccessGrants, grant_id)
+    grant = db.session.get(VaUserAccessGrants, grant_id, with_for_update=True)
     if not grant:
         return _json_error("Grant not found.", 404)
 
@@ -2849,6 +2849,13 @@ def admin_toggle_access_grant(grant_id):
         if not _project_pi_may_write(grant.role, grant.scope_type, grant.project_id,
                                      grant.project_site_id, grant.org_unit_id):
             return _json_error("This operation is not permitted for this resource.", 403)
+
+    # Optional ``expected_status`` ("active" / "deactive"): a page that may be
+    # stale states what it saw, so a Remove on an already removed grant is
+    # refused (409) instead of turning it back on.
+    expected = (request.get_json(silent=True) or {}).get("expected_status")
+    if expected is not None and expected != grant.grant_status.value:
+        return _json_error("This grant was already changed elsewhere; refresh and try again.", 409)
 
     new_status = (
         VaStatuses.deactive if grant.grant_status == VaStatuses.active else VaStatuses.active
@@ -3013,6 +3020,7 @@ def admin_panel_project_setup(project_id):
     section embeds; every other panel it hosts is admin-reachable on its own.
     Counts are two indexed aggregates, not row loads.
     """
+    from app.models.mas_languages import MasLanguages
     from app.services.xlsform_service import mapped_form_ids
     from app.utils import smartva_allowed_countries
 
@@ -3048,6 +3056,14 @@ def admin_panel_project_setup(project_id):
         smartva_countries=smartva_allowed_countries,
         # One ODK form download per mapped form (digitva-aek).
         odk_form_ids=mapped_form_ids(project_id),
+        available_languages=[
+            {"code": l.language_code, "name": l.language_name}
+            for l in db.session.scalars(
+                sa.select(MasLanguages)
+                .where(MasLanguages.is_active.is_(True))
+                .order_by(MasLanguages.language_name)
+            ).all()
+        ],
     )
 
 

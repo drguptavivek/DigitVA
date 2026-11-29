@@ -52,6 +52,33 @@ def _set_account_status(ctx: ApplyContext) -> None:
             ctx.summary["accounts_updated"] += 1
 
 
+def _set_languages(ctx: ApplyContext) -> None:
+    """Admin-only: replace the coding languages of the selected accounts."""
+    from app.services import user_account_service as accounts
+    from app.services.security_event_service import record_security_event
+
+    if not ctx.actor.is_admin():
+        raise OrganizationError("Only a platform Admin can set user languages.")
+    languages = ctx.payload.get("languages")
+    try:
+        accounts.validate_language_codes(languages)
+    except accounts.UserAccountError as exc:
+        raise OrganizationError(str(exc)) from exc
+    languages = list(dict.fromkeys(languages))
+    for uid in ctx.target_user_uuids:
+        u_obj = ctx.users_map[uid]
+        old = list(u_obj.vacode_language or [])
+        if sorted(old) != sorted(languages):
+            u_obj.vacode_language = list(languages)
+            ctx.summary["accounts_updated"] += 1
+            record_security_event(
+                user_id=uid,
+                actor_user_id=ctx.actor.user_id,
+                event_type="coding_languages_changed",
+                detail={"old": old, "new": list(languages), "via": "project_users_grid"},
+            )
+
+
 def _revoke_all(ctx: ApplyContext) -> None:
     """Revoke every grant the selected users hold in the project."""
     for uid in ctx.target_user_uuids:
@@ -197,6 +224,7 @@ class _Operation(NamedTuple):
 OPERATIONS: dict[str, _Operation] = {
     "activate_users": _Operation(_set_account_status, _Stage.ACCOUNT),
     "deactivate_users": _Operation(_set_account_status, _Stage.ACCOUNT),
+    "set_languages": _Operation(_set_languages, _Stage.ACCOUNT),
     "revoke_all": _Operation(_revoke_all, _Stage.UNSCOPED),
     "revoke_pii": _Operation(_revoke_pii, _Stage.REVOKE),
     "revoke_coder": _Operation(_revoke_coder, _Stage.REVOKE),

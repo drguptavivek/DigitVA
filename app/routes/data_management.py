@@ -1369,9 +1369,16 @@ def manage_toggle_access_grant(grant_id):
     """Toggle (activate/deactivate) a grant the current user may manage."""
     # Scope (and the own-data_manager-grant refusal) already checked by
     # @require_dm_scope; load grant for the update.
-    grant = db.session.get(VaUserAccessGrants, grant_id)
+    grant = db.session.get(VaUserAccessGrants, grant_id, with_for_update=True)
     if not grant:
         return _json_error("Grant not found.", 404)
+
+    # Optional ``expected_status`` ("active" / "deactive"): a page that may be
+    # stale states what it saw, so a Remove on an already removed grant is
+    # refused (409) instead of turning it back on.
+    expected = (request.get_json(silent=True) or {}).get("expected_status")
+    if expected is not None and expected != grant.grant_status.value:
+        return _json_error("This grant was already changed elsewhere; refresh and try again.", 409)
 
     new_status = (
         VaStatuses.deactive if grant.grant_status == VaStatuses.active else VaStatuses.active

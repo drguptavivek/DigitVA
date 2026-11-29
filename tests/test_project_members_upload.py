@@ -255,6 +255,18 @@ class ProjectMembersUploadTests(BaseTestCase):
                    if u["user_id"] == str(self.mobile_user_id))
         self.assertEqual(row["primary_worker"]["unit_code"], "MBP1")
         self.assertEqual(row["unit_grants"][0]["role"], "coder")
+        # A repeated submit (double click, retry) is refused and adds no second worker.
+        again = self.client.post(
+            f"/admin/api/organization/{self.PROJECT}/workers",
+            json={"org_unit_id": str(phc.org_unit_id), "cadre_id": str(cadres["MO"].cadre_id),
+                  "worker_name": "Mobile Person", "user": str(self.mobile_user_id)},
+            headers=self._csrf_headers(),
+        )
+        self.assertEqual(again.status_code, 400, again.get_json())
+        self.assertIn("already placed", again.get_json()["error"])
+        from app.models import MasOrgUnitWorker
+        self.assertEqual(db.session.scalar(sa.select(sa.func.count()).select_from(MasOrgUnitWorker).where(
+            MasOrgUnitWorker.project_id == self.PROJECT, MasOrgUnitWorker.user_id == self.mobile_user_id)), 1)
 
     def test_a_member_without_a_grant_has_no_project_access(self):
         from app.services.authz import resolve_grants

@@ -15,8 +15,8 @@ What landed, newest first. Details live in the commits and the linked docs;
   admin too (policy `docs/policy/dm-user-grant-management.md`, Roster User
   Panel). Fixes: Add grant needed two clicks (picker width shift); grid
   placement saves after the first row reported failure and skipped the
-  refresh, so retries placed people twice (a repeat placement is now
-  refused); a stale Remove re-activated the grant (toggle takes
+  refresh, so retries placed people twice (a repeat placement now
+  returns the existing one); a stale Remove re-activated the grant (toggle takes
   `expected_status`, 409); window.confirm replaced inline; bulk actions
   apply only to ticked rows still shown; custom-unit ticks survive reloads;
   full screen no longer hides drawers. Project App QR buttons removed (each

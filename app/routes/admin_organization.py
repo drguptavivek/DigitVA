@@ -711,23 +711,24 @@ def _may_place_at(raw_unit_id):
 
 
 
-def _refuse_repeat_placement(project_id, user, p):
+def _existing_placement(project_id, user, p):
     """A repeated submit (double click, a retry after an error) must not place
-    one person twice at the same unit with the same cadre. The account row is
-    locked first, so two concurrent requests cannot both pass the check."""
+    one person twice at the same unit with the same cadre: it returns the
+    active placement already there, so the repeat answers 201 and changes
+    nothing. The account row is locked first, so two concurrent requests
+    cannot both miss it."""
     from app.models import MasOrgUnitWorker
 
     try:
         unit_id, cadre_id = uuid.UUID(str(p.get("org_unit_id"))), uuid.UUID(str(p.get("cadre_id")))
     except ValueError:
-        return  # create_worker refuses a bad unit or cadre with its own message
+        return None  # create_worker refuses a bad unit or cadre with its own message
     db.session.execute(sa.select(VaUsers.user_id).where(VaUsers.user_id == user.user_id).with_for_update())
     W = MasOrgUnitWorker
-    if db.session.scalar(sa.select(sa.exists().where(
+    return db.session.scalar(sa.select(W).where(
         W.project_id == project_id, W.user_id == user.user_id, W.org_unit_id == unit_id,
         W.cadre_id == cadre_id, W.is_active.is_(True),
-    ))):
-        raise org.OrganizationError(f"{user.name or 'This person'} is already placed at this unit with this cadre.")
+    ).limit(1))
 
 @admin.post(f"{_API}/workers")
 @role_required("admin", "project_pi", "data_manager")
@@ -775,7 +776,16 @@ def admin_org_create_worker(project_id):
         linked, email, phone, _mobile = _worker_identity(p)
         if linked:
             org.require_on_project_roster(project_id, [linked.user_id], actor=current_user)
-            _refuse_repeat_placement(project_id, linked, p)
+            existing = _existing_placement(project_id, linked, p)
+            if existing is not None:
+                serialized = next(w for w in org.list_workers(
+                    project_id, include_inactive=True, org_unit_id=existing.org_unit_id,
+                ) if w["worker_id"] == str(existing.worker_id))
+                db.session.commit()
+                onboarding["enrolment_email"] = None
+                response = jsonify({"worker": serialized, "onboarding": onboarding})
+                response.headers["Cache-Control"] = "no-store"
+                return response, 201
         defaults = _worker_default_roles(project_id, p)
         # An existing email/mobile resolves to the account even when the
         # roster payload does not carry the internal user UUID.

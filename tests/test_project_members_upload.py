@@ -255,15 +255,16 @@ class ProjectMembersUploadTests(BaseTestCase):
                    if u["user_id"] == str(self.mobile_user_id))
         self.assertEqual(row["primary_worker"]["unit_code"], "MBP1")
         self.assertEqual(row["unit_grants"][0]["role"], "coder")
-        # A repeated submit (double click, retry) is refused and adds no second worker.
+        # A repeated submit (double click, retry) returns the same placement and adds no second worker.
         again = self.client.post(
             f"/admin/api/organization/{self.PROJECT}/workers",
             json={"org_unit_id": str(phc.org_unit_id), "cadre_id": str(cadres["MO"].cadre_id),
                   "worker_name": "Mobile Person", "user": str(self.mobile_user_id)},
             headers=self._csrf_headers(),
         )
-        self.assertEqual(again.status_code, 400, again.get_json())
-        self.assertIn("already placed", again.get_json()["error"])
+        self.assertEqual(again.status_code, 201, again.get_json())
+        self.assertEqual(again.get_json()["worker"]["worker_id"], placed.get_json()["worker"]["worker_id"])
+        self.assertEqual(again.get_json()["onboarding"]["changed_grants"], 0)
         from app.models import MasOrgUnitWorker
         self.assertEqual(db.session.scalar(sa.select(sa.func.count()).select_from(MasOrgUnitWorker).where(
             MasOrgUnitWorker.project_id == self.PROJECT, MasOrgUnitWorker.user_id == self.mobile_user_id)), 1)

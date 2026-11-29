@@ -390,8 +390,8 @@ all through endpoints that already enforce their own rules:
 - Placement: the grid's Place / Edit / Remove editor (cadres offered are the
   ones defined at the unit's level; a move replaces unit roles as in
   "Placement changes replace unit roles"). Placing a person again at a unit
-  and cadre they already hold is refused, so a repeated submit adds no
-  second worker.
+  and cadre they already hold returns that placement unchanged (201), so a
+  repeated submit adds no second worker.
 - Grants: Remove on each active grant, and a folded "Past grants" list (this
   project's inactive grants, newest change first, at most 100) with
   Reactivate. Both use the grant toggle (admin or data-management route, as

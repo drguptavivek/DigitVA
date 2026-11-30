@@ -872,15 +872,15 @@ CONTEXTUAL_HELP_PAGES: dict[str, dict] = {
             {
                 "heading": "Registering & Linking an Institute",
                 "items": [
-                    "Create a mentoring institute record with its institution code, name, and state/district location.",
-                    "Link the institute to one or more projects so faculty mentors can oversee clinical coding quality.",
+                    "Open New institute and create a record with its institute code and name.",
+                    "Pick the institute, then attach districts with the Project and District dropdowns. Detaching a district keeps existing grants. Deactivating the institute deactivates its staff's mentor grants in its districts (unless another institute still covers them), and reactivating it does not restore them.",
                 ],
             },
             {
                 "heading": "Assigning Institute Administrators",
                 "items": [
-                    "Add faculty members as Institute Admins or Mentors so they can access the Mentoring Portal.",
-                    "Mentors can inspect coding concordance, DORIS agreement, and narrative quality across their linked areas.",
+                    "Under Staff, link an existing account by email or account ID, or create a new staff account (mobile only: platform admin). Removing staff deactivates their mentor grants in these districts unless another institute still covers them or their own placement backs them; an account this institute created is also deactivated when the person belongs to no other institute (from this admin screen, even if they still hold a grant or project membership).",
+                    "Staff membership gives no project access: give their mentor roles in each project's Organization > Mentoring & Scientists tab. All mentor grants are Non-PII, and a mentor's data manager role is view-only.",
                 ],
             },
         ],

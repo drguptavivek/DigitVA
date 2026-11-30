@@ -3,6 +3,28 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-01
+
+Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
+
+- `4d3f8f86d` One Filters button on every list, Sort dropped (`digitva-3fyc`).
+  Hindi labels await owner review. Docs: `docs/policy/case-list-views.md`,
+  `docs/current-state/expo-client.md`.
+- `e1681dc2f` Mentoring rework (`digitva-mbv4`, `yg9j`) and `digitva-rneg`.
+  Members are view-only and never export; a member's leftover `project_pi`
+  confers nothing (closes a proven self-placement escalation); owner "Keep for
+  everyone": no non-admin places, grants, revokes or deactivates themselves, and
+  a batch or import that includes the caller is refused whole (400). The
+  People & roles CSV is limited to admin, PI and acting DMs; the grant cache
+  format is bumped. DMs can resend verification from the roster, recorded as
+  `verification_sent`. Docs: `docs/policy/access-control-model.md`,
+  `organization-model.md`, `dm-user-grant-management.md`, `area-dashboard.md`,
+  `district-reference-model.md`, `case-list-views.md`,
+  `docs/current-state/admin-and-setup.md`.
+- `75b93bc40` Two push-gate regressions fixed: the admin-only account-status
+  message and the demo CSV 404 (`people_roles.py`, `org_grid.py`).
+- Owner closed `digitva-y96b` and `3ko3` (not reproduced on staging).
+
 ## 2026-11-30
 
 - `b1ee163a9` Collect 0.3.34 batch (pushed; version still 0.3.33, the bump,

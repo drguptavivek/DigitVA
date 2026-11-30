@@ -24,46 +24,45 @@ The demo stack runs `eeb8e4815` (`digitva-demo-app:eeb8e4815`, env backup
 `private/android-hosted`). Play AAB 0.3.33 is run 46014411448 (expires about
 2026-12-11). No device check of 0.3.31 or 0.3.33.
 
-Pushed 2026-11-30: `bca12c604` (help drift fixes and slug test) and
-`b1ee163a9` (the 0.3.34 Collect batch, version still 0.3.33: `digitva-qspx`,
-`2mww`, `ztsa`, `rbcm` closed; xokm fix in). Gate was green (backend 8545
-passed, jest 6807, check-web clean). Owner said "Not yet": the 0.3.34 bump,
-CI builds, pin and deploy each wait for the owner's go.
+Pushed 2026-11-30 and gated green at `75b93bc40` (full backend -n 4, 8662
+passed): `bca12c604` (help drift fixes), `b1ee163a9` (the 0.3.34 Collect
+batch; `qspx`, `2mww`, `ztsa`, `rbcm` closed), `4d3f8f86d` (`digitva-3fyc`:
+one "Filters" button on every list, Sort dropped), `e1681dc2f` (mentoring
+rework `mbv4`, `yg9j`, plus `rneg`) and `75b93bc40` (two push-gate fixes).
+Version is still 0.3.33. Next: the 0.3.34 bump and CI builds (owner approved);
+the pin and the staging deploy wait for the owner's go.
 - `digitva-xokm` (P1) stays open: native resume adopts the current form for
-  a pinless draft; the device check moves to a field phone after 0.3.34 ships
-  (the 0.3.33 repro is closed). A stuck 0.3.33 draft should open on 0.3.34.
-- Mentoring authz (`digitva-mbv4`, `yg9j`), in progress with `digitva-rneg`
-  (DMs resend the verification email from the person drawer and the People
-  table; policy line in `dm-user-grant-management.md`). A probe proved a
-  self-escalation: a member with a leftover `project_pi` creates their own
-  worker record and gets a placement-backed unit grant (PII, export). Owner
-  chose A + B: (A) a non-admin cannot create or edit a worker record for their
-  own account; (B) a mentoring member's leftover `project_pi` confers no
-  management (`can_manage_project`, `writer_grants`, `oversees`). Lapsing such
-  grants on joining is a possible later bead, not chosen. The workers sheet
-  stays in the organization workbook for admins and non-member PIs; members
-  are refused by `export_required`. A mentor's view-only DM does not see the
-  unrouted queue (recorded in `access-control-model.md`).
+  a pinless draft; the check moves to a field phone after 0.3.34 ships (the
+  0.3.33 repro is closed). `9cll.15` and `9cll.22.5` are fixed in code, a
+  device check is in progress. `9cll.22.18` (offline Not codeable): after 0.3.34.
+- Mentoring rules now in code (`access-control-model.md`): members are
+  view-only and never export; a member's leftover `project_pi` confers
+  nothing; owner "Keep for everyone": no non-admin places, grants, revokes or
+  deactivates themselves (a batch or import including the caller is refused,
+  400); the People & roles CSV is limited to admin, PI and acting DMs; the
+  grant cache format is bumped. `rneg`: DMs resend verification from the
+  roster (`verification_sent` event). Lapsing leftover grants on joining:
+  possible later bead, not chosen.
+- Linguist bead `digitva-0l6o`: 8 draft UI languages, not wired in; waits on
+  the owner's go and native review.
 
 Owner decisions waiting:
-- Each its own go: 0.3.34 bump, builds, pin and deploy; upgrade the demo;
-  upload the Play AAB; issue the first ICD-11 client token.
-- UI consistency idea: one "Filters" button on the queues and drop Sort;
-  pending the owner's answer.
+- Each its own go: 0.3.34 pin and staging deploy; upgrade the demo; upload the
+  Play AAB; issue the first ICD-11 client token.
 - Homepage KPIs: tick "Included in homepage KPIs" for ICMR01, UNSW01, KEM001,
   TELE01 (only HMR001 counts now).
-- Staging checks: PATCH rate per draft (`digitva-y96b`, `3ko3`); `6sty` heap
-  needs a device measurement; training setup rerun `veq5` (until then a
-  sub-centre reviewer trainee may get `grant_not_allowed`); signed-in pages
-  unchecked since the deploys (`b94q`, `31ac`, queues, training, ICD search,
-  System health, People & Grants, org-unit pickers): owner sign-in.
+- Staging checks: `6sty` heap needs a device measurement; training setup rerun
+  `veq5` (until then a sub-centre reviewer trainee may get
+  `grant_not_allowed`); signed-in pages unchecked since the deploys (`b94q`,
+  `31ac`, queues, training, ICD search, System health, People & Grants,
+  org-unit pickers): owner sign-in. (`y96b`, `3ko3` closed by the owner.)
 - Consent withdrawal erasure not built (`digitva-4gu7`). Final COD refusals
   `r8nh.2` (old-APK check); kept as is `r8nh.30`-`.32`, DM API bugs `.37`,
   `.38`.
 - Owner items: `ddv.2`, `xw1s`, `91f2`, `fb5`, `3kpb`, `gyfj`, `9cll.10`,
   `jb4t`, `kkdb` step 2, `wawz` start, `qtmq` (on hold), WHO technical note
   (a WHO contact email), engine provenance and InterVA/InSilicoVA (no go),
-  Hindi string review.
+  Hindi string review (includes the `3fyc` Filters labels).
 - Policy `docs/policy/data-manager-project-setup-exports-and-2fa.md`
   (`b9762ba89`): `8wct`, `vg9c`, `hwxy` wait only on the owner's build order
   (step 10).
@@ -116,8 +115,8 @@ Owner decisions waiting:
   landing has the Independent Reviewer's land (`reviewer-reviews-everything`);
   owner questions come from the session that did the work
   (`owner-questions-from-sessions`). `coordinator-owns-landing` is replaced.
-- One backend pytest run at a time (the DB container has a 1 GiB limit; bd
-  memory `one-backend-run-at-a-time`).
+- One backend pytest run at a time (the DB container has a 1 GiB limit, `-n 4`
+  alone peaks near 800 MiB; bd memory `one-backend-run-at-a-time`).
 - Staging deploys only via `scripts/deploy-staging.sh <full sha>` on the
   owner's go. Release builds only on CI.
 - Coding is the same on web, Collect and Collect Plus

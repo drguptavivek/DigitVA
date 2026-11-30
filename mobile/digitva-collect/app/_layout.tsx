@@ -26,6 +26,8 @@ import NativeIcd11DorisFirstLaunchGate from "../src/NativeIcd11DorisFirstLaunchG
 import { useDemoDocumentTitle } from "../src/DemoBadge";
 import { TelemetryPrompt } from "../src/TelemetryPrompt";
 import { installPerformanceTelemetryLifecycle } from "../src/performanceTelemetry";
+import { loadDebugLogging } from "../src/debugLogSetting";
+import { installJsErrorHandler } from "../src/errorLog";
 import { coveredBySection } from "../src/web/navTabs";
 
 // The debug build's warning toast ("Open debugger to view warnings") covers the bottom strip of every screen and
@@ -104,6 +106,10 @@ export default function RootLayout() {
   useDemoDocumentTitle();
   useEffect(() => applyScreenCaptureBlock(), []);
   useEffect(() => installPerformanceTelemetryLifecycle(), []);
+  useEffect(() => {
+    void loadDebugLogging();
+    return installJsErrorHandler();
+  }, []);
   // Phones (shortest side under 600 dp) stay portrait; tablets rotate, landscape working like a desktop monitor.
   useEffect(() => {
     if (Platform.OS === "web") return;

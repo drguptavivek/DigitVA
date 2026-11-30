@@ -199,3 +199,27 @@ describe("which refusals are permanent", () => {
     expect(puts()).toHaveLength(1);
   });
 });
+
+it("files one detailed-logging line per file sent or refused, with short ids only, while detailed logging is on", async () => {
+  const { setDebugLoggingSince } = require("../src/debugLog") as typeof import("../src/debugLog");
+  const { pendingErrors, resetErrorLog } = require("../src/errorLog") as typeof import("../src/errorLog");
+  resetErrorLog();
+  setDebugLoggingSince(Date.now());
+  try {
+    mockRequest.mockImplementation(async (_user: string, path: string, init: { method?: string }) => {
+      if (init.method === "POST") return { status: 201, body: { draft: { draft_id: SERVER_DRAFT } } };
+      if (path.endsWith(B)) throw new ApiError(415, "unsupported_media_type");
+      return { status: 201, body: { created: true } };
+    });
+    await uploadDraftAttachments("u1", db, item, { Id10476_audio: ref(A), imagenarr: ref(B) });
+    const lines = pendingErrors().map((entry) => entry.what).filter((what) => what.startsWith("debug: send"));
+    expect(lines).toEqual([
+      expect.stringMatching(/^debug: send file 11111111 ok 2B \d+ms$/),
+      expect.stringMatching(/^debug: send file 22222222 failed HTTP 415 unsupported_media_type \d+ms$/),
+    ]);
+    expect(lines.join("\n")).not.toContain(A);
+  } finally {
+    setDebugLoggingSince(undefined);
+    resetErrorLog();
+  }
+});

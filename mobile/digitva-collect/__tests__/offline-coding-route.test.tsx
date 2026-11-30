@@ -549,7 +549,7 @@ describe("the offline coding screen", () => {
 
     expect(require("../src/drafts").setMeta).toHaveBeenCalledWith(mockDb, "draft-config:draft-7", {
       projectId: "SELF",
-      smartva: expect.objectContaining({ source: "interview", options: expect.objectContaining({ country: "India", hiv: false, malaria: true }) }),
+      smartva: expect.objectContaining({ source: "interview", options: expect.objectContaining({ country: "IND", hiv: false, malaria: true }) }),
     });
     expect(labels(root)).toContain("localSmartVaRun");
   });
@@ -1020,7 +1020,7 @@ describe("the offline profile screen", () => {
     await act(async () => { name.props.onChangeText("Edited Coder"); });
     const save = root.root.find((node) => node.props.accessibilityLabel === "offlineProfileSave");
     await act(async () => { save.props.onPress(); });
-    expect(mockSaveProfile).toHaveBeenCalledWith(expect.objectContaining({ name: "Edited Coder", country: "India", org_code: "UNIT7" }));
+    expect(mockSaveProfile).toHaveBeenCalledWith(expect.objectContaining({ name: "Edited Coder", country: "IND", org_code: "UNIT7" }));
   });
 
   it("asks every interview field up front and names what a standalone account still needs", async () => {

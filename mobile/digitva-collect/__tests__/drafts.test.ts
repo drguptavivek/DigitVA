@@ -14,6 +14,7 @@ import {
   completedDrafts,
   countDrafts,
   createDraftStore,
+  deleteDraft,
   deleteDraftSnapshot,
   draftIds,
   getDraftPrefill,
@@ -137,6 +138,34 @@ describe("draft store", () => {
     expect(((await store.load!("race")) as typeof saved).workflowTimelineV1).toHaveLength(1);
   });
 
+  it("createIfAbsent inserts a new row only, never over stored answers (digitva-2mww)", async () => {
+    const store = createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" });
+    expect(await store.createIfAbsent(draft("skel", "2026-09-30T01:00:00Z", { Id10010: "Interviewer" }))).toBe(true);
+    await store.save(draft("skel", "2026-09-30T02:00:00Z", { Id10007: "answer" }));
+    expect(await store.createIfAbsent(draft("skel", "2026-09-30T03:00:00Z", { Id10010: "Interviewer" }))).toBe(false);
+    expect((await store.load!("skel"))!.data).toEqual({ Id10007: "answer" });
+  });
+
+  it("a skeleton that lands while a first save is between its read and insert loses to the save's answers", async () => {
+    const racing = raceAfterRead(async () => {
+      expect(await createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" }).createIfAbsent(draft("both", "2026-09-30T01:00:00Z", { Id10010: "Interviewer" }))).toBe(true);
+    }) as Db & { arm: () => void };
+    const store = createDraftStore(racing, { projectId: "PROJECT1", siteId: "SITE1" });
+    racing.arm();
+    await store.save(draft("both", "2026-09-30T02:00:00Z", { Id10007: "answer" }));
+    expect((await store.load!("both"))!.data).toEqual({ Id10007: "answer" });
+  });
+
+  it("a skeleton racing a save that already inserted resolves false and changes nothing", async () => {
+    const racing = raceAfterRead(async () => {
+      await createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" }).save(draft("late", "2026-09-30T02:00:00Z", { Id10007: "answer" }));
+    }) as Db & { arm: () => void };
+    const store = createDraftStore(racing, { projectId: "PROJECT1", siteId: "SITE1" });
+    racing.arm();
+    expect(await store.createIfAbsent(draft("late", "2026-09-30T01:00:00Z", { Id10010: "Interviewer" }))).toBe(false);
+    expect((await store.load!("late"))!.data).toEqual({ Id10007: "answer" });
+  });
+
   it("still fails when another writer changed the answers under a save", async () => {
     const racing = raceAfterRead(async () => {
       const row = await db.getFirstAsync<{ envelope: string }>("SELECT envelope FROM drafts WHERE id = ?", ["clash"]);
@@ -254,6 +283,22 @@ describe("draft store", () => {
     await expect(resumed.save(draft("pinned", "2026-09-30T02:00:00Z", { Id10007: "updated" })))
       .rejects.toMatchObject({ code: "partial_definition_pin" });
     expect(await resumed.load!("pinned")).toMatchObject({ definitionSha256: "partial", data: { Id10007: "raw answer" } });
+  });
+
+  it("pins a pinless draft adopted onto the current form on its next save, and keeps the version guard for pinned drafts", async () => {
+    const pin = { instrumentVersion: "served-v2", definitionSha256: "b".repeat(64), definitionExtensions: ["geography"] };
+    // A pinless draft saved by an earlier build on another form version (digitva-xokm).
+    const old = createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" });
+    await old.save({ ...draft("adopted", "2026-09-30T01:00:00Z", { Id10007: "kept" }), instrumentVersion: "older-v1" });
+    expect(await old.load!("adopted")).not.toHaveProperty("definitionSha256");
+
+    const adopted = createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1", definitionPin: pin });
+    await adopted.save({ ...draft("adopted", "2026-09-30T02:00:00Z", { Id10007: "kept", Id10008: "new" }), instrumentVersion: pin.instrumentVersion });
+    expect(await adopted.load!("adopted")).toMatchObject({ ...pin, data: { Id10007: "kept", Id10008: "new" } });
+
+    // Now pinned: a save on a different version still refuses.
+    await expect(adopted.save({ ...draft("adopted", "2026-09-30T03:00:00Z", {}), instrumentVersion: "other-v3" }))
+      .rejects.toThrow("instrument_incompatible");
   });
 
   it("updates completion time on each explicit completion", async () => {
@@ -438,6 +483,16 @@ describe("draft store", () => {
     const restoredStore = createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" });
     await expect(restoredStore.save(draft("restored", "2026-09-30T03:00:00Z"))).resolves.toBeUndefined();
     expect(await getDraftRow(db, "restored")).toMatchObject({ project_id: "PROJECT1" });
+  });
+
+  it("deleting a draft also removes its saved consent-screen ticks (digitva-ztsa)", async () => {
+    const store = createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1", binding: { projectId: "PROJECT1" } });
+    await store.save(draft("ticked", "2026-11-30T01:00:00Z", {}));
+    await setMeta(db, "consent:pending:ticked", { purpose_a: true });
+    expect(await getMeta(db, "consent:pending:ticked")).toEqual({ purpose_a: true });
+    await deleteDraft(db, "ticked");
+    expect(await getDraftRow(db, "ticked")).toBeNull();
+    expect(await getMeta(db, "consent:pending:ticked")).toBeUndefined();
   });
 
   it("deletes only the envelope that was acknowledged", async () => {

@@ -60,7 +60,7 @@ let mockCanTryDoris = false;
 jest.mock("../src/dorisDemoAccess", () => ({ canTryDorisDemo: () => mockCanTryDoris }));
 jest.mock("../src/network", () => ({ isOffline: () => false, OfflineError: class OfflineError extends Error {} }));
 jest.mock("../src/errorLogDb", () => ({ installErrorLog: jest.fn() }));
-jest.mock("../src/errorLog", () => ({ flushErrors: jest.fn(), setErrorRoute: jest.fn() }));
+jest.mock("../src/errorLog", () => ({ dropBufferedDebug: jest.fn(), flushErrors: jest.fn(), setErrorRoute: jest.fn() }));
 jest.mock("../src/notificationState", () => ({ readNotificationState: jest.fn(async () => undefined) }));
 jest.mock("../src/updateCheck", () => ({ checkForUpdateDaily: jest.fn(async () => undefined) }));
 const mockToast = jest.fn();

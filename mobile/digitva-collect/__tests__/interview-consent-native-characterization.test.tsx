@@ -193,7 +193,9 @@ jest.mock("../src/interviewerDb", () => ({
   isUnlocked: () => true,
   unlockedDb: () => undefined,
   openInterviewerDb: jest.fn(async () => mockDb),
+  StoreLockedError: jest.requireActual("../src/interviewerDb").StoreLockedError,
 }));
+jest.mock("../src/errorLog", () => ({ ...jest.requireActual("../src/errorLog"), recordError: jest.fn() }));
 jest.mock("../src/formDefinitionCache", () => ({
   createNativeDefinitionCache: jest.fn(() => mockDefinitionCache),
 }));
@@ -536,7 +538,7 @@ const draftSql = () => [
   .sort((a, b) => a.order - b.order)
   .map(({ call }) => call);
 
-let store: { save: jest.Mock; load: jest.Mock; remove: jest.Mock };
+let store: { save: jest.Mock; createIfAbsent: jest.Mock; load: jest.Mock; remove: jest.Mock };
 let storedEnvelope: string | null;
 
 /**
@@ -600,7 +602,7 @@ beforeEach(() => {
 });
 
 beforeEach(() => {
-  store = { save: jest.fn(async () => undefined), load: jest.fn(async () => undefined), remove: jest.fn() };
+  store = { save: jest.fn(async () => undefined), createIfAbsent: jest.fn(async () => true), load: jest.fn(async () => undefined), remove: jest.fn() };
   drafts().createDraftStore.mockImplementation(() => store);
   drafts().markCompleted.mockReset().mockResolvedValue(undefined);
   drafts().setMeta.mockReset().mockResolvedValue(undefined);
@@ -816,6 +818,149 @@ describe("refusal after the WHO consent question was answered No", () => {
     expect(mockToast).toHaveBeenCalledWith({ kind: "error", text: "draft_conflict" });
     expect(tree.root.findAllByType(RefusalPanel)).toHaveLength(1);
     expect(confirmOpen(tree)).toBe(true);
+    await act(async () => tree.unmount());
+  });
+});
+
+describe("draft row at consent (digitva-2mww)", () => {
+  const decide = async (decision: "granted" | "refused") => {
+    await act(async () => {
+      (mockConsentProps!.onDecision as (e: unknown) => void)({ client_id: "c9", client_draft_id: FORM_ID, notice_version_id: "n1", decision });
+    });
+    await settle();
+    await settle();
+  };
+  const withConsentSettings = () =>
+    drafts().getMeta.mockImplementation(async (_db: unknown, key: string) => (key === "consentConfig" ? consentConfig() : undefined));
+
+  it("writes the draft row with the initial data right after consent is granted, before any answer", async () => {
+    withConsentSettings();
+    const tree = await open();
+    expect(mockConsentProps).toBeDefined();
+    expect(store.createIfAbsent).not.toHaveBeenCalled();
+    await decide("granted");
+    expect(store.createIfAbsent).toHaveBeenCalledTimes(1);
+    expect(store.createIfAbsent.mock.calls[0][0]).toMatchObject({
+      id: FORM_ID, instrumentId: "WHO_2022_VA", currentSection: "served", data: mockFormProps.initialData,
+    });
+    // Insert-only, outside the coalescing autosave writer: it can neither overwrite nor displace a queued save.
+    expect(store.save).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+
+  it("writes nothing for a refusal", async () => {
+    withConsentSettings();
+    const tree = await open();
+    await decide("refused");
+    expect(store.createIfAbsent).not.toHaveBeenCalled();
+    expect(store.save).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+
+  it("leaves an existing row to the store: createIfAbsent decides, nothing is saved over it", async () => {
+    withConsentSettings();
+    store.createIfAbsent.mockResolvedValue(false);
+    const tree = await open();
+    await decide("granted");
+    expect(store.createIfAbsent).toHaveBeenCalledTimes(1);
+    expect(store.save).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+});
+
+describe("ticks on the consent screen survive a lock (digitva-ztsa)", () => {
+  const PENDING = `consent:pending:${FORM_ID}`;
+  const tick = async (selection: Record<string, boolean>) => {
+    await act(async () => { (mockConsentProps!.onSelectionChange as (s: Record<string, boolean>) => void)(selection); });
+    await settle();
+  };
+  const withPending = (pending?: Record<string, boolean>) =>
+    drafts().getMeta.mockImplementation(async (_db: unknown, key: string) =>
+      key === "consentConfig" ? consentConfig() : key === PENDING ? pending : undefined);
+
+  it("the first tick writes the draft row and the pending selection", async () => {
+    withPending();
+    const tree = await open();
+    expect(mockConsentProps!.initialSelection).toBeUndefined();
+    expect(store.createIfAbsent).not.toHaveBeenCalled();
+    await tick({ a: true });
+    expect(store.createIfAbsent).toHaveBeenCalledTimes(1);
+    expect(store.createIfAbsent.mock.calls[0][0]).toMatchObject({ id: FORM_ID, currentSection: "served", data: { Id10010: "Interviewer" } });
+    expect(store.save).not.toHaveBeenCalled();
+    expect(drafts().setMeta).toHaveBeenCalledWith(mockDb, PENDING, { a: true });
+    await act(async () => tree.unmount());
+  });
+
+  it("an untouched screen, or a selection with nothing ticked, writes nothing", async () => {
+    withPending();
+    const tree = await open();
+    expect(store.save).not.toHaveBeenCalled();
+    await tick({});
+    expect(store.createIfAbsent).not.toHaveBeenCalled();
+    expect(drafts().setMeta).not.toHaveBeenCalledWith(mockDb, PENDING, expect.anything());
+    await act(async () => tree.unmount());
+  });
+
+  it("a resumed draft passes the saved ticks back to the panel", async () => {
+    withPending({ a: true });
+    const tree = await open();
+    expect(mockConsentProps!.initialSelection).toEqual({ a: true });
+    await act(async () => tree.unmount());
+  });
+
+  it("a decision clears the pending selection", async () => {
+    withPending({ a: true });
+    const tree = await open();
+    await act(async () => {
+      (mockConsentProps!.onDecision as (e: unknown) => void)({ client_id: "c9", client_draft_id: FORM_ID, notice_version_id: "n1", decision: "refused" });
+    });
+    await settle();
+    expect(mockDb.runAsync).toHaveBeenCalledWith("DELETE FROM meta WHERE key = ?", [PENDING]);
+    await act(async () => tree.unmount());
+  });
+
+  it("a decision on file drops stale ticks, so draft sync does not skip the draft forever", async () => {
+    seed({ locale: "en", data: {} }, consentConfig(), [
+      { key: `consent:draft:${FORM_ID}`, value: storedDecision("granted") },
+    ]);
+    const seeded = drafts().getMeta.getMockImplementation()!;
+    drafts().getMeta.mockImplementation(async (db: unknown, key: string) => (key === PENDING ? { a: true } : seeded(db, key)));
+    const tree = await open();
+    expect(mockDb.runAsync).toHaveBeenCalledWith("DELETE FROM meta WHERE key = ?", [PENDING]);
+    await act(async () => tree.unmount());
+  });
+
+  it("a locked store logs the reason and shows no message", async () => {
+    const { StoreLockedError } = jest.requireActual("../src/interviewerDb");
+    const { recordError } = jest.requireMock("../src/errorLog");
+    withPending();
+    store.createIfAbsent.mockRejectedValueOnce(new StoreLockedError());
+    const tree = await open();
+    mockToast.mockClear();
+    await tick({ a: true });
+    expect(recordError).toHaveBeenCalledWith(expect.stringContaining("store locking"));
+    expect(mockToast).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+});
+
+describe("a save that lands while the store locks", () => {
+  it("is logged with its reason but shows no message; any other save failure still shows one", async () => {
+    const { StoreLockedError } = jest.requireActual("../src/interviewerDb");
+    const { recordError } = jest.requireMock("../src/errorLog");
+    seed({ locale: "en", data: {} }, undefined);
+    const tree = await open();
+    expect(mockFormProps.onDraftError).toBeDefined();
+    mockToast.mockClear();
+    await act(async () => { (mockFormProps.onDraftError as (e: Error) => void)(new StoreLockedError()); });
+    await settle();
+    expect(recordError).toHaveBeenCalledWith(expect.stringContaining("store locking"));
+    expect(mockToast).not.toHaveBeenCalled();
+    // Not silent: the change that save carried may be newer than the before-lock save.
+    expect(JSON.stringify(tree.toJSON())).toContain("saveStateUnsaved");
+    await act(async () => { (mockFormProps.onDraftError as (e: Error) => void)(new Error("disk_full")); });
+    await settle();
+    expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ kind: "error" }));
     await act(async () => tree.unmount());
   });
 });

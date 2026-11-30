@@ -42,6 +42,8 @@ import {
 } from "./auth";
 import { stableAccessJson } from "./accessKey";
 import { createAutoLock, type AutoLock } from "./autoLock";
+import { recordDebug } from "./debugLog";
+import { dropBufferedDebug } from "./errorLog";
 import { requestedUiLocale, setUiLocale, subscribeUiLanguages, uiLocale as resolvedUiLocale } from "./i18n";
 import { offerBundledUiLanguagesOnly, syncUiPacks } from "./uiPacks";
 import { anyUnlocked, isUnlocked, lockAll, openInterviewerDb, StoreLockedError } from "./interviewerDb";
@@ -205,7 +207,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return false;
     }
     try {
+      recordDebug("lock");
       await lockAll();
+      // This interviewer's unflushed detailed-logging lines go with the closed store, never into the next one.
+      dropBufferedDebug();
       dropWorklist();
       lastAccess.current.clear();
       setError(undefined);
@@ -223,9 +228,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       void lockNow().catch((lockError) => setError(lockError));
     }, Date.now, (warning) => setLockWarning(warning && anyUnlocked()));
     autoLock.current = timer;
-    const subscription = NativeAppState.addEventListener("change", (state) =>
-      timer.appStateChanged(state),
-    );
+    const subscription = NativeAppState.addEventListener("change", (state) => {
+      recordDebug(`app ${state}`);
+      timer.appStateChanged(state);
+    });
     return () => {
       subscription.remove();
       timer.stop();
@@ -234,6 +240,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const activity = useCallback(() => autoLock.current?.activity(), []);
   const unlocked = useCallback(() => {
+    recordDebug("unlock");
     autoLock.current?.activity();
     setLockVersion((v) => v + 1);
     void foregroundNotificationRefresh.current?.();
@@ -291,6 +298,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return true;
     }
     await setActiveSlot(next);
+    recordDebug(`slot ${next}`);
     await reload();
     goHome(router);
     setLockVersion((v) => v + 1);

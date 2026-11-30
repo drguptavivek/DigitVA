@@ -3,7 +3,7 @@ title: DigitVA Collect Petrol theme (design references)
 doc_type: design
 status: active
 owner: engineering
-last_updated: 2026-11-08
+last_updated: 2026-11-30
 ---
 
 # DigitVA Collect Petrol theme
@@ -16,7 +16,9 @@ below are mockups, not screenshots. The owner chose the direction on
 
 - Modern Cupertino style: native system fonts (SF Pro on iOS, Roboto on
   Android), grouped inset lists, a back chevron with the screen title in the
-  top bar, and bottom sheets for pickers.
+  top bar, and bottom sheets for pickers. Exception: Select and ProjectSelect
+  open at the field (below it, or above when there is more room), not in a
+  bottom sheet (owner ruling, digitva-329t).
 - Colour tokens written in OKLCH, converted to hex for React Native.
 - Petrol primary with an amber accent. Red means error and green means
   success, and nothing else uses those colours.

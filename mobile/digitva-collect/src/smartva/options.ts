@@ -2,6 +2,7 @@ import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 
 import type { OfflineProfile } from "../offlineProfile";
 import { STANDALONE_SMARTVA_DEFAULTS } from "../standalone/config";
+import { smartvaCountryCode } from "../smartvaCountries";
 import type { SmartVaOptions } from "./contracts";
 
 export interface SmartVaOptionsSnapshot {
@@ -74,7 +75,7 @@ export async function standaloneSmartVaSnapshot(
 ): Promise<SmartVaOptionsSnapshot | null> {
   if (!profile?.country.trim() || !profile.hiv_mortality || !profile.malaria_mortality) return null;
   const options: SmartVaOptions = {
-    country: profile.country.trim(),
+    country: smartvaCountryCode(profile.country.trim()),
     hiv: profile.hiv_mortality === "high",
     malaria: profile.malaria_mortality === "high",
     ...STANDALONE_SMARTVA_DEFAULTS,
@@ -104,7 +105,7 @@ export async function standaloneSmartVaSnapshotFromAnswers(
   formId: string,
   formUpdatedAt: string,
 ): Promise<SmartVaOptionsSnapshot | null> {
-  const country = profile?.country.trim();
+  const country = profile ? smartvaCountryCode(profile.country.trim()) : undefined;
   const hiv = highFromAnswer(answers?.Id10002);
   const malaria = highFromAnswer(answers?.Id10003);
   if (!country || hiv === null || malaria === null) return null;

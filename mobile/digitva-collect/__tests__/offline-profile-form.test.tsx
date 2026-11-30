@@ -92,7 +92,8 @@ it("collapsing optional details preserves prefilled values on save", async () =>
   expect(tree.root.findAllByType(TextInput).filter((node) => node.props.accessibilityLabel === "Age (years)")).toHaveLength(0);
   await press(tree, "Save profile");
 
-  expect(onSubmit).toHaveBeenCalledWith(profile);
+  // An older profile holds the free text "India"; the form opens it as India and saves the SmartVA code.
+  expect(onSubmit).toHaveBeenCalledWith({ ...profile, country: "IND" });
 });
 
 it("groups the fields in Profile, Optional and Presets cards, with Not set first in each choice group", async () => {
@@ -111,6 +112,6 @@ it("a choice changes the stored value, Not set clears it, and no Settings button
   const hiv = tree.root.findAll((n) => n.props.accessibilityRole === "radiogroup" && n.props.accessibilityLabel === "HIV mortality level")[0];
   await act(async () => { hiv.findAll((n) => (n.type as string) === "choice" && n.props.label === "Not set")[0].props.onPress(); });
   await press(tree, "Save profile");
-  expect(onSubmit).toHaveBeenCalledWith({ ...profile, hiv_mortality: null });
+  expect(onSubmit).toHaveBeenCalledWith({ ...profile, country: "IND", hiv_mortality: null });
   expect(tree.root.findAll((n) => n.props.accessibilityLabel === "Settings")).toHaveLength(0);
 });

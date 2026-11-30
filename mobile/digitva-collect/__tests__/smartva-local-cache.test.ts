@@ -140,7 +140,7 @@ describe("local SmartVA cache and options", () => {
       hiv_mortality: "high" as const, malaria_mortality: "low" as const, updated_at: at,
     };
     await expect(standaloneSmartVaSnapshot(profile, "form-1", "v1")).resolves.toMatchObject({
-      options: { country: "India", hiv: true, malaria: false, hce: true, freetext: true },
+      options: { country: "IND", hiv: true, malaria: false, hce: true, freetext: true },
     });
     await expect(standaloneSmartVaSnapshot({ ...profile, malaria_mortality: null }, "form-1", "v1")).resolves.toBeNull();
   });

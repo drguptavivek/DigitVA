@@ -399,6 +399,9 @@ export default function Enrol() {
         autoCorrect={false}
         spellCheck={false}
         keyboardType="url"
+        // Not a credential: without this Android autofill writes the chosen email here too.
+        autoComplete="off"
+        importantForAutofill="no"
         editable={!busy}
         value={server}
         onChangeText={setServer}

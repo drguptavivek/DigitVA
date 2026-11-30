@@ -3,7 +3,7 @@ title: Expo Client Hosting And Access
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-11-30
 ---
 
 # Expo Client Hosting And Access
@@ -171,9 +171,17 @@ when the export is present (`VaUsers.landing_url()`, policy
   menu holds no Website or Data management entry; Home's Open data management
   card and quick action are the ways in, and "Open web version" stays in the
   account menu.
-- Single-choice pickers share `src/ui/Select.tsx` (field button, menu below on
-  a wide window or a bottom sheet on a narrow one, capped scrolling list,
-  optional search).
+- Single-choice pickers share `src/ui/Select.tsx` (field button, capped
+  scrolling list, optional search). The menu opens at the field: below it, or
+  above it when there is more room above, clamped to the screen. On the case
+  filters the field scrolls up first (ec9503bd5). The bottom sheet was removed
+  (c7cd883bb, digitva-329t). Select re-anchors an open menu to the space left
+  above the keyboard (flipping above the field or shrinking), on native only;
+  the menu stays hidden until its anchor is measured. Listeners live only while
+  the menu is open.
+- Standalone profile Country is a SmartVA country dropdown that saves the code
+  and shows the name. Old profiles with a free-text country name are mapped to
+  the SmartVA code (India → IND) on open and before SmartVA runs.
 - Org units show on two lines, never with level names: the unit name, then
   its ancestors (nearest parent first, joined " < ") in smaller muted text;
   roots have no second line. `src/ui/orgUnitLabel.ts` (`orgUnitChains`)
@@ -469,8 +477,10 @@ Collect register design (docs/design/collect-petrol-theme/README.md) needs a ref
 
 The shared Project control (`src/ui/ProjectSelect.tsx`) sits top right on
 Collection (both tabs), Coding, Reviewing and Statistics. It is a button
-"Project: All projects / <name> / N projects" with a chevron. The menu is
-anchored to the button from 768 px and a bottom sheet below. Rows are radio
+"Project: All projects / <name> / N projects" with a chevron. The menu opens
+at the button on every width: below it, or above it when there is more room
+above, clamped to the screen; on the case filters the button scrolls up first
+(ec9503bd5). There is no bottom sheet (c7cd883bb, digitva-329t). Rows are radio
 buttons (one project at a time) or, on Statistics, checkboxes. Escape or a
 press outside closes it and focus returns to the button. With one project it
 is plain text; with none it shows nothing. Collection carries the choice as
@@ -981,7 +991,16 @@ through `chrome.tsx` (`chrome.web.tsx` keeps the browser header and bottom bar).
   auto-lock warning is described above.
 - Error log: `src/errorLog.ts` (scrubbing, buffer, export text),
   `src/errorLogDb.ts` (table `error_log`, cap, install), `src/errorExport.ts`
-  (React Native `Share`). Rules: [policy](../policy/expo-client.md).
+  (a `.tar.gz` built by `src/tarGz.ts` with `fflate`, shared through
+  `src/standalone/shareFile.ts`; only the newest `EXPORT_MAX_ENTRIES` =
+  10,000 entries, so the rows, text and archive held in memory at once stay
+  small on low-end phones; the header gives the total on the phone). Rules: [policy](../policy/expo-client.md).
+  `installJsErrorHandler` (installed in `app/_layout.tsx`) files uncaught JS
+  errors. Detailed logging: `src/debugLog.ts` (24 h device switch in
+  SecureStore, `recordDebug`), lines from `src/api.ts` `send`, the draft
+  store's `save` (`src/drafts.ts`), `uploadQueuedWork` (`src/sync.ts`),
+  `src/attachmentUpload.ts` and `src/AppState.tsx`; switch row in Settings >
+  Diagnostics.
 
 ### Shared UI rules (phone)
 

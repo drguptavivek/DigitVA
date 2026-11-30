@@ -14,6 +14,8 @@ import { CryptoDigestAlgorithm, digest } from "expo-crypto";
 import { ApiError, INTAKE_API } from "./api";
 import { getAttachmentBytes, markUploaded, sendableAttachments } from "./attachmentStore";
 import { authedRequest } from "./auth";
+import { recordDebug } from "./debugLog";
+import { describeError } from "./errorLog";
 import { reopenDraft, setDraftUploadIssue, type CompletedDraft, type Db } from "./drafts";
 import { clearSendError, noteSendError, sendRefusal } from "./unsentWork";
 
@@ -65,6 +67,7 @@ export async function uploadDraftAttachments(
   }
 
   let current: string | undefined;
+  let started = Date.now();
   try {
     const { body } = await authedRequest<{ draft?: { draft_id?: string } }>(userId, `${INTAKE_API}/drafts`, {
       method: "POST",
@@ -81,6 +84,7 @@ export async function uploadDraftAttachments(
     if (typeof draftId !== "string" || !draftId) throw new Error("invalid_draft_ack");
     for (const file of pending) {
       current = file.id;
+      started = Date.now();
       const bytes = await getAttachmentBytes(db, file.id);
       if (!bytes) continue; // deleted while sending
       const sha256 = hex(await digest(CryptoDigestAlgorithm.SHA256, bytes));
@@ -92,9 +96,11 @@ export async function uploadDraftAttachments(
       });
       await markUploaded(db, file.id);
       await clearSendError(db, file.id);
+      recordDebug(() => `send file ${file.id.slice(0, 8)} ok ${bytes.byteLength}B ${Date.now() - started}ms`);
     }
     return { state: "done" };
   } catch (error) {
+    recordDebug(() => `send ${current ? `file ${current.slice(0, 8)}` : `files of ${item.id.slice(0, 8)}`} failed ${describeError(error)} ${Date.now() - started}ms`);
     const limit = error instanceof ApiError && isLimit(error.status, error.code);
     const id = current && !limit ? current : item.id;
     await noteSendError(db, id, error);

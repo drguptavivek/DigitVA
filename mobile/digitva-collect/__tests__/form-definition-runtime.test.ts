@@ -317,6 +317,21 @@ it("adopts the current definition for a pinless draft the bundle cannot resume, 
   expect(input.request).not.toHaveBeenCalled();
 });
 
+it("refuses a pinless revision the bundle cannot resume, since a revision passes no adoptCurrentDefinition", async () => {
+  // Same mismatch as the adopting draft above; callers pass adoptCurrentDefinition: undefined for a revision.
+  await expect(resolveSavedEnvelopeDefinition({
+    accountId,
+    projectId,
+    envelope: { instrumentId: "va_who_2022", instrumentVersion: "2025010101", data: { Id10007: "kept" } },
+    request: jest.fn(),
+    cache: cache(),
+    narrationLanguageCodes: ["hindi"],
+    bundledLegacyDefinitions: [],
+    bundledOriginal: { instrument: baseInstrument, instrumentVersion: "2026081401", extensions: ["geography"] },
+    adoptCurrentDefinition: undefined,
+  })).rejects.toMatchObject({ code: "unknown_saved_definition" });
+});
+
 it("does not adopt the current definition for a pinned draft whose exact form is unavailable", async () => {
   const value = await verified(["geography"]);
   const adoptCurrentDefinition = jest.fn();

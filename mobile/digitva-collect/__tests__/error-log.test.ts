@@ -1,15 +1,18 @@
 /**
- * The local error log: Ref-only content, no personal fields, a 500 / 30-day cap, the encrypted store as its
- * only home, and the export text. Storage runs on a real SQLite engine (node:sqlite), as drafts.test.ts does.
+ * The local error log: Ref-only content, no personal fields, a 50,000-row / 30-day cap (debug lines pruned first),
+ * the encrypted store as its only home, and the exported .tar.gz. Storage runs on a real SQLite engine (node:sqlite), as drafts.test.ts does.
  */
 import { DatabaseSync } from "node:sqlite";
+import { gunzipSync, strFromU8 } from "fflate";
 import { Platform, Share } from "react-native";
 
 import { ApiError } from "../src/api";
 import en from "../src/strings/en.json";
 import { countUnsentWork, migrate, type Db } from "../src/drafts";
+import { recordDebug, setDebugLoggingSince } from "../src/debugLog";
 import {
   buildErrorExport,
+  MAX_ERRORS,
   flushErrors,
   pendingErrors,
   recordError,
@@ -19,11 +22,20 @@ import {
   setErrorWriter,
   type ErrorEntry,
 } from "../src/errorLog";
-import { exportErrors } from "../src/errorExport";
+import { EXPORT_MAX_ENTRIES, exportErrors } from "../src/errorExport";
 import { allErrors, readErrors, writeErrors } from "../src/errorLogDb";
 import { errorText } from "../src/ui";
 
 const mockShare = jest.spyOn(Share, "share");
+const mockWritten = new Map<string, Uint8Array>();
+const mockShareAndDelete = jest.fn(async (_file: unknown, _mime: string) => undefined);
+const mockRemoveFile = jest.fn();
+jest.mock("../src/standalone/shareFile", () => ({
+  cacheFile: (name: string) => ({ name, uri: `file:///cache/${name}`, create: () => undefined, write: (bytes: Uint8Array) => void mockWritten.set(name, bytes) }),
+  shareAndDelete: (file: unknown, mime: string) => mockShareAndDelete(file, mime),
+  sweepExportLeftovers: () => undefined,
+}));
+jest.mock("../src/mediaFiles", () => ({ removeFile: (uri: string) => mockRemoveFile(uri) }));
 let mockOpenDb: Db | undefined;
 jest.mock("../src/interviewerDb", () => ({ firstUnlockedDb: () => mockOpenDb }));
 
@@ -47,6 +59,9 @@ beforeEach(() => {
   setErrorWriter(undefined);
   mockOpenDb = undefined;
   mockShare.mockReset().mockResolvedValue({ action: "sharedAction" });
+  mockShareAndDelete.mockClear();
+  mockRemoveFile.mockClear();
+  mockWritten.clear();
 });
 
 describe("what is recorded", () => {
@@ -108,15 +123,79 @@ describe("storage", () => {
     expect((await readErrors(db)).map((e) => e.what)).toEqual(["HTTP 500 first"]);
   });
 
-  it("keeps the newest 500 entries", async () => {
+  // MAX_ERRORS rows already stored, `debugEvery`-th of them a detailed-logging line, all inside the age window.
+  async function fullStore(db: Db, now: number, debugEvery: number) {
+    await db.runAsync(
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ? - 1)
+       INSERT INTO error_log (at, app_version, route, what, device, android)
+       SELECT ?, '0.3.2', '/worklist', CASE WHEN i % ? = 0 THEN 'debug: old ' || i ELSE 'HTTP 500 old ' || i END, 'Acme X', '14' FROM n`,
+      [MAX_ERRORS, new Date(now - 60_000).toISOString(), debugEvery],
+    );
+  }
+  const count = async (db: Db, like = "%") =>
+    (await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM error_log WHERE what LIKE ?", [like]))!.n;
+
+  it("keeps 50,000 rows: over the cap the oldest debug lines go first, real errors stay", async () => {
+    expect(MAX_ERRORS).toBe(50_000);
     const db = memoryDb();
     await migrate(db);
     const now = Date.UTC(2026, 9, 2);
-    await writeErrors(db, Array.from({ length: 510 }, (_, i) => entry(i, new Date(now - 1000 * (510 - i)).toISOString())), now);
-    const rows = await readErrors(db);
-    expect(rows).toHaveLength(500);
-    expect(rows[0].what).toBe("HTTP 500 e509");
-    expect(rows.at(-1)?.what).toBe("HTTP 500 e10");
+    await fullStore(db, now, 2);
+    const errorsBefore = await count(db, "HTTP 500 old %");
+    expect(errorsBefore).toBe(MAX_ERRORS / 2);
+    await writeErrors(db, Array.from({ length: 10 }, (_, i) => entry(i, new Date(now).toISOString())), now);
+    expect(await count(db)).toBe(MAX_ERRORS);
+    expect(await count(db, "HTTP 500 old %")).toBe(errorsBefore);
+    expect(await count(db, "HTTP 500 e%")).toBe(10);
+    // The ten oldest debug lines (0, 2 ... 18) went; the next one stays.
+    expect(await count(db, "debug: old 18")).toBe(0);
+    expect(await count(db, "debug: old 20")).toBe(1);
+  });
+
+  it("with no debug lines left, drops the oldest errors to hold the cap", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    const now = Date.UTC(2026, 9, 2);
+    await fullStore(db, now, MAX_ERRORS + 1); // only row 0 is a debug line
+    await writeErrors(db, Array.from({ length: 3 }, (_, i) => entry(i, new Date(now).toISOString())), now);
+    expect(await count(db)).toBe(MAX_ERRORS);
+    expect(await count(db, "debug: %")).toBe(0);
+    expect(await count(db, "HTTP 500 old 1")).toBe(0);
+    expect(await count(db, "HTTP 500 old 2")).toBe(0);
+    expect(await count(db, "HTTP 500 old 3")).toBe(1);
+    expect(await count(db, "HTTP 500 e%")).toBe(3);
+  });
+
+  it("prunes by the at index and the rowid, never a sort of the whole table", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    const plan = async (sql: string) => (await db.getAllAsync<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, [])).map((r) => r.detail).join(" | ");
+    expect(await plan("DELETE FROM error_log WHERE at < '2026'")).toMatch(/ix_error_log_at/);
+    // The below-cap check reads the id span with two rowid searches, never a scan.
+    expect(await plan("SELECT (SELECT MAX(id) FROM error_log) - (SELECT MIN(id) FROM error_log) + 1 AS n")).not.toMatch(/SCAN error_log/);
+    expect(await plan("SELECT id FROM error_log WHERE what LIKE 'debug: %' ORDER BY id LIMIT 10")).not.toMatch(/TEMP B-TREE/);
+  });
+
+  it("in memory, a full buffer drops the oldest debug line before any real error", () => {
+    setDebugLoggingSince(Date.now());
+    try {
+      recordError("HTTP 500 kept");
+      for (let i = 0; i < 49; i += 1) recordDebug(`line ${i}`);
+      for (let i = 49; i < 120; i += 1) recordDebug(`line ${i}`);
+      expect(pendingErrors()).toHaveLength(50);
+      expect(pendingErrors()[0].what).toBe("HTTP 500 kept");
+      for (let i = 0; i < 60; i += 1) recordError(`HTTP 500 e${i}`);
+      const whats = pendingErrors().map((e) => e.what);
+      expect(whats).toHaveLength(50);
+      expect(whats.some((what) => what.startsWith("debug: "))).toBe(false);
+      // Only once no debug line is left do the oldest errors go.
+      expect(whats).not.toContain("HTTP 500 kept");
+      expect(whats.at(-1)).toBe("HTTP 500 e59");
+      recordDebug("late");
+      expect(pendingErrors().map((e) => e.what)).not.toContain("debug: late");
+    } finally {
+      setDebugLoggingSince(undefined);
+    }
   });
 
   it("drops entries older than 30 days", async () => {
@@ -198,22 +277,51 @@ describe("export", () => {
     expect(text.length).toBeLessThan(5_200);
   });
 
-  it("shares the file text through the Android share sheet", async () => {
+  it("shares one .tar.gz holding the text file through the share sheet, then deletes it", async () => {
     const db = memoryDb();
     await migrate(db);
     // A recent entry: writes prune by the real clock (MAX_ERROR_AGE_DAYS).
-    await writeErrors(db, [entry(1, new Date().toISOString())]);
+    await writeErrors(db, [entry(1, new Date().toISOString()), { ...entry(2, new Date().toISOString()), what: "toast: त्रुटि" }]);
     mockOpenDb = db;
-    expect(await exportErrors(new Date("2026-10-23T10:00:00Z"))).toBe(1);
-    expect(mockShare).toHaveBeenCalledTimes(1);
-    const arg = mockShare.mock.calls[0][0] as { title: string; message: string };
-    expect(arg.title).toBe("digitva-errors-2026-10-23.txt");
-    expect(arg.message).toContain("HTTP 500 e1");
-    expect((await allErrors()).length).toBe(1);
+    expect(await exportErrors(new Date("2026-10-23T10:00:00Z"))).toBe(2);
+    expect(mockShareAndDelete).toHaveBeenCalledTimes(1);
+    const [file, mime] = mockShareAndDelete.mock.calls[0] as [{ name: string; uri: string }, string];
+    expect(file.name).toBe("digitva-errors-2026-10-23.tar.gz");
+    expect(mime).toBe("application/gzip");
+    expect(mockRemoveFile).toHaveBeenCalledWith(file.uri);
+    const tar = gunzipSync(mockWritten.get(file.name)!);
+    const header = tar.subarray(0, 512);
+    expect(strFromU8(header.subarray(0, 30)).replace(/\0.*$/, "")).toBe("digitva-errors-2026-10-23.txt");
+    const size = parseInt(strFromU8(header.subarray(124, 135)), 8);
+    const text = strFromU8(tar.subarray(512, 512 + size));
+    expect(text).toContain("HTTP 500 e1");
+    expect(text).toContain("toast: त्रुटि");
+    expect(mockShare).not.toHaveBeenCalled();
+    expect((await allErrors()).length).toBe(2);
+  });
+
+  it("exports only the newest EXPORT_MAX_ENTRIES and says how many the phone holds", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    const now = Date.now();
+    const over = EXPORT_MAX_ENTRIES + 5;
+    // Written oldest first, so the highest ids (and later times) are the newest.
+    await writeErrors(db, Array.from({ length: over }, (_, i) => ({ ...entry(i, new Date(now - (over - i) * 1000).toISOString()), what: `HTTP 500 n${i}` })));
+    mockOpenDb = db;
+    expect(await exportErrors(new Date(now))).toBe(EXPORT_MAX_ENTRIES);
+    const [file] = mockShareAndDelete.mock.calls.at(-1) as unknown as [{ name: string }];
+    const tar = gunzipSync(mockWritten.get(file.name)!);
+    const size = parseInt(strFromU8(tar.subarray(124, 135)), 8);
+    const text = strFromU8(tar.subarray(512, 512 + size));
+    expect(text).toContain(`Entries: ${EXPORT_MAX_ENTRIES} (the newest; ${over} on the phone)`);
+    expect(text).toContain(`HTTP 500 n${over - 1} `);
+    expect(text).toContain(`HTTP 500 n5 `);
+    expect(text).not.toContain("HTTP 500 n4 ");
+    expect(text).not.toContain("HTTP 500 n0 ");
   });
 
   it("shares nothing when the log is empty", async () => {
     expect(await exportErrors()).toBe(0);
-    expect(mockShare).not.toHaveBeenCalled();
+    expect(mockShareAndDelete).not.toHaveBeenCalled();
   });
 });

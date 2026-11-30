@@ -35,7 +35,9 @@ import { canUseOfflineCoding } from "../codingCapabilities";
 import type { DevicePermissionName, DevicePermissionState } from "../devicePermissions.native";
 import { IDLE_LOCK_MS } from "../autoLock";
 import { exportErrors } from "../errorExport";
-import { t } from "../i18n";
+import { DEBUG_LOGGING_MS, debugLoggingSince } from "../debugLog";
+import { setDebugLogging } from "../debugLogSetting";
+import { t, uiLanguageTag } from "../i18n";
 import { useShell } from "../nativeShell/shellContext";
 import { confirmReEnrol, reEnrolDevice } from "../reEnrolConfirm";
 import { useToast } from "../toast";
@@ -53,6 +55,35 @@ import { biometricEnabled, screenLockAvailable, screenLockEnabled, turnOffBiomet
 /** A switch at the end of a Settings row; the row's label names it. */
 function RowSwitch({ label, hint, value, disabled, onChange, testID }: { label: string; hint?: string; value: boolean; disabled?: boolean; onChange(next: boolean): void; testID?: string }) {
   return <ThemedSwitch testID={testID} accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={hint} value={value} disabled={disabled} onValueChange={onChange} />;
+}
+
+/**
+ * Settings > Diagnostics > Detailed logging: a device-level switch that files extra activity lines in the local
+ * error log for 24 hours (src/debugLog.ts). The row's second line says when it turns off, or what it is for.
+ */
+function DebugLoggingRow() {
+  const [since, setSince] = useState(() => debugLoggingSince());
+  const [error, setError] = useState("");
+  async function change(next: boolean) {
+    setError("");
+    try {
+      setSince(await setDebugLogging(next));
+    } catch {
+      setSince(debugLoggingSince());
+      setError(t("debugLoggingSaveError"));
+    }
+  }
+  const until = since === undefined ? undefined : new Date(since + DEBUG_LOGGING_MS).toLocaleString(uiLanguageTag(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return (
+    <>
+      <ListRow
+        label={t("debugLoggingTitle")}
+        secondary={until ? t("debugLoggingOnUntil", { time: until }) : t("debugLoggingDescription")}
+        trailing={<RowSwitch testID="debug-logging" label={t("debugLoggingTitle")} hint={t("debugLoggingDescription")} value={since !== undefined} onChange={(next) => void change(next)} />}
+      />
+      {error ? <View style={{ padding: spacing.sm }}><Notice tone="error">{error}</Notice></View> : null}
+    </>
+  );
 }
 
 /**
@@ -620,6 +651,8 @@ export default function NativeSettings() {
       {/* The switch row last, so the footer under the card describes it. Export has a busy state: the row waits. */}
       <Card grouped label={t("settingsSectionDiagnostics")} footer={t("telemetryDescription")}>
         <ListRow label={t("exportErrors")} action disabled={exporting} onPress={() => void shareErrors()} />
+        <Separator />
+        <DebugLoggingRow />
         <Separator />
         <TelemetrySettings />
       </Card>

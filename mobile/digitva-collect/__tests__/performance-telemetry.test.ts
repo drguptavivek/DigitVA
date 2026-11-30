@@ -24,7 +24,7 @@ jest.mock("expo-secure-store", () => ({
   }),
 }));
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn(() => "11111111-1111-4111-8111-111111111111") }));
-jest.mock("../src/errorLog", () => ({
+jest.mock("../src/errorLog", () => ({ dropBufferedDebug: jest.fn(),
   setPerformanceCrashCounter: jest.fn(),
   setPerformanceErrorCounter: jest.fn(),
 }));

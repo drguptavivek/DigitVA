@@ -190,6 +190,7 @@ jest.mock("../src/interviewerDb", () => ({
   isUnlocked: () => true,
   unlockedDb: () => undefined,
   openInterviewerDb: jest.fn(async () => mockDb),
+  StoreLockedError: jest.requireActual("../src/interviewerDb").StoreLockedError,
 }));
 jest.mock("../src/formDefinitionCache", () => ({
   createNativeDefinitionCache: jest.fn(() => mockDefinitionCache),
@@ -2131,7 +2132,7 @@ describe("immersive interview form", () => {
       expect(jest.requireMock("../src/drafts").createDraftStore).toHaveBeenCalledWith(mockDb, expect.objectContaining({
         binding: { projectId: expect.any(String), prefill },
       }));
-      expect(draftConfigWrites()[0]![2]).toMatchObject({ smartva: { options: { country: "India", hiv: true, malaria: false } } });
+      expect(draftConfigWrites()[0]![2]).toMatchObject({ smartva: { options: { country: "IND", hiv: true, malaria: false } } });
       await act(async () => tree.unmount());
     });
 
@@ -2186,7 +2187,7 @@ describe("immersive interview form", () => {
       });
       await settle();
       const frozen = draftConfigWrites().at(-1)![2] as { smartva: { source: string; options: Record<string, unknown> } };
-      expect(frozen.smartva).toMatchObject({ source: "interview", options: { country: "India", hiv: false, malaria: true } });
+      expect(frozen.smartva).toMatchObject({ source: "interview", options: { country: "IND", hiv: false, malaria: true } });
       const ensure = jest.requireMock("../src/smartva/ensureLocal").ensureLocalSmartVa as jest.Mock;
       const setMetaMock = jest.requireMock("../src/drafts").setMeta as jest.Mock;
       expect(setMetaMock.mock.invocationCallOrder.at(-1)).toBeLessThan(ensure.mock.invocationCallOrder[0]);

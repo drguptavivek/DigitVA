@@ -74,6 +74,8 @@ export interface DraftSyncResult {
   message: string | null;
   /** Stable local id, also sent as the final submission's client_draft_id. */
   draftId: string;
+  /** Why nothing was sent when that is not a conflict: still on the consent screen, no decision yet. */
+  reason?: "pending_consent";
 }
 
 export interface CaseDraftReconcileResult {
@@ -481,6 +483,10 @@ export async function syncDraftSnapshot(userId: string, db: Db, item: DraftSyncI
   if (isRefused(draft.data, appliedConsent?.record.envelope.decision)) {
     return { applied: false, conflict: false, message: null, draftId: item.id };
   }
+  // Still on the consent screen (ticks saved by a lock, digitva-ztsa): no decision exists yet, so nothing goes to the server.
+  if (await getMeta(db, `consent:pending:${item.id}`)) {
+    return { applied: false, conflict: false, message: null, draftId: item.id, reason: "pending_consent" };
+  }
   if (item.draft_sync_blocked) return { applied: true, conflict: false, message: null, draftId: item.id };
   if (item.draft_sync_dirty === 0 && item.server_draft_id && item.base_updated_at && isOffsetTimestamp(item.base_updated_at)) {
     const fetched = await fetchForLocalSnapshot(userId, db, item);
@@ -731,6 +737,8 @@ export async function reconcileCaseDraft(
   let message: string | null = null;
   if (current.draft_sync_dirty || !current.server_draft_id || !current.base_updated_at) {
     const synced = await syncDraftSnapshot(userId, db, current);
+    // Not sent because the consent screen is still open: the local draft stays, and that is no conflict.
+    if (synced.reason === "pending_consent") return { draft: await getDraftRow(db, current.id), conflict: false, message: null, imported: false };
     current = await readSyncItem(db, current.id);
     if (!synced.applied || !current) {
       return { draft: current ? await getDraftRow(db, current.id) : null, conflict: true,

@@ -96,6 +96,8 @@ import { syncDraftSnapshot, type DraftSyncDefaults } from "./draftSync";
 import { syncQueuedRevisions } from "./revisions";
 import { deleteCoveredAttachments, getServerAttachments, markDraftUnconfirmed, sendableAttachments, setServerAttachments } from "./attachmentStore";
 import { uploadDraftAttachments } from "./attachmentUpload";
+import { recordDebug } from "./debugLog";
+import { describeError } from "./errorLog";
 import { clearSendError, INCOMPLETE_OUTCOMES, isUploadableVerdict, noteSendError } from "./unsentWork";
 import { isFatalUploadError } from "./uploadRefusal";
 import { consentFor, deleteDraftConsent, getRegistrationConsent, holdServerRefusal, loadConsents, markInheritedConsentRefused, refreshConsentConfig, type ConsentIndex } from "./consentStore";
@@ -416,6 +418,11 @@ export interface UploadResult {
  * coding (a stale one too, kept by the server for recode); the draft and its coding are deleted together on
  * the 2xx only, except after a stale coding, when they stay until the recode is sent (digitva-fowp).
  */
+/** Detailed logging: one line per item Send tried (kind, short local id, outcome, time); never answers or names. */
+function debugSend(kind: string, id: string, started: number, outcome: unknown): void {
+  recordDebug(() => `send ${kind} ${id.slice(0, 8)} ${typeof outcome === "string" ? outcome : describeError(outcome)} ${Date.now() - started}ms`);
+}
+
 export async function uploadQueuedWork(
   userId: string,
   db: Db,
@@ -464,6 +471,7 @@ export async function uploadQueuedWork(
     if (reg.state !== "pending") continue;
     const registrationFields = reg.fields as unknown as Record<string, unknown>;
     const refusalOnly = registrationFields.refusal_only === true;
+    const started = Date.now();
     try {
       // The consent decision taken for the informant details travels with the registration (contract 5.4);
       // a refusal never sends them.
@@ -483,12 +491,14 @@ export async function uploadQueuedWork(
           }
         });
         await clearSendError(db, reg.client_death_id);
+        debugSend("refusal", reg.client_death_id, started, "ok");
         sent += 1;
         continue;
       }
       if (consent?.envelope.decision === "refused") {
         await setRegistrationState(db, reg.client_death_id, "needs_edit");
         await noteSendError(db, reg.client_death_id, "consent_refused");
+        debugSend("registration", reg.client_death_id, started, "held consent_refused");
         failed += 1;
         continue;
       }
@@ -508,9 +518,11 @@ export async function uploadQueuedWork(
       if (!isCaseDetail(body?.case) || body.case.project_id !== reg.project_id) throw new Error("invalid_case_detail");
       await acknowledgeRegistration(db, reg.client_death_id, body.case, fields);
       await clearSendError(db, reg.client_death_id);
+      debugSend("registration", reg.client_death_id, started, "ok");
       sent += 1;
     } catch (error) {
       await noteSendError(db, reg.client_death_id, error);
+      debugSend(refusalOnly ? "refusal" : "registration", reg.client_death_id, started, error);
       const refused = refusal(error);
       console.warn(`registration refused id=${reg.client_death_id} status=${refused.status} code=${refused.code ?? "-"}`);
       await notePausedRefusal(db, reg.project_id, refused);
@@ -532,6 +544,7 @@ export async function uploadQueuedWork(
   for (const action of await listActions(db)) {
     if (action.state !== "pending" || !action.death_id) continue; // waits for its registration
     const path = `${INTAKE_API}/cases/${encodeURIComponent(action.death_id)}/${action.kind === "attempt" ? "attempts" : "visit"}`;
+    const started = Date.now();
     try {
       const acknowledgement = await authedRequest<unknown>(userId, path, {
         method: "POST",
@@ -544,9 +557,11 @@ export async function uploadQueuedWork(
       await purgeTerminalAcknowledgement(db, action.project_id, acknowledgement.body);
       await deleteAction(db, action.client_id);
       await clearSendError(db, action.client_id);
+      debugSend(action.kind, action.client_id, started, "ok");
       sent += 1;
     } catch (error) {
       await noteSendError(db, action.client_id, error);
+      debugSend(action.kind, action.client_id, started, error);
       const refused = refusal(error);
       console.warn(`case action refused id=${action.client_id} status=${refused.status} code=${refused.code ?? "-"}`);
       await notePausedRefusal(db, action.project_id, refused);
@@ -560,6 +575,7 @@ export async function uploadQueuedWork(
     if (!item.project_id) continue;
     const releaseUpload = acquireDraftUpload(userId, item.id);
     if (!releaseUpload) continue;
+    const started = Date.now();
     try {
       // The interviewer may have reopened it since the list was read; send only what is still completed now.
       const current = await completedDraft(db, item.id);
@@ -653,6 +669,8 @@ export async function uploadQueuedWork(
       if (refused) await notePausedRefusal(db, item.project_id, refused);
       if (refused?.status === 422 && refused.code === ErrorCode.CONSENT_REFUSED) await holdServerRefusal(db, item.id);
       console.warn(`attachment upload ${files.state} draft=${item.id} status=${refused?.status ?? "-"} code=${refused?.code ?? "-"}`);
+      const filesError = files.error;
+      recordDebug(() => `send interview ${item.id.slice(0, 8)} files ${files.state} ${describeError(filesError)} ${Date.now() - started}ms`);
       failed += 1;
       continue draftLoop;
     }
@@ -705,6 +723,7 @@ export async function uploadQueuedWork(
             if (retryError instanceof ApiError && retryError.status === 422 && retryError.code === ErrorCode.ANSWERS_HASH_INVALID) {
               await setDraftUploadIssue(db, item.id, "answers_hash_invalid");
               await noteSendError(db, item.id, retryError);
+              debugSend("interview", item.id, started, retryError);
               console.warn(`submission refused draft=${item.id} status=${retryError.status} code=${retryError.code}`);
               failed += 1;
               continue draftLoop;
@@ -780,6 +799,7 @@ export async function uploadQueuedWork(
         await pruneDraftAttachments(db, item.id);
       }
       await clearSendError(db, item.id);
+      debugSend("interview", item.id, started, "ok");
       sent += 1;
     } catch (error) {
       // A per-draft refusal (409/413/422) keeps that draft and moves on, with the server's reason stored by
@@ -788,6 +808,7 @@ export async function uploadQueuedWork(
       // submitted or changed) is held until the interviewer retries or discards it: never retried on its own,
       // and never deleted, since this row is the only copy of the answers.
       await noteSendError(db, item.id, error);
+      debugSend("interview", item.id, started, error);
       const refused = refusal(error);
       console.warn(`submission refused draft=${item.id} status=${refused.status} code=${refused.code ?? "-"}`);
       await notePausedRefusal(db, item.project_id, refused);

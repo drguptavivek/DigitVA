@@ -54,6 +54,8 @@ export interface Loaded extends DraftHost {
   project: ProjectSettings;
   config: DraftConfig;
   definition: ResolvedInstrument;
+  /** A draft whose own form could not be recovered moved to the current one (as on web); its answers are kept. */
+  adopted?: boolean;
   accessVersion: number;
   hasStartedSection: boolean;
   /** The interviewer's own details from their last interview (src/interviewerRecall.ts). */
@@ -498,6 +500,31 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
       projectId: hostProjectId,
     });
   const bundledInstrument = createWhoVa2022Instrument(config.enabledExtensions);
+  const resolveCurrent = () =>
+    resolveNewInterviewDefinition({
+      accountId: account.user_id,
+      projectId: hostProjectId,
+      options: {
+        instrumentVersion: project.form_options.instrument_version ?? null,
+        definitionSha256: project.form_options.definition_sha256 ?? null,
+        extensions: project.form_options.enabled_extensions ?? [],
+      },
+      request,
+      cache,
+      narrationLanguageCodes,
+      interviewLanguages: options.narration_languages ?? [],
+      bundledOriginal: {
+        instrument: bundledInstrument,
+        instrumentVersion: bundledInstrument.version,
+        extensions: config.enabledExtensions,
+      },
+      canUseBundledFallback: () =>
+        canUseBundledFallbackForProject(account.user_id, db, hostProjectId),
+      onServedDefinition: () =>
+        markProjectDefinitionServed(account.user_id, db, hostProjectId),
+    });
+  let adopted = false;
+  // Opening never rewrites the envelope: an adopted draft is pinned to the current form by its next save.
   const definition = envelope
     ? await resolveSavedEnvelopeDefinition({
         accountId: account.user_id,
@@ -515,29 +542,18 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
         legacyDefinitionExtensions: hasSavedConfig
           ? config.enabledExtensions
           : undefined,
-      })
-    : await resolveNewInterviewDefinition({
-        accountId: account.user_id,
-        projectId: hostProjectId,
-        options: {
-          instrumentVersion: project.form_options.instrument_version ?? null,
-          definitionSha256: project.form_options.definition_sha256 ?? null,
-          extensions: project.form_options.enabled_extensions ?? [],
-        },
-        request,
-        cache,
-        narrationLanguageCodes,
-        interviewLanguages: options.narration_languages ?? [],
         bundledOriginal: {
           instrument: bundledInstrument,
           instrumentVersion: bundledInstrument.version,
           extensions: config.enabledExtensions,
         },
-        canUseBundledFallback: () =>
-          canUseBundledFallbackForProject(account.user_id, db, hostProjectId),
-        onServedDefinition: () =>
-          markProjectDefinitionServed(account.user_id, db, hostProjectId),
-      });
+        // Same as web: a pinless draft whose form cannot be recovered moves to the current form (digitva-xokm).
+        adoptCurrentDefinition: async () => {
+          adopted = true;
+          return resolveCurrent();
+        },
+      })
+    : await resolveCurrent();
   if (!context.isCurrent()) return;
   if (!hasSavedConfig || needsSmartVaSnapshot || importedDraft || draftConflict || serverEnvelopeChanged || hasServerBase) {
     await setMeta(db, draftConfigKey(draftId), config);
@@ -563,6 +579,7 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
     project: project!,
     config,
     definition,
+    ...(adopted ? { adopted } : {}),
     accessVersion: lockVersion,
     hasStartedSection,
     recall,

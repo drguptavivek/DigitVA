@@ -40,7 +40,8 @@ jest.mock("../src/AppState", () => ({ useAppState: () => mockAppState }));
 jest.mock("../src/interviewerDb", () => ({ isUnlocked: () => true, openInterviewerDb: jest.fn(async () => ({})) }));
 jest.mock("../src/drafts", () => ({ retryHeldDraft: jest.fn() }));
 const baseRecord: Record<string, unknown> & { id: string } = {
-  id: "draft-1", completed: false, started_at: "2026-10-30T00:00:00Z", updated_at: "2026-10-30T00:00:00Z",
+  // Relative to today: a fixed date crosses the 30-day backup warning and adds a second alert.
+  id: "draft-1", completed: false, started_at: new Date(Date.now() - 86_400_000).toISOString(), updated_at: new Date(Date.now() - 86_400_000).toISOString(),
   completed_at: null, coding_status: null, upload_issue: null, refusal_code: null, name: "", age_years: null, sex: null,
 };
 const mockRecords: { value: Array<typeof baseRecord> } = { value: [] };
@@ -148,7 +149,7 @@ describe("SmartVA fallback from the interview's answers", () => {
     const snapshot = await standaloneSmartVaSnapshotFromAnswers(bare, { Id10002: "high", Id10003: "veryl" }, "WHO_2022_VA", "v1");
     expect(snapshot).toMatchObject({
       schemaVersion: 1, formId: "WHO_2022_VA", formUpdatedAt: "v1", source: "interview",
-      options: { country: "India", hiv: true, malaria: false, hce: true, freetext: true },
+      options: { country: "IND", hiv: true, malaria: false, hce: true, freetext: true },
     });
     await expect(standaloneSmartVaSnapshotFromAnswers(bare, { Id10002: "low", Id10003: "high" }, "WHO_2022_VA", "v1"))
       .resolves.toMatchObject({ options: { hiv: false, malaria: true } });

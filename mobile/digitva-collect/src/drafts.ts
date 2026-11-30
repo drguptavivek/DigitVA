@@ -14,6 +14,8 @@ import { deleteCoveredAttachments, pruneUnreferencedAttachments } from "./attach
 import { readDefinitionPin, withDefinitionPin, type DefinitionPin } from "./formDefinitionRuntime";
 import { createNativeDefinitionCache } from "./formDefinitionCache";
 import { runInTransaction } from "./dbTransaction";
+import { recordDebug } from "./debugLog";
+import { describeError } from "./errorLog";
 import { clearSendError, sendRefusal } from "./unsentWork";
 import { localDateTimeWithOffset } from "./client/localDateTime";
 import { acquireDraftUpload } from "./localCodingLeases";
@@ -180,9 +182,6 @@ function envelopeWithDeviceTimes(
   host: { locale?: string; translationVersion?: number; definitionPin?: DefinitionPin | null }
 ): DeviceTimedDraft {
   const existing = existingEnvelope ? JSON.parse(existingEnvelope) as Record<string, unknown> : {};
-  if (typeof existing.instrumentVersion === "string" && existing.instrumentVersion !== draft.instrumentVersion) {
-    throw new Error("instrument_incompatible");
-  }
   const existingPin = readDefinitionPin(existing);
   const suppliedPin = host.definitionPin
     ? readDefinitionPin({
@@ -191,6 +190,12 @@ function envelopeWithDeviceTimes(
         definitionExtensions: host.definitionPin.definitionExtensions,
       })
     : null;
+  // A pinless draft opened on the current form (adopted, digitva-xokm) is pinned to it by this save, so its
+  // version may change; a pinned draft keeps the guard.
+  if (typeof existing.instrumentVersion === "string" && existing.instrumentVersion !== draft.instrumentVersion &&
+      !(suppliedPin && !existingPin)) {
+    throw new Error("instrument_incompatible");
+  }
   if (suppliedPin && suppliedPin.instrumentVersion !== draft.instrumentVersion) {
     throw new Error("instrument_incompatible");
   }
@@ -468,6 +473,9 @@ async function onlyTimelineMoved(db: Db, id: string, read: { envelope: string; u
     withoutWorkflowTimeline(row.envelope) === withoutWorkflowTimeline(read.envelope);
 }
 
+/** The vendored store plus the insert-only write the form uses for its consent-time skeleton. */
+export type DraftStore = WhoVaDraftStore & { createIfAbsent(draft: WhoVaDraft): Promise<boolean> };
+
 /**
  * The form's draft store for one interview. `host` supplies the site, unit
  * and case binding on the first save; later saves update the envelope and
@@ -476,80 +484,108 @@ async function onlyTimelineMoved(db: Db, id: string, read: { envelope: string; u
 export function createDraftStore(
   db: Db,
   host: { projectId: string; siteId: string; orgUnitId?: string | null; binding?: DraftBinding; locale?: string; translationVersion?: number; definitionPin?: DefinitionPin | null }
-): WhoVaDraftStore {
+): DraftStore {
   const binding = host.binding ?? { projectId: host.projectId };
   if (binding.projectId !== host.projectId) throw new Error("project_mismatch");
   const guard = createProjectStoreGuard(db, host.projectId);
   const openedAt = localDateTimeWithOffset();
+  /**
+   * One write of `rawDraft`. `insertOnly` (createIfAbsent) never touches an existing row: it resolves false when
+   * the row already exists or appears meanwhile, true when it inserted.
+   */
+  const write = async (rawDraft: WhoVaDraft, insertOnly: boolean): Promise<boolean> => {
+    // The full national ID never persists on the device (the form already
+    // reduces it; this covers a host that hands over an unreduced draft).
+    const draft = { ...rawDraft, data: reduceNationalIdData(rawDraft.data) };
+    const attemptSave = async (canRetry: boolean): Promise<boolean> => {
+      guard.assertCurrent();
+      const existing = await db.getFirstAsync<{ project_id: string | null; envelope: string; updated_at: string; death_id: string | null; client_death_id: string | null; completed: number }>(
+        "SELECT project_id, envelope, updated_at, death_id, client_death_id, completed FROM drafts WHERE id = ?",
+        [draft.id]
+      );
+      guard.assertCurrent();
+      if (existing && insertOnly) return false;
+      if (existing && existing.project_id !== host.projectId) throw new Error("project_mismatch");
+      const own = await getMeta<{ envelope?: { decision?: string } }>(db, `consent:draft:${draft.id}`);
+      const regId = existing?.client_death_id ?? binding.clientDeathId;
+      const deathId = existing?.death_id ?? binding.deathId;
+      const inherited = !own && (regId ? await getMeta<{ envelope?: { decision?: string } }>(db, `consent:reg:${regId}`) : undefined)
+        || (!own && deathId ? await getMeta<{ envelope?: { decision?: string } }>(db, `consent:death:${deathId}`) : undefined);
+      const previous = existing ? (JSON.parse(existing.envelope) as { data?: Record<string, unknown> }).data : undefined;
+      const serverRefused = await getMeta<boolean>(db, `consent:server-refused:${draft.id}`) === true;
+      const refused = serverRefused || isRefused(draft.data, own?.envelope?.decision ?? inherited?.envelope?.decision) || previous?.Id10013 === "no";
+      if (refused) draft.data = refusalAnswers(previous?.Id10013 === "no" ? { ...draft.data, Id10013: "no" } : draft.data) as typeof draft.data;
+      const consentGuard = `NOT EXISTS (SELECT 1 FROM meta WHERE key = ? AND value = 'true') AND NOT EXISTS (SELECT 1 FROM meta WHERE key = ? AND json_extract(value, '$.envelope.decision') = 'refused') AND
+        (EXISTS (SELECT 1 FROM meta WHERE key = ?) OR NOT EXISTS (SELECT 1 FROM meta WHERE key IN (?, ?) AND json_extract(value, '$.envelope.decision') = 'refused'))`;
+      const guardParams = [`consent:server-refused:${draft.id}`, `consent:draft:${draft.id}`, `consent:draft:${draft.id}`, `consent:reg:${regId ?? ""}`, `consent:death:${deathId ?? ""}`];
+      const envelope = JSON.stringify(envelopeWithDeviceTimes(draft, existing?.envelope ?? null, openedAt, host));
+      const params = [
+        draft.id,
+        host.projectId,
+        host.siteId,
+        host.orgUnitId ?? null,
+        draft.updatedAt,
+        envelope,
+        binding.deathId ?? null,
+        binding.uniqueId ?? null,
+        binding.clientDeathId ?? null,
+        refused || binding.prefill === undefined ? null : JSON.stringify(binding.prefill)
+      ];
+      guard.assertCurrent();
+      const result = existing
+        ? await db.runAsync(
+          `UPDATE drafts SET envelope = ?, updated_at = ?, draft_sync_dirty = 1,
+             upload_issue = CASE WHEN upload_issue IN ('answers_hash_invalid', 'attachment_missing') THEN NULL ELSE upload_issue END,
+             upload_issue_unique_id = CASE WHEN upload_issue IN ('answers_hash_invalid', 'attachment_missing') THEN NULL ELSE upload_issue_unique_id END
+           WHERE id = ? AND envelope = ? AND updated_at = ?${refused ? "" : ` AND ${consentGuard}`}`,
+          [envelope, draft.updatedAt, draft.id, existing.envelope, existing.updated_at, ...(refused ? [] : guardParams)]
+        )
+        : await db.runAsync(
+          `INSERT INTO drafts (id, project_id, site_id, org_unit_id, updated_at, envelope, death_id, unique_id, client_death_id, prefill)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${refused ? "1" : consentGuard}
+           ON CONFLICT(id) DO NOTHING`,
+          [...params, ...(refused ? [] : guardParams)]
+        );
+      guard.assertCurrent();
+      if (!result || typeof result !== "object" || !("changes" in result) || Number(result.changes) === 0) {
+        if (insertOnly) return false;
+        // The row appeared between this save's read and its insert (createIfAbsent writing the consent-time
+        // skeleton): redo the save once as an update, so the answers land on that row (digitva-2mww).
+        if (canRetry && !existing && await db.getFirstAsync("SELECT 1 FROM drafts WHERE id = ?", [draft.id])) return attemptSave(false);
+        // A timeline milestone (recordDraftTimeline, outside this write path) may have landed between our read and
+        // update. It changes neither answers nor updated_at, so redo the save once from the fresh row; any other
+        // difference is a real conflict and still fails.
+        if (canRetry && existing && await onlyTimelineMoved(db, draft.id, existing)) return attemptSave(false);
+        // Complete (markCompleted) landed between this save's read and write: the form's own autosave racing its
+        // finish. Redo it once on the completed row, as a save after completion does, instead of reporting a
+        // conflict on an interview that is already safe (digitva-ljx2).
+        if (canRetry && existing && Number(existing.completed) === 0 && await isCompleted(db, draft.id)) return attemptSave(false);
+        throw new Error("draft_conflict");
+      }
+      if (refused) await clearRefusedDraft(db, draft.id);
+      return true;
+    };
+    // Detailed logging: short id, section, how many answers (never their values), outcome and time.
+    const started = Date.now();
+    const what = () => `draft ${insertOnly ? "create" : "save"} ${draft.id.slice(0, 8)} ${String(draft.currentSection ?? "-").slice(0, 40)} answers=${Object.keys(draft.data ?? {}).length}`;
+    try {
+      const written = await guard.runWrite(() => attemptSave(true));
+      recordDebug(() => `${what()} ${written ? "ok" : "exists"} ${Date.now() - started}ms`);
+      return written;
+    } catch (error) {
+      recordDebug(() => `${what()} failed ${describeError(error)} ${Date.now() - started}ms`);
+      throw error;
+    }
+  };
   return {
     async save(rawDraft) {
-      // The full national ID never persists on the device (the form already
-      // reduces it; this covers a host that hands over an unreduced draft).
-      const draft = { ...rawDraft, data: reduceNationalIdData(rawDraft.data) };
-      const attemptSave = async (canRetry: boolean): Promise<void> => {
-        guard.assertCurrent();
-        const existing = await db.getFirstAsync<{ project_id: string | null; envelope: string; updated_at: string; death_id: string | null; client_death_id: string | null; completed: number }>(
-          "SELECT project_id, envelope, updated_at, death_id, client_death_id, completed FROM drafts WHERE id = ?",
-          [draft.id]
-        );
-        guard.assertCurrent();
-        if (existing && existing.project_id !== host.projectId) throw new Error("project_mismatch");
-        const own = await getMeta<{ envelope?: { decision?: string } }>(db, `consent:draft:${draft.id}`);
-        const regId = existing?.client_death_id ?? binding.clientDeathId;
-        const deathId = existing?.death_id ?? binding.deathId;
-        const inherited = !own && (regId ? await getMeta<{ envelope?: { decision?: string } }>(db, `consent:reg:${regId}`) : undefined)
-          || (!own && deathId ? await getMeta<{ envelope?: { decision?: string } }>(db, `consent:death:${deathId}`) : undefined);
-        const previous = existing ? (JSON.parse(existing.envelope) as { data?: Record<string, unknown> }).data : undefined;
-        const serverRefused = await getMeta<boolean>(db, `consent:server-refused:${draft.id}`) === true;
-        const refused = serverRefused || isRefused(draft.data, own?.envelope?.decision ?? inherited?.envelope?.decision) || previous?.Id10013 === "no";
-        if (refused) draft.data = refusalAnswers(previous?.Id10013 === "no" ? { ...draft.data, Id10013: "no" } : draft.data) as typeof draft.data;
-        const consentGuard = `NOT EXISTS (SELECT 1 FROM meta WHERE key = ? AND value = 'true') AND NOT EXISTS (SELECT 1 FROM meta WHERE key = ? AND json_extract(value, '$.envelope.decision') = 'refused') AND
-          (EXISTS (SELECT 1 FROM meta WHERE key = ?) OR NOT EXISTS (SELECT 1 FROM meta WHERE key IN (?, ?) AND json_extract(value, '$.envelope.decision') = 'refused'))`;
-        const guardParams = [`consent:server-refused:${draft.id}`, `consent:draft:${draft.id}`, `consent:draft:${draft.id}`, `consent:reg:${regId ?? ""}`, `consent:death:${deathId ?? ""}`];
-        const envelope = JSON.stringify(envelopeWithDeviceTimes(draft, existing?.envelope ?? null, openedAt, host));
-        const params = [
-          draft.id,
-          host.projectId,
-          host.siteId,
-          host.orgUnitId ?? null,
-          draft.updatedAt,
-          envelope,
-          binding.deathId ?? null,
-          binding.uniqueId ?? null,
-          binding.clientDeathId ?? null,
-          refused || binding.prefill === undefined ? null : JSON.stringify(binding.prefill)
-        ];
-        guard.assertCurrent();
-        const result = existing
-          ? await db.runAsync(
-            `UPDATE drafts SET envelope = ?, updated_at = ?, draft_sync_dirty = 1,
-               upload_issue = CASE WHEN upload_issue IN ('answers_hash_invalid', 'attachment_missing') THEN NULL ELSE upload_issue END,
-               upload_issue_unique_id = CASE WHEN upload_issue IN ('answers_hash_invalid', 'attachment_missing') THEN NULL ELSE upload_issue_unique_id END
-             WHERE id = ? AND envelope = ? AND updated_at = ?${refused ? "" : ` AND ${consentGuard}`}`,
-            [envelope, draft.updatedAt, draft.id, existing.envelope, existing.updated_at, ...(refused ? [] : guardParams)]
-          )
-          : await db.runAsync(
-            `INSERT INTO drafts (id, project_id, site_id, org_unit_id, updated_at, envelope, death_id, unique_id, client_death_id, prefill)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${refused ? "1" : consentGuard}
-             ON CONFLICT(id) DO NOTHING`,
-            [...params, ...(refused ? [] : guardParams)]
-          );
-        guard.assertCurrent();
-        if (!result || typeof result !== "object" || !("changes" in result) || Number(result.changes) === 0) {
-          // A timeline milestone (recordDraftTimeline, outside this write path) may have landed between our read and
-          // update. It changes neither answers nor updated_at, so redo the save once from the fresh row; any other
-          // difference is a real conflict and still fails.
-          if (canRetry && existing && await onlyTimelineMoved(db, draft.id, existing)) return attemptSave(false);
-          // Complete (markCompleted) landed between this save's read and write: the form's own autosave racing its
-          // finish. Redo it once on the completed row, as a save after completion does, instead of reporting a
-          // conflict on an interview that is already safe (digitva-ljx2).
-          if (canRetry && existing && Number(existing.completed) === 0 && await isCompleted(db, draft.id)) return attemptSave(false);
-          throw new Error("draft_conflict");
-        }
-        if (refused) await clearRefusedDraft(db, draft.id);
-      };
-      return guard.runWrite(() => attemptSave(true));
+      await write(rawDraft, false);
     },
+    /**
+     * Insert the draft only when no row exists (the consent-time skeleton, digitva-2mww). Never replaces stored
+     * answers, and does not go through the form's coalescing writer, so it cannot displace a queued newer save.
+     */
+    createIfAbsent: (rawDraft: WhoVaDraft) => write(rawDraft, true),
     async load(id) {
       guard.assertCurrent();
       const row = await db.getFirstAsync<{ envelope: string }>("SELECT envelope FROM drafts WHERE id = ?", [id]);
@@ -876,7 +912,7 @@ export async function draftUniqueIds(db: Db, projectId?: string): Promise<string
 
 /** What the phone keeps beside a draft, deleted with it: consent records, files, its offline coding, private note and unsaved certificate. */
 async function deleteDraftCompanions(db: Db, id: string): Promise<void> {
-  await db.runAsync("DELETE FROM meta WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?)", [`consent:draft:${id}`, `consentRefused:${id}`, `standaloneConsent:${id}`, `offlineNote:${id}`, `offlineCodDraft:${id}`, `offlineNqa:${id}`, `server-attachments:${id}`, `coding-left:${id}`, `coding-refused:${id}`]);
+  await db.runAsync("DELETE FROM meta WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [`consent:draft:${id}`, `consent:pending:${id}`, `consentRefused:${id}`, `standaloneConsent:${id}`, `offlineNote:${id}`, `offlineCodDraft:${id}`, `offlineNqa:${id}`, `server-attachments:${id}`, `coding-left:${id}`, `coding-refused:${id}`]);
   await db.runAsync("DELETE FROM attachments WHERE draft_id = ?", [id]);
   await db.runAsync("DELETE FROM offline_coding WHERE client_draft_id = ?", [id]);
   await db.runAsync("DELETE FROM local_smartva WHERE draft_id = ?", [id]);

@@ -531,6 +531,22 @@ describe("native draft sync", () => {
       expect(JSON.parse(row!.envelope).data).toEqual({});
     });
 
+    it("does not sync a draft still on the consent screen (digitva-ztsa)", async () => {
+      const item = await saveLocal();
+      await setMeta(db, `consent:pending:${LOCAL_ID}`, { a: true });
+      await syncDraftSnapshot("user-1", db, item);
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    it("opening a case whose draft is still on the consent screen keeps the local draft, with no conflict message", async () => {
+      const item = await saveLocal();
+      await setMeta(db, `consent:pending:${LOCAL_ID}`, { a: true });
+      const result = await reconcileCaseDraft("user-1", db, caseDetail(), await getDraftRow(db, item.id), LOCAL_ID, defaults);
+      expect(result.draft?.id).toBe(LOCAL_ID);
+      expect(result).toMatchObject({ conflict: false, message: null, imported: false });
+      expect(request).not.toHaveBeenCalled();
+    });
+
     it("sends everything when no refusal is on file", async () => {
       const item = await saveLocal();
       let payload: Record<string, unknown> | undefined;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import type { ClientCsrf } from "../api";
@@ -229,13 +229,17 @@ const MODE_LABEL = { spoken: "consentModeSpoken", tap: "consentModeTap", signed:
  * records an explicit decision: agree (every required purpose on) or refuse (every purpose off).
  * The envelope (contract 5.3) goes to *onDecision*; the caller sends it to the server.
  */
-export function RespondentConsentPanel({ config, language, clientDraftId, busy, makeId, onDecision }: {
+export function RespondentConsentPanel({ config, language, clientDraftId, busy, makeId, initialSelection, onSelectionChange, onDecision }: {
   config: ProjectConsentConfig | null;
   language: string;
   clientDraftId: string | null;
   busy?: boolean;
   /** The id of a new record; the phone passes expo-crypto's (Hermes has no global crypto), the browser's default is used otherwise. */
   makeId?: () => string;
+  /** Purposes already ticked when the screen opens (a resumed phone interview); the web passes nothing. */
+  initialSelection?: Record<string, boolean>;
+  /** Called with the ticked purposes after each user change (not on open); the web passes nothing. */
+  onSelectionChange?: (selection: Record<string, boolean>) => void;
   onDecision: (envelope: ConsentRecordEnvelope) => void;
 }) {
   const styles = useUiStyles();
@@ -243,7 +247,15 @@ export function RespondentConsentPanel({ config, language, clientDraftId, busy, 
   const languages = [...new Set((config?.notice_versions ?? []).filter(verifyNoticeTextSha256).map((v) => v.language))].sort();
   const [chosenLanguage, setChosenLanguage] = useState(language);
   const notice = selectActiveNoticeVersion(config, chosenLanguage);
-  const [granted, setGranted] = useState<Record<string, boolean>>({});
+  const [granted, setGranted] = useState<Record<string, boolean>>(initialSelection ?? {});
+  // The latest selection, so two taps in one frame each build on the other (not on a stale render's value).
+  const latest = useRef(granted);
+  const select = (update: (previous: Record<string, boolean>) => Record<string, boolean>) => {
+    const next = update(latest.current);
+    latest.current = next;
+    setGranted(next);
+    onSelectionChange?.(next);
+  };
   const allowedModes = notice?.allowed_modes ?? [];
   const [mode, setMode] = useState<ConsentMode | null>(null);
   const [witness, setWitness] = useState(false);
@@ -288,7 +300,7 @@ export function RespondentConsentPanel({ config, language, clientDraftId, busy, 
               kind={code === notice.language ? "primary" : "secondary"}
               label={LANGUAGE_LABELS[code] ?? code.toUpperCase()}
               accessibilityLabel={code}
-              onPress={() => { setChosenLanguage(code); setGranted({}); }}
+              onPress={() => { setChosenLanguage(code); select(() => ({})); }}
             />
           ))}
         </View>
@@ -296,8 +308,8 @@ export function RespondentConsentPanel({ config, language, clientDraftId, busy, 
       <NoticeAndPurposes
         notice={notice}
         granted={granted}
-        onToggle={(code) => setGranted((previous) => ({ ...previous, [code]: !previous[code] }))}
-        onSetAll={setGranted}
+        onToggle={(code) => select((previous) => ({ ...previous, [code]: !previous[code] }))}
+        onSetAll={(next) => select(() => next)}
       />
       {allowedModes.length > 1 ? (
         <>

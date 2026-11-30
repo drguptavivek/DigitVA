@@ -17,16 +17,20 @@ const UTI_BY_MIME: Record<string, string> = {
   "application/json": "public.json",
   "text/plain": "public.plain-text",
   "application/octet-stream": "public.data",
+  "application/gzip": "org.gnu.gnu-zip-archive",
 };
 
 /** A handle on a file in the app's private cache (not created). */
 export const cacheFile = (name: string) => new File(Paths.cache, name);
 
-/** Delete leftover export and backup files (a crash between write and share); run when the standalone home or the export panel mounts. */
+/**
+ * Delete leftover export and backup files (a crash between write and share); run when the standalone home or the
+ * export panel mounts, and before each error-log export.
+ */
 export function sweepExportLeftovers(): void {
   try {
     for (const entry of new Directory(Paths.cache).list()) {
-      if (entry instanceof File && /^(digitva-records-|attachment-).*|.*\.dvbak$/.test(entry.name)) removeFile(entry.uri);
+      if (entry instanceof File && /^(digitva-records-|attachment-).*|^digitva-errors-.*\.tar\.gz$|.*\.dvbak$/.test(entry.name)) removeFile(entry.uri);
     }
   } catch {
     // Cache unreadable or already cleared.

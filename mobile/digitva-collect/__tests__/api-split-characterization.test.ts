@@ -56,6 +56,7 @@ const EXPORTS: string[] = [
   "listMentorInstituteStaff",
   "listUserDevices",
   "logContactAttempt",
+  "loggableCode",
   "markMentorFeedbackRead",
   "maskApiPath",
   "parseAccessSummary",

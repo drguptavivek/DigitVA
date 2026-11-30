@@ -7,7 +7,7 @@ import { radius, spacing } from "./theme";
 import { Button, Card, ChoiceRow, FieldLabel, Separator, TextField, TextLink, useUiStyles } from "./ui";
 import { formatWhen } from "./ui/interviewRows";
 import { Select } from "./ui/Select";
-import { SMARTVA_COUNTRIES } from "./smartvaCountries";
+import { SMARTVA_COUNTRY_NAMES, smartvaCountryCode } from "./smartvaCountries";
 
 type Sex = NonNullable<OfflineProfile["sex"]>;
 type Level = NonNullable<OfflineProfile["hiv_mortality"]>;
@@ -84,7 +84,7 @@ function draftFromProfile(profile: OfflineProfile): Draft {
     sex: profile.sex,
     designation: profile.designation,
     facilityName: profile.facility_name,
-    country: profile.country,
+    country: smartvaCountryCode(profile.country),
     state: profile.state,
     orgCode: profile.org_code ?? "",
     hivMortality: profile.hiv_mortality,
@@ -189,7 +189,7 @@ export function OfflineProfileForm({
           searchable
           searchLabel={t("offlineProfileCountry")}
           // An older profile may hold free text: keep it selectable so saving does not drop it.
-          options={(SMARTVA_COUNTRIES.includes(draft.country) || !draft.country ? SMARTVA_COUNTRIES : [draft.country, ...SMARTVA_COUNTRIES]).map((code) => ({ value: code, label: code }))}
+          options={[...(!draft.country || SMARTVA_COUNTRY_NAMES.some(([code]) => code === draft.country) ? [] : [{ value: draft.country, label: draft.country }]), ...SMARTVA_COUNTRY_NAMES.map(([code, name]) => ({ value: code, label: name }))]}
           value={draft.country}
           onChange={(value) => update("country", value)}
         />

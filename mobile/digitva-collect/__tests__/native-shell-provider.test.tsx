@@ -40,7 +40,7 @@ jest.mock("../src/sync", () => ({
 }));
 jest.mock("../src/toast", () => ({ useToast: () => ({ show: mockToast }) }));
 jest.mock("../src/errorLogDb", () => ({ installErrorLog: () => () => undefined }));
-jest.mock("../src/errorLog", () => ({ flushErrors: jest.fn(), setErrorRoute: (path: string) => mockSetRoute(path), recordError: jest.fn(), describeError: () => "x" }));
+jest.mock("../src/errorLog", () => ({ dropBufferedDebug: jest.fn(), flushErrors: jest.fn(), setErrorRoute: (path: string) => mockSetRoute(path), recordError: jest.fn(), describeError: () => "x" }));
 jest.mock("../src/nativeShell/sheets", () => ({ AccountSheet: () => null, HelpSheet: () => null, SyncSheet: () => null }));
 jest.mock("../src/ui", () => ({ errorText: (e: unknown) => `err:${String(e)}\nRef: x` }));
 

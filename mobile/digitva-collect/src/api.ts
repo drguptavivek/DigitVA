@@ -4,8 +4,9 @@
  * payloads are available for handling and must never be logged.
  */
 
+import { recordDebug } from "./debugLog";
 import { ErrorCode } from "./errorCodes";
-import { assertOnline, noteRequestOk, serverFetch } from "./network";
+import { assertOnline, isFetchFailure, noteRequestOk, OfflineError, serverFetch } from "./network";
 import { recordServerDate } from "./phoneClock";
 
 export class ApiError extends Error {
@@ -24,12 +25,21 @@ export class ApiError extends Error {
   }
 }
 
-/** Route only: no origin or query, id-like segments (digits, UUIDs, 8+ char hex/opaque tokens) as :id. */
+/**
+ * Route only: no origin or query, id-like segments as :id. Besides UUIDs and 8+ char hex tokens, any segment
+ * holding a digit (the API version "v1" aside) or longer than 24 characters is masked: no fixed path word the app
+ * calls has either. Checked against the server routes: death, draft, user, device, coder and note ids are UUIDs; a
+ * va_sid is "<ODK instance id>-<form id>" ("uuid:…", digits, an escaped ":"); the instrument code carries digits.
+ * Left readable: digit-free words such as a locale, a mentor institute code or a letters-only project id.
+ */
 export function maskApiPath(path: string): string {
   return path.split(/[?#]/)[0].split("/").map((seg) =>
-    /^\d+$/.test(seg) || /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(seg) || (seg.length >= 8 && /\d/.test(seg) && /^[\w~.-]+$/.test(seg)) ||
-    /^[0-9a-f]{8,}$/i.test(seg) ? ":id" : seg).join("/");
+    (/\d/.test(seg) && !/^v\d+$/.test(seg)) || seg.length > 24 ||
+    /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(seg) || /^[0-9a-f]{8,}$/i.test(seg) ? ":id" : seg).join("/");
 }
+
+/** A server error code fit for a log line: a short machine code, else "code?" (it could carry free text). */
+export const loggableCode = (code: string): string => (/^[a-z0-9_.-]{1,40}$/i.test(code) ? code : "code?");
 
 function withRoute(error: ApiError, path: string, method?: string): ApiError {
   error.path = maskApiPath(path);
@@ -281,6 +291,10 @@ async function send<R>(
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const tracked = options.token === undefined && !server;
   if (tracked) cookieRequests.add(controller);
+  // Detailed logging: method, masked route, outcome and time. Never headers, bodies or the query string.
+  const started = Date.now();
+  const what = () => `http ${options.method ?? "GET"} ${maskApiPath(path)}`;
+  let status: number | undefined;
   try {
     assertOnline();
     const response = await serverFetch(`${server}${scopedPath(path, options.csrf)}`, {
@@ -292,12 +306,23 @@ async function send<R>(
       signal: controller.signal,
       redirect: options.allowRedirect ? "manual" : "follow",
     });
+    status = response.status;
     const csrf = tracked ? rememberCsrf(response) : undefined;
     if (response.ok) {
       recordServerDate(response.headers.get("Date"));
       noteRequestOk();
     }
-    return await read(response, csrf, controller.signal);
+    const result = await read(response, csrf, controller.signal);
+    recordDebug(() => `${what()} ${status} ${Date.now() - started}ms`);
+    return result;
+  } catch (error) {
+    recordDebug(() => {
+      const outcome = error instanceof ApiError ? `${error.status}${error.code ? ` ${loggableCode(error.code)}` : ""}`
+        : status !== undefined ? `${status} read failed`
+          : controller.signal.aborted ? "aborted" : error instanceof OfflineError ? "offline" : isFetchFailure(error) ? "network" : "failed";
+      return `${what()} ${outcome} ${Date.now() - started}ms`;
+    });
+    throw error;
   } finally {
     clearTimeout(timeout);
     if (tracked) cookieRequests.delete(controller);

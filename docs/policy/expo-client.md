@@ -3,7 +3,7 @@ title: Expo Web Client Boundary
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-24
+last_updated: 2026-11-30
 ---
 
 # Expo Web Client Boundary
@@ -257,16 +257,65 @@ reported without a log cable, the Android app keeps a small local error log.
   the local migration in `src/drafts.ts`. Nothing is written in plaintext;
   while no store is open, up to 50 entries wait in memory only and move in on
   the next unlock. It is not unsent work and is never uploaded.
-- **Cap:** the newest 500 rows and at most 30 days, enforced on every write.
+- **Cap:** 50,000 rows and at most 30 days, enforced once per written batch.
+  Over the row cap the oldest detailed-logging (`debug:`) rows go first; real
+  errors go only when no debug row is left. The 50-entry memory buffer
+  follows the same order.
 - **Wipe:** it lives in the interviewer's database file, so a wipe (a revoked
   session with nothing unsent) deletes it with the store.
   Sign-out and re-enrolment keep the store, and the log with it.
-- **Export:** Settings > Help & support > Export errors builds one text file
-  content, `digitva-errors-<date>.txt` (a header with app version, device and
-  export time, then entries newest first, cut to about 60,000 characters), and
-  hands it to the Android share sheet (email, WhatsApp). The worker chooses the
-  recipient; the app sends nothing itself. No file-sharing or zip package is a
-  dependency yet, so the text itself is shared, not an attached file.
+- **Export:** Settings > Diagnostics > Export errors builds one text file,
+  `digitva-errors-<date>.txt` (a header with app version, device, export
+  time and whether detailed logging is on and since when, then the newest
+  10,000 entries, newest first; when the phone holds more, the header says
+  "Entries: 10000 (the newest; N on the phone)"), packs it as `digitva-errors-<date>.tar.gz` in the app's
+  private cache, hands that file to the share sheet (email, WhatsApp) and
+  deletes it afterwards (a leftover from a crash is swept before the next
+  export). The worker chooses the recipient; the app sends nothing itself.
+
+### Detailed logging (native; `digitva-rbcm`)
+
+Owner request, 2026-11-30. So a field user can hand support a fuller picture
+of a problem, Settings > Diagnostics has a **Detailed logging** switch.
+
+- **Off by default.** It is a device-level setting (SecureStore key
+  `debug_logging_since`, the time it was turned on), not per interviewer, and
+  it turns itself off 24 hours after it was turned on. A missing, corrupt or
+  unreadable value is off.
+- **Separate from usage diagnostics.** It sends nothing: entries stay on the
+  phone and leave only when the user shares them with Export errors.
+- **What is added while on:** one line per event, stored as an error-log entry
+  whose text starts with `debug:` (no schema change): each API request
+  (method, masked route, status or failure kind, the error code from the JSON
+  error envelope, duration); each draft save (first 8 characters of the local
+  draft id, the form section, the number of answers, outcome, duration); each
+  item Send tried and each attachment upload (item kind, first 8 characters of
+  the local id, outcome with the Ref content, size and duration); app
+  lifecycle (foreground/background, lock, unlock, slot switch); and the top
+  five stack frames of an uncaught JS error as file:line:column.
+- **Same privacy rule as errors**, with one carve-out: debug lines may carry
+  the first 8 characters of a local draft, item or file id, so support can
+  follow one interview through save and send. Never answers or answer values,
+  names, phone numbers, tokens, headers, request or response bodies, URLs'
+  origins or query strings, server free text, or source text.
+- **Uncaught JS errors** are always filed as errors, switch or not, as
+  `js error <class name>` only (for example `js error TypeError`): the
+  message is never read, since it can hold anything. The stack frames are
+  read and added only while detailed logging is on. Release builds also file
+  unhandled promise rejections (Hermes' tracker, which waits for a late
+  handler before reporting). A fatal error is in the memory buffer and its
+  write to the store has started before the app's own crash handler runs,
+  but that write is asynchronous, so it is not guaranteed to land before the
+  app dies.
+- **Server error codes** are logged only when they are a short machine code
+  (letters, digits, `_`, `.`, `-`, at most 40); anything else is `code?`.
+  Masked routes replace every path segment that holds a digit (the `v1`
+  version aside), is longer than 24 characters, or looks like a UUID or hex
+  token with `:id`.
+- **Same store and caps** as errors (encrypted store, 50-entry memory buffer
+  while locked, 50,000 rows, 30 days). Debug lines are not deduplicated and
+  are not counted as errors for usage diagnostics; they are dropped before
+  any real error, so they never push errors out.
 
 ## Refused uploads on the phone (native; `digitva-3nui`)
 

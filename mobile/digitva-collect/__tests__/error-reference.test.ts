@@ -1,4 +1,5 @@
-import { ApiError, maskApiPath, requestJson } from "../src/api";
+import { ApiError, loggableCode, maskApiPath, requestJson } from "../src/api";
+import { describeError } from "../src/errorLog";
 import { AccountStoreCollisionError, AlreadyEnrolledError, NotInSlotError } from "../src/authErrors";
 import en from "../src/strings/en.json";
 import hi from "../src/strings/hi.json";
@@ -10,6 +11,29 @@ describe("maskApiPath", () => {
     expect(maskApiPath("/api/v1/drafts/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/submit")).toBe("/api/v1/drafts/:id/submit");
     expect(maskApiPath("/api/v1/x/deadbeef01")).toBe("/api/v1/x/:id");
     expect(maskApiPath("/api/v1/me/access")).toBe("/api/v1/me/access");
+  });
+
+  it("masks every segment with a digit or over 24 characters, keeping the API version and fixed words", () => {
+    // va_sid (an ODK instance id, its ":" escaped), a site id, a short digit-bearing code, a long opaque word.
+    expect(maskApiPath(`/api/v1/intake/submissions/${encodeURIComponent("uuid:ab-12")}/revisions`)).toBe("/api/v1/intake/submissions/:id/revisions");
+    expect(maskApiPath("/api/v1/sites/UNSW01KA0101/people")).toBe("/api/v1/sites/:id/people");
+    expect(maskApiPath("/api/v1/codes/a1")).toBe("/api/v1/codes/:id");
+    expect(maskApiPath("/api/v1/x/abcdefghijklmnopqrstuvwxyz")).toBe("/api/v1/x/:id");
+    // Device, note and coder ids are UUIDs.
+    expect(maskApiPath("/api/v1/me/devices/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/revoke")).toBe("/api/v1/me/devices/:id/revoke");
+    // Fixed words up to 24 characters, the longest the app calls, stay readable.
+    expect(maskApiPath("/api/v1/dm/project-site-submissions")).toBe("/api/v1/dm/project-site-submissions");
+    expect(maskApiPath("/api/v1/intake/submissions/:id/cancel-revision-request")).toBe("/api/v1/intake/submissions/:id/cancel-revision-request");
+  });
+});
+
+describe("loggableCode", () => {
+  it("keeps a short machine code and masks anything that could be free text", () => {
+    expect(loggableCode("draft_conflict")).toBe("draft_conflict");
+    expect(loggableCode("v1.bad-gateway")).toBe("v1.bad-gateway");
+    expect(loggableCode("Ramesh Kumar is not allowed")).toBe("code?");
+    expect(loggableCode("x".repeat(41))).toBe("code?");
+    expect(describeError(new ApiError(400, "name: Ramesh", undefined, undefined, undefined, "/api/v1/x", "POST"))).toBe("HTTP 400 code? POST /api/v1/x");
   });
 });
 
@@ -60,6 +84,9 @@ describe("errorReference", () => {
     expect(path).not.toContain("Asha");
     expect(path).not.toContain("user/0");
     expect(path).toContain("file:… failed; file:…");
+    const native = errorReference(new Error("read content://media/external/Asha_Devi.m4a or /storage/emulated/0/Asha.jpg or /sdcard/Asha.txt"));
+    expect(native).toContain("read file:… or file:… or file:…");
+    expect(native).not.toContain("Asha");
     const long = errorReference(new Error("x".repeat(500)));
     expect(long.split(" · ")[0].length).toBeLessThanOrEqual("Ref: Error ".length + 160);
   });

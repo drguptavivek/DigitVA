@@ -61,7 +61,7 @@ import {
 } from "../drafts";
 import { SessionRevokedError, SignInRequiredError } from "../auth";
 import { questionnaireLocales, t } from "../i18n";
-import { isUnlocked, openInterviewerDb } from "../interviewerDb";
+import { isUnlocked, openInterviewerDb, StoreLockedError } from "../interviewerDb";
 import { PinnedDefinitionError } from "../formDefinitionRuntime";
 import { FormDefinitionError } from "../formDefinitions";
 import { platformServices } from "../platform";
@@ -200,6 +200,8 @@ async function storeResumedPrefill(db: Db, loaded: Loaded, draftId: string, pref
   await restoreResumedPrefill(db, draftId, prefill, withConsentAgreed(withoutCovered(initial, covered), decision) as Record<string, unknown>);
 }
 
+const consentPendingKey = (draftId: string) => `consent:pending:${draftId}`;
+
 export default function Form() {
   const styles = useUiStyles();
   const whoTheme = useWhoFormTheme();
@@ -240,6 +242,10 @@ export default function Form() {
   // Respondent consent (docs/policy/respondent-consent-notice-draft.md, "Phone flow"): the questionnaire opens
   // once a decision applies; a refusal (or missing settings) locks the covered questions empty.
   const [consentView, setConsentView] = useState<ConsentView>({ kind: "checking" });
+  // Purposes ticked on the consent screen before a lock (digitva-ztsa), kept in meta until a decision is recorded.
+  const [pendingSelection, setPendingSelection] = useState<Record<string, boolean> | undefined>();
+  const pendingWrite = useRef<Promise<void>>(Promise.resolve());
+  const pendingTouched = useRef(false);
   // The WHO No, the refusal profile, the confirm before a WHO No is withdrawn, and `changingConsent`: the consent
   // screen opened from the top bar to change the decision on file (the form is closed meanwhile).
   const {
@@ -418,11 +424,23 @@ export default function Form() {
       setRefusal(last?.message || last?.status === 422 ? last : undefined);
       const config = gate.state === "ask" ? gate.config : gate.state === "off" ? gateConfig : undefined;
       if (applied && !inheritedRefused) {
+        // Ticks left from before a decision was recorded (a crash between the two writes): drop them, or draft sync
+        // would treat this draft as still on the consent screen and never send it.
+        if (await getMeta(loaded.db, consentPendingKey(draftId))) {
+          await loaded.db.runAsync("DELETE FROM meta WHERE key = ?", [consentPendingKey(draftId)]);
+        }
+        if (!live) return;
         const refused = applied.record.envelope.decision === "refused";
         setConsentView({ kind: "ready", covered: refused ? applied.record.covered_fields : [], decision: refused ? "refused" : "granted", required: gate.state !== "off", config });
         return;
       }
-      if (gate.state === "ask") setConsentView({ kind: "ask", config: gate.config });
+      if (gate.state === "ask") {
+        const pending = await getMeta<Record<string, boolean>>(loaded.db, consentPendingKey(draftId));
+        if (!live) return;
+        pendingTouched.current = Boolean(pending);
+        setPendingSelection(pending);
+        setConsentView({ kind: "ask", config: gate.config });
+      }
       else if (gate.state === "off") setConsentView({ kind: "ready", covered: [], decision: "none", required: false });
       else {
         recordError("consent settings unavailable");
@@ -497,7 +515,13 @@ export default function Form() {
       if (state !== "active")
         void controller.current
           ?.saveDraft()
-          .catch((error: unknown) => setMessage(errorText(error)));
+          .catch((error: unknown) => {
+            if (!(error instanceof StoreLockedError)) return setMessage(errorText(error));
+            // No toast (the store is closing); "unsaved" until the next successful save, so the loss is not silent.
+            recordError("draft background save failed: store locking");
+            saveFailedRef.current = true;
+            setSaveState("unsaved");
+          });
     });
     return () => subscription.remove();
   }, []);
@@ -505,7 +529,10 @@ export default function Form() {
   // Locking saves the open draft before the database closes.
   useEffect(
     () =>
-      onBeforeLock(async () => void (await controller.current?.saveDraft())),
+      onBeforeLock(async () => {
+        await controller.current?.saveDraft();
+        await pendingWrite.current; // a consent tick still being written
+      }),
     [onBeforeLock],
   );
 
@@ -565,6 +592,48 @@ export default function Form() {
     () => (covered.length ? [...new Set([...(loaded?.prefill?.lockedQuestionNames ?? []), ...covered])] : loaded?.prefill?.lockedQuestionNames),
     [loaded, covered],
   );
+
+  // Once consent is granted, write the draft row at once (digitva-2mww): a lock on the consent screen or the
+  // "Before you begin" dialog has no form controller to save, so without a row the interview would be lost.
+  // `initialData` (prefill, recall, consent) is the body: a stored draft replaces it on the form's restore.
+  // Insert-only and outside the coalescing autosave writer, so it never replaces answers already saved or queued.
+  const writeSkeleton = async () => {
+    if (deleted.current || !loaded || !draftId || !draftStore || !instrument || !initialData) return;
+    if (loaded.accessVersion !== lockVersionRef.current) throw new Error("interview_access_changed");
+    const now = new Date().toISOString();
+    await draftStore.createIfAbsent({
+      schemaVersion: 1, formVersion: WHO_VA_FORM_VERSION, id: draftId, instrumentId: instrument.id,
+      instrumentVersion: instrument.version, currentSection: instrument.sections[0].name, createdAt: now, updatedAt: now,
+      data: initialData,
+    });
+  };
+  const reportSkeletonError = (error: unknown) => {
+    if (error instanceof StoreLockedError) recordError("draft row at consent skipped: store locking");
+    else setMessage(errorText(error));
+  };
+  const skeletonWritten = useRef(false);
+  useEffect(() => {
+    if (skeletonWritten.current || deleted.current) return;
+    if (!loaded || !draftId || !draftStore || !instrument || !initialData) return;
+    if (consentView.kind !== "ready" || consentView.decision !== "granted") return;
+    skeletonWritten.current = true;
+    void writeSkeleton().catch(reportSkeletonError);
+  }, [loaded, draftId, draftStore, instrument, initialData, consentView]);
+
+  // The first tick on the consent screen is work worth keeping (digitva-ztsa): the ticks go to meta and the
+  // draft row exists, so a lock before "Respondent agrees" resumes on this screen. An untouched screen writes nothing.
+  const savePendingSelection = (selection: Record<string, boolean>) => {
+    if (!loaded || !draftId) return;
+    if (!pendingTouched.current && !Object.values(selection).some(Boolean)) return;
+    pendingTouched.current = true;
+    pendingWrite.current = pendingWrite.current
+      .then(async () => {
+        if (deleted.current) return;
+        await writeSkeleton();
+        await setMeta(loaded.db, consentPendingKey(draftId), selection);
+      })
+      .catch(reportSkeletonError);
+  };
 
   // Audio, photographs and documents (docs/policy/phone-attachments.md). Files go up ahead of the interview;
   // a direct start (no case) is named to the server by its draft id.
@@ -650,6 +719,9 @@ export default function Form() {
         const record = storedConsent(envelope, config, account!.user_id);
         // Replaces the decision on file: only this record travels with the interview (the server keeps the newest).
         await saveDraftConsent(loaded!.db, draftId!, record);
+        await pendingWrite.current;
+        await loaded!.db.runAsync("DELETE FROM meta WHERE key = ?", [consentPendingKey(draftId!)]);
+        pendingTouched.current = false;
         if (envelope.decision === "granted" && (serverRefused || (changing && consentView.kind === "ready" && consentView.decision === "refused"))) {
           await setMeta(loaded!.db, `consent:resume-who:${draftId}`, true);
           const prefill = await rebuiltPrefill(loaded!);
@@ -686,7 +758,8 @@ export default function Form() {
     };
     return (
       <Screen title={t("consentHeading")}>
-        <RespondentConsentPanel config={config} language={locale} clientDraftId={draftId!} makeId={randomUUID} onDecision={(envelope) => void recordConsent(envelope)} />
+        <RespondentConsentPanel config={config} language={locale} clientDraftId={draftId!} makeId={randomUUID}
+          {...(changing ? {} : { initialSelection: pendingSelection, onSelectionChange: savePendingSelection })} onDecision={(envelope) => void recordConsent(envelope)} />
         <Button kind="secondary" label={t("cancel")} onPress={() => (changing ? setChangingConsent(false) : router.back())} />
       </Screen>
     );
@@ -994,6 +1067,7 @@ export default function Form() {
         />
       ) : null}
       {trainingDraft ? <Text style={[styles.muted, { paddingHorizontal: 16 }]} numberOfLines={1} testID="form-training-mode">{`${t("trainingMode")} · ${t("trainingPractice")}`}</Text> : null}
+      {loaded.adopted ? <Text style={[styles.muted, { paddingHorizontal: 16 }]} testID="form-adopted-notice">{t("formDefinitionAdopted")}</Text> : null}
       {translationFallback ? <Text style={[styles.muted, { paddingHorizontal: 16 }]} numberOfLines={1} testID={loaded.standalone ? "standalone-translation-fallback" : undefined}>{t(loaded.standalone ? "questionnairePartialEnglishFallback" : "questionnaireEnglishFallback")}</Text> : null}
       {consentView.unavailable ? <Text style={[styles.muted, { paddingHorizontal: 16 }]} testID="consent-unavailable">{t("consentUnavailableInterview")}</Text> : null}
       <Sheet
@@ -1047,11 +1121,14 @@ export default function Form() {
             }
           }}
           onDraftError={(error) => {
+            // A save that lands while the store is closing: no toast (the lock screen follows), but the change it
+            // carried may be newer than the before-lock save, so "unsaved" stays until the next successful save.
+            const locking = error instanceof StoreLockedError;
             // The failure code only (e.g. draft_conflict); describeError scrubs the rest, and answers never reach it.
-            recordError(`draft ${describeError(error)}`);
+            recordError(locking ? "draft save failed: store locking" : `draft ${describeError(error)}`);
             saveFailedRef.current = true;
             setSaveState("unsaved");
-            setMessage(t("errGeneric"));
+            if (!locking) setMessage(t("errGeneric"));
           }}
           onDraftSaved={() => {
             saveFailedRef.current = false;

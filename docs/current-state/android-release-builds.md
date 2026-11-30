@@ -3,7 +3,7 @@ title: Android Release Builds
 doc_type: runbook
 status: active
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-12-01
 ---
 
 # Android release builds
@@ -16,6 +16,27 @@ pending and must not be implied. Local release builds are authorized in this
 session. The normal package remains the default download.
 Version 0.3.13 introduces the manual Settings server compatibility/build check
 (`digitva-hs7e.18`); the server contract and deployed commit are distinct values.
+
+Release order: build the Android APKs (Collect and Collect Plus) and the Expo web export first, pin their tags in docker-compose.yml, and build the server image last, at the pin sha, so the image carries those APKs and that web export. A server image built before the pin still carries the previous release's APKs and web bundle; deploying it does not ship the new release to phones, and offering a release to phones is a separate owner go.
+
+## Public 0.3.34 APKs (2026-12-01)
+
+0.3.34 supersedes 0.3.33 in the image. It adds the Server address autofill
+fix, consent and draft handling across a lock, the detailed debug log, the
+SmartVA country mapping, the Select keyboard fix, the native resume adopt fix
+and the single Filters button. Collect (run 46485803412), Collect Plus (run
+46485809625) and web release `expo-web-v2026.12.01.1`
+(`4a4ae24b2d1af631c750b80d79bfd8652e5e720bad18594ea95757bcd3b07ef8`, run
+46485815028) were built on CI from `504f9a0f0`. Release certificate
+`6d94718a…6d361767`, versionCode 3342 (arm64), staging API origin, checked
+with `scripts/verify-android-release.sh`; checksums verified after download
+against each release's `.sha256`. No Play bundle was built. Not yet offered to
+phones (`private/android-hosted` still serves 0.3.33) and not device-checked.
+
+| Variant | Public release | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Collect | `android-v0.3.34` | 70,159,360 | `7725b031228c2db7fb4d4c4d6586c79c495983fed7af54870e24c723f8ee1bfb` |
+| Collect Plus | `collect-plus-v0.3.34-plus.1` (prerelease) | 151,098,192 | `51154994efbeceb7ae13769e332a07615027e6436600b89001cafdbf3e808d95` |
 
 ## Public 0.3.33 APKs and Play bundle (2026-11-27)
 

@@ -42,7 +42,8 @@ services:
 
   minerva_db_service:
     # Dev only: parallel test suites and several sessions share this Postgres;
-    # the 756m production limit OOM-killed backends during -n 4 runs.
+    # the 756m production limit OOM-killed backends during -n 4 runs, and 1g was
+    # OOM-killed on 2026-11-30 with two suites at once (a lone -n 4 peaked 846m).
     # max_locks_per_transaction: each xdist worker's create_all/drop_all over the
     # full schema exhausted the default 64 ("out of shared memory", digitva-kdf8).
     # The rest repeats docker-compose.yml's command, which `command` replaces whole.
@@ -61,4 +62,4 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1g
+          memory: 2g

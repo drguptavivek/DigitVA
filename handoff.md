@@ -15,34 +15,32 @@ Working sessions never commit, push, stash or deploy themselves.
 
 ## Start here
 
-Staging runs `504f9a0f0` (0.3.34 code, deployed 2026-12-01 on the owner's go;
-old-APK audit safe; migrations at head), but its image still carries the
-0.3.33 APKs and `expo-web-v2026.11.27.3`: the server image must be built after
-the web export and APKs. Plan: verify APK 46485803412 and Collect Plus
-46485809625, pin `android-v0.3.34`, `collect-plus-v0.3.34-plus.1`,
-`expo-web-v2026.12.01.1`, push with `040db2833`, rebuild the image at the pin
-sha, snapshot, redeploy. Rollback:
-`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 6999aa3fd48631e3ac7fbf596696a1460766efdd`.
-Pre-deploy: dump `db-backups/minerva/pg_dump_minerva_20261130T184413Z.dump`,
-EBS snapshots `snap-0645054959b2f76e2` and `snap-0121805e734d71bc3` (tag
-`release=504f9a0f0`). Phones are still offered 0.3.33 and nothing is pinned:
-offering 0.3.34 to phones (android-hosted) is a separate owner go (server image
-run 46485820701 is the old build; web `expo-web-v2026.12.01.1` built). Signed-in
-staging pages are unchecked. `0494c7fb0` (docs) and `040db2833` (help) are not
-on staging yet.
+Staging runs `6325e28d9` (deployed 2026-12-01, owner go; `DEPLOY_STAGING_OK`;
+safe for old APKs, the diff since `504f9a0f0` is help text and pins). It carries
+the 0.3.34 builds: Collect `android-v0.3.34` (run 46485803412, versionCode 3342,
+release cert 6D94718A verified), Collect Plus `collect-plus-v0.3.34-plus.1`
+(run 46485809625), web `expo-web-v2026.12.01.1` (run 46485815028); server images
+run 46490036270. Rollback to `504f9a0f0`:
+`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 504f9a0f06207623cd86e4a382fc2f1b4bc94cf4`.
+Pre-deploy: dump
+`pg_dump_minerva_20261130T190209Z.dump`, EBS snapshots `snap-0d0399e2acbe54240`
+and `snap-0131b8024b1da372f`. Phones are still offered 0.3.33: copying 0.3.34 to
+`private/android-hosted` waits for the owner's go. Signed-in staging pages and a
+0.3.34 device test are unchecked. No Play AAB 0.3.34 was built. Release order:
+APKs and web export first, pin, then the server image (rule sent for
+`android-release-builds.md`).
 The demo stack runs `eeb8e4815` (env backup `/data/digitva-demo.env.pre-eeb8e4815`)
-with 0.3.33 (`android-v0.3.33`, `collect-plus-v0.3.33-plus.1`, web
-`expo-web-v2026.11.27.3`; 0.3.32 never pinned). Phones are offered 0.3.33 since
+with 0.3.33 (web `expo-web-v2026.11.27.3`). Phones are offered 0.3.33 since
 2026-11-27 (0.3.31 in `private/android-hosted`). Play AAB 0.3.33 is run
 46014411448 (expires about 2026-12-11). No device check of 0.3.31 or 0.3.33.
 
 Pushed and gated green at `75b93bc40` (backend -n 4, 8662 passed): `bca12c604`
 help drift, `b1ee163a9` 0.3.34 Collect batch (`qspx`, `2mww`, `ztsa`, `rbcm`
 closed), `4d3f8f86d` (`3fyc` one Filters button), `e1681dc2f` (mentoring
-`mbv4`, `yg9j`, `rneg`), `75b93bc40`, then `504f9a0f0` (bump to 0.3.34). Builds
-are running; the pin waits for the owner's go.
+`mbv4`, `yg9j`, `rneg`), `75b93bc40`, `504f9a0f0` (bump), `040db2833` (help),
+`9f2b2f8cb` (dev DB 2 GiB), `6325e28d9` (0.3.34 pins).
 - `digitva-xokm` (P1) stays open: native resume adopts the current form for
-  a pinless draft; the check moves to a field phone after 0.3.34 ships (the
+  a pinless draft; the field check is due once phones get 0.3.34 (the
   0.3.33 repro is closed). `9cll.15` and `9cll.22.5` are fixed in code, a
   device check is in progress. `9cll.22.18` (offline Not codeable): after 0.3.34.
 - Mentoring rules now in code (`access-control-model.md`): members are
@@ -57,7 +55,7 @@ are running; the pin waits for the owner's go.
   the owner's go and native review.
 
 Owner decisions waiting:
-- Each its own go: the 0.3.34 pin; upgrade the demo; upload the
+- Each its own go: offer 0.3.34 to phones; upgrade the demo; upload the
   Play AAB; issue the first ICD-11 client token.
 - Homepage KPIs: tick "Included in homepage KPIs" for ICMR01, UNSW01, KEM001,
   TELE01 (only HMR001 counts now).

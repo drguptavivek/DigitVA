@@ -5,6 +5,19 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-01
 
+- Staging deployed `6325e28d9` (0.3.34 live; owner go; `DEPLOY_STAGING_OK`,
+  build_revision `6325e28d9`; safe for old APKs, the diff since `504f9a0f0` is
+  help text and pins). Pushed `681637b78..6325e28d9`: `9f2b2f8cb` (dev DB gets
+  2 GiB) and `6325e28d9` (pins Collect `android-v0.3.34`, Collect Plus
+  `collect-plus-v0.3.34-plus.1`, web `expo-web-v2026.12.01.1`, was `.11.27.4`).
+  Builds: APK run 46485803412 (versionCode 3342, release cert `6D94718A`
+  verified), Collect Plus 46485809625, web 46485815028, server images 46490036270
+  built at `6325e28d9`. Dump `pg_dump_minerva_20261130T190209Z.dump`; EBS
+  snapshots `snap-0d0399e2acbe54240` (root) and `snap-0131b8024b1da372f`
+  (data). Rollback target `504f9a0f0`. Phones are still offered 0.3.33; no Play
+  AAB was built; signed-in pages and a device test unchecked. The earlier
+  `504f9a0f0` image carried the 0.3.33 APKs and old web export; the release
+  order is APKs and web export, pin, then server image.
 - Staging deployed `504f9a0f0` (0.3.34 code, but its server image was built
   before the APKs and web export, so it still carries the 0.3.33 APKs and
   `expo-web-v2026.11.27.3`; to be rebuilt after the pin; owner go given to the Committer;

@@ -287,10 +287,14 @@ def bulk_apply_project_users_grid(
     # A non-admin writes grants only for people already on this roster, and
     # never for themself (digitva-yg9j).
     require_on_project_roster(project_id, target_user_uuids, actor=actor)
+    operation = str(payload.get("operation") or "").strip()
     if actor.user_id in users_map and not authz.resolve_grants(actor).is_admin:
+        if operation in ("activate_users", "deactivate_users"):
+            # Account status is admin-only for everyone: keep that refusal
+            # (and its message) ahead of the self guard.
+            raise OrganizationError("Only a platform Admin can activate or deactivate user accounts.")
         raise OrganizationError(authz.SELF_REFUSAL)
 
-    operation = str(payload.get("operation") or "").strip()
     scope_mode = str(payload.get("scope_mode") or "own").strip()
     sync_scope = bool(payload.get("sync_scope", True))
 

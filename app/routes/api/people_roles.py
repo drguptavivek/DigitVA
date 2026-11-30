@@ -61,7 +61,9 @@ def people_roles_csv(project_id: str):
     A project the caller holds no grant in falls through to the service's 404.
     """
     resolved = resolve_grants(current_user)
-    if not resolved.is_admin:
+    # A public-demo account gets the service's 404, as on the JSON (the
+    # demo-exposure contract), never this route's 403.
+    if not resolved.is_admin and not getattr(current_user, "is_public_demo", False):
         mine = [g for g in resolved.grants if g.project_id == project_id and not g.virtual]
         # A mentoring member's (pre-membership) project_pi opens no export.
         # dm_grants() counts a tree project_pi too (it oversees), so the

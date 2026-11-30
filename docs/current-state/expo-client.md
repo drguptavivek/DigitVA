@@ -276,8 +276,8 @@ when the export is present (`VaUsers.landing_url()`, policy
   Area", "All", per-site) are gone.
   Sort and filter (owner 2026-11-27; docs/policy/case-list-views.md "Code and
   Review queue sort and filter"): under the tabs the web shows a search box
-  ("Search case ID or interviewer"), a Sort button naming the current order
-  and a Filters button (icon and count), then the applied filters as removable
+  ("Search case ID or interviewer") and one Filters button (icon and count;
+  an applied sort counts as one; no separate Sort button, owner 2026-11-30), then the applied filters as removable
   chips with Clear all, and "3 of 14 cases"; the phone shows the search, a
   Filters icon with its count badge, quick chips Female, Male, Neonate, Child,
   Adult, and one summary line (place · result · sort). Both open one panel
@@ -488,7 +488,7 @@ is plain text; with none it shows nothing. Collection carries the choice as
 from the server, Interviews filters on the client.
 
 Both tabs use one filter bar (`src/web/caseFilters.tsx`): row 1 search and
-Advanced filters; row 2 status chips on the left (deaths: All, To visit, In
+Filters (formerly "Advanced filters", relabelled 2026-11-30); row 2 status chips on the left (deaths: All, To visit, In
 progress, Submitted, Ready to code when any; interviews: All, In progress,
 Submitted) and, on Reported deaths, two toggles on the right: Mine | All
 (`registered_by_me`; Mine is the default for a user whose only death role is

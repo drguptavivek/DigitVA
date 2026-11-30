@@ -180,7 +180,11 @@ describe("queue Sort and filter panel", () => {
     // The unfiltered size of the same list, one row, for "3 of 14".
     expect(api.getCodingAvailable).toHaveBeenCalledWith({ projectId: undefined, limit: 1, offset: 0 });
     expect(text(renderer)).toContain("3 of 14 cases");
-    expect(text(renderer)).toContain("Sort: Interviewed, oldest");
+    // No Sort button; the sort, sex and age group make three in the Filters badge.
+    expect(renderer.root.findAll((n) => n.props.testID === "queue-sort")).toHaveLength(0);
+    expect(text(renderer)).toContain("Filters · 3");
+    // The web names the applied order on the result line (no chip for a sort).
+    expect(text(renderer)).toContain("3 of 14 cases · Interviewed: oldest first");
     await act(async () => { renderer.unmount(); });
   });
 

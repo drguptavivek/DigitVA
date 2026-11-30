@@ -1062,7 +1062,7 @@ export function QueueScreen({
     setFilters(next);
     setPlaceKey(nextPlace);
   }
-  // One chip per applied filter, the place first; the badge counts them (project and sort never count).
+  // One chip per applied filter, the place first; the badge counts them and an applied sort (project never counts).
   const placeLabel = place ? placeChoices?.options.find((option) => option.value === place)?.label : undefined;
   const chips = [
     ...(placeLabel ? [{ key: "place", label: placeLabel, clear: () => applyFilters(fittedFilters, "") }] : []),
@@ -1118,12 +1118,12 @@ export function QueueScreen({
   }
 
   /**
-   * The search and the Sort and filter toolbar. Web: search, the Sort button (opens the panel), the Filters button
-   * (icon and count), then the applied chips and the result line. Phone: search and the Filters icon with its badge,
+   * The search and the Sort and filter toolbar. Web: search, the Filters button
+   * (icon and count; an applied sort counts), then the applied chips and the result line. Phone: search and the Filters icon with its badge,
    * the quick chips (Female, Male, Neonate, Child, Adult), then one summary line. All of it goes to the server.
    */
   function renderFilterControls() {
-    const count = chips.length;
+    const count = chips.length + (fittedFilters.sort ? 1 : 0);
     const filtersButton = (
       <Pressable accessibilityRole="button" accessibilityLabel={t("queueFiltersButton", { n: count })} accessibilityState={{ expanded: panelOpen }}
         onPress={() => setPanelOpen(true)} style={[q.toolButton, phone && q.iconOnly]} testID="queue-filters">
@@ -1153,12 +1153,6 @@ export function QueueScreen({
       <View style={q.filterBox}>
         <View style={q.toolbar}>
           {search}
-          {phone ? null : (
-            <Pressable accessibilityRole="button" accessibilityLabel={fittedFilters.sort ? t("queueSortButton", { sort: t(`queueSortShort_${fittedFilters.sort}`) }) : t("queueSortNone")}
-              onPress={() => setPanelOpen(true)} style={q.toolButton} testID="queue-sort">
-              <Text style={q.toolText}>{fittedFilters.sort ? t("queueSortButton", { sort: t(`queueSortShort_${fittedFilters.sort}`) }) : t("queueSortNone")} ▾</Text>
-            </Pressable>
-          )}
           {filtersButton}
         </View>
         {phone ? (
@@ -1176,7 +1170,7 @@ export function QueueScreen({
         ) : (
           <>
             {chips.length ? <AppliedChips chips={chips} onClearAll={clearAllFilters} /> : null}
-            {resultText ? <Text style={styles.muted} testID="queue-result">{resultText}</Text> : null}
+            {resultText || sortText ? <Text style={styles.muted} testID="queue-result">{[resultText, sortText].filter(Boolean).join(" · ")}</Text> : null}
           </>
         )}
       </View>

@@ -3,7 +3,7 @@ title: Case List Views Policy
 doc_type: policy
 status: proposed
 owner: Vivek Gupta
-last_updated: 2026-11-27
+last_updated: 2026-11-30
 ---
 
 # Case List Views Policy
@@ -187,6 +187,11 @@ disagree. `Pending Coding` keeps the data manager meaning
 (`data-manager-workflow.md`): coder-actionable states only.
 
 ## Filters and controls
+
+**One button label (owner, 2026-11-30).** Every case list and queue opens its
+filter panel from one button labelled "Filters" with the applied-count badge,
+on the web and the phone. The case lists' former "Advanced filters" label
+is retired (the panels keep their contents).
 
 Project, site/unit (subtree), status, date-of-death range, reported range,
 reporter / interviewer / coder, has / missing registration number (any type
@@ -476,6 +481,12 @@ above (no unit to a row reached by non-PII coding alone), per project:
 - The deceased's name stays on its own gate (`coding_names`).
 
 ## Code and Review queue sort and filter (owner, 2026-11-27)
+
+**No separate Sort button (owner, 2026-11-30).** The queues have one
+"Filters" button. Sort by stays the first section of the Sort and filter
+panel, and an applied sort counts in the button's badge (as one) like any
+filter; the summary line still names the order. The web's earlier "Sort ▾"
+button is removed.
 
 The owner approved one "Sort and filter" panel for the Code and Review
 queues (a right flyout on the web, a bottom sheet on the phone; design canvas

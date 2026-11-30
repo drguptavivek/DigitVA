@@ -92,7 +92,7 @@ const toggled = <T,>(values: T[], value: T): T[] => (values.includes(value) ? va
 
 export type FilterChip = { key: string; label: string; clear: () => void };
 
-/** One removable chip per applied filter (sort is not a filter: it has no chip and no count). *apply* sets the next filters. */
+/** One removable chip per applied filter (sort is not a filter: it has no chip; the Filters badge adds it). *apply* sets the next filters. */
 export function filterChips(filters: QueueFilters, apply: (next: QueueFilters) => void): FilterChip[] {
   const chips: FilterChip[] = [];
   for (const state of filters.state) chips.push({ key: `state:${state}`, label: t(STATE_LABELS[state] ?? "queuePillCoded"), clear: () => apply({ ...filters, state: toggled(filters.state, state) }) });

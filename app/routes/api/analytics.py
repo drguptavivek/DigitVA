@@ -26,6 +26,7 @@ from app.decorators import role_required
 from app.routes.api.request_helpers import clamped_int_arg
 from app.routes.api.request_helpers import error as api_error
 from app.services import dm_dashboard_cache
+from app.services.authz import resolve_grants
 from app.services.data_management_service import dm_grant_scope
 from app.services.submission_analytics_mv import (
     CORE_MV_NAME,
@@ -377,6 +378,9 @@ def cod():
 @limiter.limit("5 per minute")
 def mv_refresh():
     """Refresh the submission analytics materialized views on demand."""
+    # A view-only mentor data manager refreshes nothing shared (digitva-yg9j).
+    if not ((grants := resolve_grants(current_user)).is_admin or grants.dm_grants()):
+        return api_error("Data manager access is required.", status_code=403)
     try:
         refresh_submission_analytics_mv(concurrently=True)
         _bust_user_analytics_cache()

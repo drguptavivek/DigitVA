@@ -547,6 +547,7 @@ def sync_worker_unit_scope_grants(
                         project_id=None,
                         org_unit_id=uid,
                     ),
+                    grantee_id=worker.user_id,
                     _grants=actor_grants,
                 ):
                     raise OrganizationError("You are not permitted to grant this role on the selected unit.")

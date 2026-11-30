@@ -3,7 +3,7 @@ title: Organization Model Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-25
+last_updated: 2026-11-30
 ---
 
 # Organization Model Policy
@@ -718,14 +718,14 @@ The rule and the shared predicate that implements it live in
   reachable set and ignores the flag entirely.
 - **Three-tier PII boundary (owner decision 2026-10-26, `digitva-ewa5`):**
   - **Tier 3 — Inside the health system (`org_unit` staff not in a mentoring institute):** every person placed inside the health-system tree (**In-charge**, unit **Data Manager**, **Interview Supervisor**, **Interviewer**, **Death Reporter**, and in-system doctors holding **Coder** or **Reviewer**) sees **PII** across all units their grants reach, whether **within-tree** (their home unit subtree) or **cross-tree** (other health-system units assigned for coding or supervision). In-system unit leaders are always called **In-charge** (never `Site PI`).
-  - **Tier 1 (Project level) & Tier 2 (Mentoring institutes) — Outside the health system:** `project_pi`, project-level `data_manager`, project-level scientists/viewers, and Mentoring Institution members (`site_pi` as Mentoring Institution PI, plus `coder`, `reviewer`, `coding_tester`, `collaborator`) sit outside the health system and **do not see PII (Non-PII / Blinded)**.
+  - **Tier 1 (Project level) & Tier 2 (Mentoring institutes) — Outside the health system:** `project_pi`, project-level `data_manager`, project-level scientists/viewers, and Mentoring Institution members (`coder`, `reviewer`, `coding_tester`, `collaborator`, `data_manager`, each without a cadre; no `site_pi`, owner 2026-11-30) sit outside the health system and **do not see PII (Non-PII / Blinded)**.
   - **Exceptional PII access:** when someone from outside the system exceptionally needs PII access, they are made part of the health system (Tier 3) and granted `data_manager` at the District (`org_unit`) level. *From `digitva-4650` (owner 2026-11-25):* for a mentoring-institute member this is the only route to PII, and it means enrolling them as a worker with a cadre; a mentor's own data manager grant, with no cadre, is Non-PII. See "Allowed and default roles per level × cadre".
 - Roles accepted at unit scope: `collaborator`, `coder`, `coding_tester`,
   `reviewer`, `data_manager`, `interviewer`, `interview_supervisor`,
   **In-charge** (`in_charge` for health-system unit leaders; *transition note:
-  stored as `site_pi` at `org_unit` scope prior to enum split*), and `site_pi`
-  (Mentoring Institution PI, when held by a mentoring-institute member on an
-  attached district). Each health-system unit level has an In-charge (District,
+  stored as `site_pi` at `org_unit` scope prior to enum split*). A
+  mentoring institute has no Site PI: `site_pi` as Site PI belongs to
+  site-based (legacy) projects (owner 2026-11-30). Each health-system unit level has an In-charge (District,
   Block or PHC in-charge; decisions 2026-10-02 and 2026-10-26, see
   [Access Control Model](access-control-model.md), "In-charge"): every data
   manager power in its subtree, intake supervision and unit reporting for its
@@ -803,8 +803,10 @@ The rule and the shared predicate that implements it live in
 A medical college or similar body that gives technical support (assesses
 progress, codes and reviews VA forms blinded) sits **outside the health-service
 tree (Tier 2 — Non-PII)** (owner decision 2026-10-26, `digitva-ewa5`). It is
-**not an org unit**; it belongs to no project's tree, and its members never see
-personal data (PII).
+**not an org unit**; it belongs to no project's tree, and its members' mentor
+grants never show personal data (PII). A member who is also placed in a unit
+as a health worker holds that placement's PII grants (Tier 3), as any worker
+does (`digitva-4650`).
 
 - `mas_mentor_institute`: a standalone, cross-project master (code, name,
   `is_active`). Created, renamed and deactivated by a platform admin only.
@@ -812,7 +814,10 @@ personal data (PII).
   and their staff from a Mentoring institutes panel in the Admin console,
   linked from organization setup. This screen reuses the existing institute
   and membership rules; it does not expand who may enter the Admin console
-  or give institute staff automatic project access.
+  or give institute staff automatic project access. It lists each
+  institute's district and staff counts, attaches districts from a project
+  then district picker (active organization projects, first 200), and shows
+  staff name, email, mobile and coding languages (admin only).
 - `map_mentor_institute_org_unit`: institute to **district-level unit**
   (`level_code = 'district'`, or the top-level unit when a project has no
   `district` level), many to many: one State / Province can have multiple
@@ -851,7 +856,10 @@ be all of:
 3. with no cadre, one of `coder`, `reviewer`, `coding_tester`,
    `collaborator` (`MENTOR_ROLES`; owner decision 2026-10-26,
    `digitva-ewa5`) or `data_manager` (`MENTOR_UNIT_ROLES`, owner 2026-11-25,
-   `digitva-4650`). All mentor grants are **Non-PII (blinded)**, the data
+   `digitva-4650`). A mentor's own `data_manager` is **view-only** (owner 2026-11-30,
+   `digitva-yg9j`; see [Access Control Model](access-control-model.md)): it
+   sees what a data manager sees, names hidden, and takes no data-manager
+   action and writes no grant. All mentor grants are **Non-PII (blinded)**, the data
    manager included. Never `site_pi` (`in_charge`), `interviewer`,
    `death_reporter`, `interview_supervisor`, `project_pi` or `admin`
    without a cadre. A grant **with** a cadre is allowed only when the
@@ -915,7 +923,7 @@ separately (see [People and Roles Page](people-and-roles-page.md)).
 Management: `flask mentor-institute ...` (each command takes `--actor`, the
 platform admin's email, recorded in the audit line) and
 `app/services/mentor_institute_service.py`; every change is written to
-`grants.log`. There is no admin UI yet.
+`grants.log`.
 
 ## ODK form contract
 
@@ -1031,7 +1039,11 @@ levels API, the exports, the panel and routing all read from it:
 
 A project may fix the level within which a death may be coded, with
 `va_project_master.coding_scope_level_id`. Leaving it NULL means no
-unit-based coding scope.
+unit-based coding scope. The level governs **coding and reviewing** only (the
+`coder` and `reviewer` grants; `coding_tester` is exempt); data managers,
+In-charges, supervisors, interviewers, death reporters and viewers always
+cover their grant's whole subtree. The screen calls it "Coding & review
+scope".
 
 - A coder granted at a unit **at or below** the scope level codes inside that
   unit's own subtree.
@@ -1200,8 +1212,34 @@ account. An empty default-role mapping still creates only a roster worker.
   is present), the mentoring institutes linked to them
   (`map_mentor_institute_org_unit`), and the active institute staff
   (`map_mentor_institute_user`), and assign or revoke unit-scoped mentoring
-  grants (`site_pi`, `coder`, `reviewer`, `coding_tester`, `collaborator` — all
-  Non-PII) across units of the mentored district's subtree. Attaching or
+  grants (`coder`, `reviewer`, `coding_tester`, `collaborator`, `data_manager`
+  - all Non-PII). The project tab shows one card per attached institute with
+  its staff; "Edit roles" opens a per-person drawer, a matrix of the units
+  inside the subtrees of the districts the person's institutes are attached to
+  (rows) by the five roles (columns). One Save posts every role at once
+  (`{"user_id", "roles": {role: [unit ids]}}`) and applies all or none; a unit
+  outside those subtrees refuses the whole save. The drawer also sends the
+  units it showed (`unit_ids`), and the save revokes only on those units, so
+  a grant on a unit the drawer did not show (for example after its district
+  was detached) is kept. A grant with a cadre is a health-system grant: the
+  tab lists it apart, in red, as a **PII** grant (Tier 3) with its cadre, the
+  drawer shows it read-only and marks that role and unit "PII", and the save
+  never revokes it; it changes only through the person's placement (People &
+  Grants); the drawer links there, opening that person's People & Grants
+  drawer (`/admin/project-roster?project_id=<id>&person=<user_id>`). The
+  drawer's "Grant history" lists the member's grants in the project, Non-PII
+  and PII, active and ended, with who first granted each, when, and when it
+  last changed (`GET .../mentoring/history/<user_id>`, read from the grants
+  table, at most 100 rows, newest change first; 404 for an account that is not
+  an active mentoring institute member). Each change is also written to the
+  grant audit log. The overview, the roles save and the history are open to
+  an administrator and the project's PI (organization projects only), so a
+  project PI sees each member's PII grants by unit and cadre and who granted
+  them; project data managers and institute admins do not use this tab.
+  Placing an existing account creates the worker record before the
+  cadre's default grants in the same transaction, so a mentoring institute
+  member can be placed and receives those PII grants (the guard needs the
+  worker record). The single-role body still works. Attaching or
   detaching mentoring institutes on a district remains restricted to
   administrators (`POST /admin/api/organization/<project_id>/mentoring/districts`).
 - **Bulk VA mortality presets (`GET/PUT /admin/api/organization/<project_id>/va-presets`):**

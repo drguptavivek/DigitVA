@@ -451,9 +451,13 @@ def parse_container(raw: bytes) -> _Container:
 def may_upload_for(user: VaUsers, project_id: str) -> bool:
     """A browser uploader of *project_id*'s bundles and reader of their
     reports: admin, or a data manager or interview supervisor with a grant
-    in the project (spec 5.1, decision Q1). Full browser grants."""
+    in the project (spec 5.1, decision Q1). Full browser grants; a view-only
+    mentor data manager uploads nothing (digitva-yg9j)."""
     resolved = resolve_grants(user, native=False)
-    return resolved.is_admin or any(gr.project_id == project_id for gr in resolved.of(_UPLOADER_ROLES))
+    return resolved.is_admin or any(
+        gr.project_id == project_id and not resolved.is_view_only_dm(gr)
+        for gr in resolved.of(_UPLOADER_ROLES)
+    )
 
 
 def _authorize_uploader(container: _Container, uploader: VaUsers, bearer_device_id: uuid.UUID | None) -> None:

@@ -51,8 +51,9 @@ from flask_login import current_user
 
 from app import cache, db, limiter
 from app.decorators import role_required
+from app.routes.api.request_helpers import error as api_error
 from app.services import dm_dashboard_cache
-from app.services.authz import grant_cache
+from app.services.authz import grant_cache, resolve_grants
 from app.services.data_management_service import dm_grant_scope
 from app.services.kpi.common import IN_ODK_SQL as _IN_ODK_SQL
 from app.services.kpi.common import NOT_DUPLICATE_SQL as _NOT_DUPLICATE_SQL
@@ -297,6 +298,8 @@ def bust_dm_kpi_cache(user_id: int | None = None) -> int:
 @role_required("data_manager", "admin")
 def cache_bust():
     """Clear all cached KPI data for the current DM."""
+    if not ((grants := resolve_grants(current_user)).is_admin or grants.dm_grants()):
+        return api_error("Data manager access is required.", status_code=403)
     deleted = bust_dm_kpi_cache()
     return jsonify({"deleted": deleted}), 200
 
@@ -314,6 +317,10 @@ def refresh_dashboard():
       2. Clear cached KPI data and analytics cache
     """
     from app.services.submission_analytics_mv import refresh_submission_analytics_mv
+
+    # A view-only mentor data manager refreshes nothing shared (digitva-yg9j).
+    if not ((grants := resolve_grants(current_user)).is_admin or grants.dm_grants()):
+        return api_error("Data manager access is required.", status_code=403)
 
     # Step 1: Refresh materialized views
     mv_ok = False

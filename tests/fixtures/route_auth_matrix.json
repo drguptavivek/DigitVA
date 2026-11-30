@@ -944,6 +944,17 @@
   "interview_supervisor_cookie": "403 application/json code=forbidden",
   "none": "401 application/json code=unauthorized"
  },
+ "GET /admin/api/organization/<project_id>/mentoring/history/<uuid:user_id>": {
+  "bearer": "401 application/json code=unauthorized",
+  "coder_bearer": "401 application/json code=unauthorized",
+  "coder_cookie": "403 application/json code=forbidden",
+  "cookie": "403 application/json code=forbidden",
+  "data_manager_cookie": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_org_mentoring_history",
+  "interview_supervisor_bearer": "401 application/json code=unauthorized",
+  "interview_supervisor_cookie": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
  "GET /admin/api/organization/<project_id>/odk-choices.csv": {
   "bearer": "401 application/json code=unauthorized",
   "coder_bearer": "401 application/json code=unauthorized",
@@ -6581,6 +6592,21 @@
   "data_manager_cookie": "400 application/json code=csrf_failed",
   "data_manager_cookie_csrf": "403 application/json error=You do not have access to that project.",
   "endpoint": "admin.admin_project_user_panel_remove",
+  "interview_supervisor_bearer": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",
+  "none": "400 application/json code=csrf_failed"
+ },
+ "POST /admin/api/projects/<project_id>/users-grid/<uuid:target_user_id>/resend-verification": {
+  "bearer": "400 application/json code=csrf_failed",
+  "coder_bearer": "400 application/json code=csrf_failed",
+  "coder_cookie": "400 application/json code=csrf_failed",
+  "coder_cookie_csrf": "403 application/json code=forbidden",
+  "cookie": "400 application/json code=csrf_failed",
+  "cookie_csrf": "403 application/json code=forbidden",
+  "data_manager_cookie": "400 application/json code=csrf_failed",
+  "data_manager_cookie_csrf": "403 application/json error=You do not have access to that project.",
+  "endpoint": "admin.admin_project_user_panel_resend_verification",
   "interview_supervisor_bearer": "400 application/json code=csrf_failed",
   "interview_supervisor_cookie": "400 application/json code=csrf_failed",
   "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",

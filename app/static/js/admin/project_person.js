@@ -352,7 +352,15 @@
       });
       row.appendChild(reset);
     } else if (u.email && !u.email_verified) {
-      row.appendChild(upEl('span', 'text-muted', 'Email not verified yet: resend verification from Users.'));
+      var ver = upEl('button', 'btn btn-sm btn-outline-warning', 'Resend verification email'); ver.type = 'button';
+      ver.addEventListener('click', function () {
+        ver.disabled = true;
+        upSend('POST', '/resend-verification').then(function (res) {
+          upMsg(res.ok ? 'success' : 'danger', res.ok ? 'A verification link was sent to their email.' : (res.data.error || 'Could not send the verification email.'));
+          ver.disabled = res.ok;
+        }, function () { ver.disabled = false; upMsg('danger', 'Could not send the verification email.'); });
+      });
+      row.appendChild(ver);
     }
     if (d.may_issue_code) {
       var code = upEl('button', 'btn btn-sm btn-outline-primary', 'Generate code'); code.type = 'button';

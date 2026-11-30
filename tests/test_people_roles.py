@@ -732,7 +732,7 @@ class RouteTests(PeopleRolesBase):
     def test_json_and_csv_agree_and_share_redaction(self):
         self._team()
         self._grant("formula", R.coder, self.p1, "MO", name="=HYPERLINK(1)")
-        for viewer, audit in ((self.pi, True), (self._grant("collab", R.collaborator, self.p1), False)):
+        for viewer, audit in ((self.pi, True),):
             with self.subTest(viewer=viewer.name):
                 self._login(str(viewer.user_id))
                 body = self.client.get(self._url()).get_json()
@@ -748,6 +748,11 @@ class RouteTests(PeopleRolesBase):
                 emails = {r[header.index("email")] for r in rows}
                 self.assertEqual(emails == {""}, not body["viewer"]["identity"])
                 self.assertFalse(any(r[0].startswith("=") for r in rows))
+        # A viewer sees the JSON but not the CSV (owner 2026-11-30, digitva-yg9j).
+        collab = self._grant("collab", R.collaborator, self.p1)
+        self._login(str(collab.user_id))
+        self.assertEqual(self.client.get(self._url()).status_code, 200)
+        self.assertEqual(self.client.get(self._url(".csv")).status_code, 403)
 
     def test_csv_neutralises_formulas_in_names(self):
         self._team()
@@ -768,5 +773,7 @@ class RouteTests(PeopleRolesBase):
         missing = self.client.get("/api/v1/projects/NOPE01/people-roles")
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(missing.get_json(), {"error": "Not found.", "code": "not_found"})
+        self.assertEqual(self.client.get(self._url(".csv?mode=nope")).status_code, 403)  # coder: no CSV
+        self._login(str(self.pi.user_id))
         self.assertEqual(self.client.get(self._url(".csv?mode=nope")).status_code, 400)
         self.assertEqual(self.client.get("/api/v1/projects/NOPE01/people-roles.csv").status_code, 404)

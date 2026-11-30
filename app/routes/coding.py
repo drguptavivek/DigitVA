@@ -414,15 +414,19 @@ def _prefers_reviewer_area() -> bool:
 
 
 @coding.get("/area/<va_sid>")
-@role_required("coder", "coding_tester", "reviewer", "collaborator", "collaborator_pii", "admin")
+@role_required(
+    "coder", "coding_tester", "reviewer", "collaborator", "collaborator_pii",
+    "view_only_data_manager", "admin",
+)
 def area_view_submission(va_sid):
     """Read-only view of one submission the user may view.
 
     VIEW alone, whichever track listed it, so every overview row opens
     (F17); the ``role`` the link carries does not narrow it. Viewers
-    (collaborator, collaborator_pii) open one submission here from the data
-    grid; the partials redact personal data for a plain collaborator
-    (va_form.renderpartial, ``should_redact_pii``).
+    (collaborator, collaborator_pii) and a view-only mentor data manager
+    (digitva-yg9j, whose grid has no data-manager view) open one submission
+    here from the data grid; the partials redact personal data for a
+    Non-PII grant (va_form.renderpartial, ``should_redact_pii``).
     """
     _require_or_abort(Action.VIEW, va_sid)
     submission = db.session.get(VaSubmissions, va_sid)

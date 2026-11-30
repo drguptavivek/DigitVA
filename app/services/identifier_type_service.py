@@ -60,7 +60,8 @@ def configuring_role(user, project_id: str) -> str:
     scoped to the whole project (owner, 2026-10-21: a site- or unit-scoped
     data manager may not change what the whole project collects). A project
     the user has no live grant in (or that does not exist) is 404, alike; a
-    user with a grant there but not one of those is 403."""
+    user with a grant there but not one of those is 403. A view-only mentor
+    data manager configures nothing (``is_view_only_dm``, digitva-yg9j)."""
     mark_consulted()
     resolved = resolve_grants(user)
     project = db.session.get(VaProjectMaster, project_id)
@@ -73,6 +74,7 @@ def configuring_role(user, project_id: str) -> str:
         raise IdentifierTypeError("Project not found.", 404, "not_found")
     for role in _CONFIGURING_ROLES:
         if any(g.role == role and (role != VaAccessRoles.data_manager or g.scope_type == VaAccessScopeTypes.project)
+               and not resolved.is_view_only_dm(g)
                for g in mine):
             return role.value
     raise IdentifierTypeError("You may not configure identifier types in this project.", 403, "forbidden")

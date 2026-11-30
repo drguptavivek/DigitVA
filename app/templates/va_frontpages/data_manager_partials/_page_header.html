@@ -29,6 +29,7 @@
     <button id="dm-refresh-dashboard-btn" class="btn btn-sm btn-outline-primary" type="button">
       <i class="fa-solid fa-arrows-rotate me-1"></i>Refresh Dashboard
     </button>
+    {% if can_export %}
     <div class="dropdown">
       <button class="btn btn-sm btn-outline-success dropdown-toggle"
               type="button"
@@ -71,5 +72,6 @@
         </li>
       </ul>
     </div>
+    {% endif %}
   </div>
 </div>

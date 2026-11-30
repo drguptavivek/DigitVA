@@ -18,6 +18,9 @@ from app import limiter
 from app.routes.api.request_helpers import browser_session_only
 from app.routes.api.request_helpers import error as api_error
 from app.services import people_roles_service as service
+from app.models import VaAccessRoles
+from app.services.authz import resolve_grants
+from app.services.authz.consulted import mark_consulted
 
 bp = Blueprint("people_roles_api", __name__)
 log = logging.getLogger(__name__)
@@ -50,7 +53,32 @@ def people_roles(project_id: str):
 def people_roles_csv(project_id: str):
     """The same filters, service and redaction as the JSON, unpaged. Computed
     in the view body (authz decides before the first byte); only the
-    serialisation streams."""
+    serialisation streams.
+
+    Narrower than the JSON (owner 2026-11-30, access-control-model.md): an
+    admin, the project's project_pi, or an acting data manager there
+    (``dm_grants``: excludes a mentoring member's view-only data_manager).
+    A project the caller holds no grant in falls through to the service's 404.
+    """
+    resolved = resolve_grants(current_user)
+    if not resolved.is_admin:
+        mine = [g for g in resolved.grants if g.project_id == project_id and not g.virtual]
+        # A mentoring member's (pre-membership) project_pi opens no export.
+        # dm_grants() counts a tree project_pi too (it oversees), so the
+        # member's project_pi is dropped from both branches.
+        member = resolved._mentor_member()
+        allowed = any(
+            (g.role == VaAccessRoles.project_pi or resolved.is_dm_grant(g))
+            and not (member and g.role == VaAccessRoles.project_pi)
+            for g in mine
+        )
+        if mine and not allowed:
+            mark_consulted()  # this refusal is an authz decision (consulted.py)
+            return api_error(
+                "The people and roles CSV is open to project administrators, "
+                "the project PI and data managers only.",
+                status_code=403,
+            )
     try:
         result = service.people_roles(current_user, project_id, request.args, paged=False)
     except service.PeopleRolesError as exc:

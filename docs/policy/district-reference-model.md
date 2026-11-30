@@ -3,7 +3,7 @@ title: District Reference Model (Hierarchy, Cadres and Roles)
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-25
+last_updated: 2026-11-30
 ---
 
 # District Reference Model
@@ -177,7 +177,7 @@ The table is the seed. Access still comes only from each person's grants.
 ### Three-tier PII boundary (owner decision 2026-10-26, `digitva-ewa5`)
 
 - **Tier 1 — Project level (Project PI, Project Scientist/Viewer, Project Data Manager):** sits above multiple districts/sites and mentoring institutions $\implies$ **Outside the health system (Non-PII / Blinded)**.
-- **Tier 2 — Mentoring institution (Site PI `site_pi`, faculty/scientist `coder`, `reviewer`, `coding_tester`, `collaborator`):** sits outside the health-system tree and attaches to districts $\implies$ **Outside the health system (Non-PII / Blinded)**.
+- **Tier 2 — Mentoring institution (faculty/scientist `coder`, `reviewer`, `coding_tester`, `collaborator`, `data_manager`; no Site PI, owner 2026-11-30):** sits outside the health-system tree and attaches to districts $\implies$ **Outside the health system (Non-PII / Blinded)**.
 - **Tier 3 — Health-system tree (`DH` $\to$ `SDH` $\to$ `CHC` $\to$ `PHC-AAM` $\to$ `SC-AAM` $\to$ `Village`):** every person placed inside the health system (**In-charge**, unit **Data Manager**, **Interview Supervisor**, **Interviewer**, **Death Reporter**, and in-system doctors holding **Coder** or **Reviewer**) is **inside the health system $\implies$ All PII**, whether working within their home unit subtree (**within-tree**) or assigned across sibling units (**cross-tree**). In-system unit leaders are always called **In-charge** (never `Site PI`).
 - **Exceptional PII access for an external person:** if someone from outside the system genuinely requires PII access, they are made part of the health system (Tier 3) and granted `data_manager` at the District (`DH`) level.
 
@@ -186,7 +186,7 @@ The table is the seed. Access still comes only from each person's grants.
 | Tier 1 (Outside) | Project | Project PI | `project_pi` | **Non-PII** | whole project (above sites & mentoring institutes) |
 | Tier 1 (Outside) | Project | Project scientist / viewer | `collaborator`, `coder`, `reviewer` | **Non-PII** | whole project |
 | Tier 1 (Outside) | Project | Project data manager | `data_manager` (at `project` scope) | **Non-PII** | whole project |
-| Tier 2 (Outside) | Mentoring institute | Institute PI / Nodal Lead | `site_pi` | **Non-PII** | districts the mentoring institute is attached to |
+| Tier 2 (Outside) | Mentoring institute | Institute admin / Nodal Lead | none (institute admin flag: manages staff only) | **Non-PII** | the institute's staff |
 | Tier 2 (Outside) | Mentoring institute | Faculty, scientists, residents | `coder`, `reviewer`, `coding_tester`, `collaborator` | **Non-PII** | only the districts the institute is attached to, through unit grants at those districts |
 | Tier 3 (Inside) | State / Province | SNO (or State/Province Director) | State/Province **In-charge** (`in_charge`) | **PII** | all districts and units in the state/province |
 | Tier 3 (Inside) | State / Province | SPM, SEPI | `data_manager` (at `org_unit` scope) | **PII** | all districts and units in the state/province |

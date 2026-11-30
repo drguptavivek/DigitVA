@@ -3,7 +3,7 @@ title: Admin And Setup Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-26
+last_updated: 2026-11-30
 ---
 
 # Admin And Setup Model
@@ -137,8 +137,9 @@ The `/admin` interface provides the following management panels:
        types & validation rules (`identifier_types`), Respondent Consent DPDP
        notice & 6 purposes (`consent_settings`), Project Forms, ODK XLSForm
        download (`digitva-aek`), and ODK Connections.
-     - **Step 4 · Coding (`coding`)** — the Organization panel's Coding scope
-       block (`#setup-coding-scope-slot`) plus per-unit and per-site coding gate
+     - **Step 4 · Coding (`coding`)** — a link to the Coding scope block, which
+       stays under Structure › 1. Levels (`#org-coding-scope`) as on the
+       standalone Organization panel, plus per-unit and per-site coding gate
        shortcuts.
   Every embedded panel is included once per page with `locked_project_id` on its
   root as `data-locked-project`.

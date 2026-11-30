@@ -1,30 +1,43 @@
 <div id="mentor-panel">
   <h2 class="h4">Mentoring institutes</h2>
-  <p class="text-muted">Institutes support districts across organization projects. Staff membership gives no project access: assign ordinary unit grants separately in Access Grants. Detaching districts or changing institute status preserves existing grants.</p>
+  <p class="text-muted">Institutes support districts across organization projects. Staff membership gives no project access: give their Non-PII mentor roles in each project's Organization &gt; Mentoring &amp; Scientists tab. Detaching districts or changing institute status preserves existing grants.</p>
   <div id="mentor-message" role="status" class="alert d-none"></div>
-  <form id="mentor-create" class="row g-2 mb-4">
-    <div class="col-md-3"><label class="form-label" for="mentor-code">Institute code</label><input id="mentor-code" name="code" class="form-control" maxlength="32" required></div>
-    <div class="col-md-6"><label class="form-label" for="mentor-name">Institute name</label><input id="mentor-name" name="name" class="form-control" maxlength="200" required></div>
-    <div class="col-md-3 align-self-end"><button class="btn btn-primary">Create institute</button></div>
-  </form>
-  <label for="mentor-select" class="form-label">Select institute</label>
-  <select id="mentor-select" class="form-select mb-2"><option value="">Select an institute</option></select>
+  <details class="mb-3"><summary>New institute</summary>
+    <form id="mentor-create" class="row g-2 mt-1">
+      <div class="col-md-3"><label class="form-label" for="mentor-code">Institute code</label><input id="mentor-code" name="code" class="form-control" maxlength="32" required></div>
+      <div class="col-md-6"><label class="form-label" for="mentor-name">Institute name</label><input id="mentor-name" name="name" class="form-control" maxlength="200" required></div>
+      <div class="col-md-3 align-self-end"><button class="btn btn-primary">Create institute</button></div>
+    </form>
+  </details>
+  <div class="table-responsive mb-1"><table class="table table-sm table-hover align-middle mb-0">
+    <thead class="table-light"><tr><th>Code</th><th>Name</th><th>Districts</th><th>Staff</th><th>Status</th></tr></thead>
+    <tbody id="mentor-rows"></tbody>
+  </table></div>
   <button id="mentor-more" class="btn btn-sm btn-outline-secondary mb-3" hidden>More institutes</button>
   <section id="mentor-detail" hidden>
-    <h3 id="mentor-heading" class="h5"></h3>
-    <button id="mentor-status" class="btn btn-outline-secondary mb-3"></button>
-    <h4 class="h6">Attached districts</h4><ul id="mentor-districts"></ul>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h3 id="mentor-heading" class="h5 mb-0"></h3><span id="mentor-badge" class="badge"></span>
+      <button id="mentor-status" class="btn btn-sm btn-outline-secondary ms-auto"></button>
+    </div>
+    <h4 class="h6">Attached districts</h4>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+      <thead class="table-light"><tr><th>Project</th><th>District code</th><th>District name</th><th></th></tr></thead>
+      <tbody id="mentor-districts"></tbody>
+    </table></div>
     <button id="mentor-districts-more" class="btn btn-sm btn-outline-secondary mb-2" hidden>More attached districts</button>
-    <form id="mentor-attach" class="row g-2 mb-4">
-      <div class="col-md-3"><label for="mentor-project" class="form-label">Project ID</label><input id="mentor-project" name="project_id" maxlength="6" class="form-control" required></div>
-      <div class="col-md-3 align-self-end"><button id="mentor-find" type="button" class="btn btn-outline-secondary">Find districts</button></div>
-      <div class="col-md-3"><label for="mentor-unit" class="form-label">District unit code</label><input id="mentor-unit" name="unit_code" list="mentor-unit-options" maxlength="64" class="form-control" required><datalist id="mentor-unit-options"></datalist></div>
-      <div class="col-md-3 align-self-end"><button class="btn btn-primary">Attach district</button><button type="button" id="mentor-detach" class="btn btn-outline-secondary">Detach</button></div>
+    <form id="mentor-attach" class="row g-2 mb-1">
+      <div class="col-md-4"><label for="mentor-project" class="form-label">Project</label><select id="mentor-project" name="project_id" class="form-select" required><option value="">Select a project</option></select></div>
+      <div class="col-md-5"><label for="mentor-unit" class="form-label">District</label><select id="mentor-unit" name="unit_code" class="form-select" required><option value="">Select a district</option></select></div>
+      <div class="col-md-3 align-self-end"><button class="btn btn-primary">Attach district</button></div>
     </form>
-    <p id="mentor-units-message" role="status"></p><button id="mentor-units-more" class="btn btn-sm btn-outline-secondary" hidden>More districts</button>
+    <p id="mentor-units-message" role="status" class="small text-muted mb-1"></p><button id="mentor-units-more" class="btn btn-sm btn-outline-secondary mb-3" hidden>More districts</button>
     <h4 class="h6">Staff</h4>
     <p>Removing staff deactivates their mentor grants within these districts unless another institute still covers them. An account created by this institute may also be deactivated. No records are deleted.</p>
-    <ul id="mentor-staff"></ul><button id="mentor-staff-more" class="btn btn-sm btn-outline-secondary" hidden>More staff</button>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+      <thead class="table-light"><tr><th style="min-width:9rem">Name</th><th>Email / mobile</th><th>Job title</th><th>Languages</th><th>Role</th><th>Status</th><th></th></tr></thead>
+      <tbody id="mentor-staff"></tbody>
+    </table></div>
+    <button id="mentor-staff-more" class="btn btn-sm btn-outline-secondary" hidden>More staff</button>
     <form id="mentor-link" class="row g-2 my-3"><div class="col-md-6"><label for="mentor-email" class="form-label">Existing staff email or account ID</label><input id="mentor-email" name="identifier" class="form-control" required></div><div class="col-md-3 align-self-end"><button class="btn btn-outline-primary">Link existing account</button></div></form>
     <details><summary>Create a new staff account</summary>
       <form id="mentor-new-staff" class="row g-2 mt-2">
@@ -47,7 +60,7 @@
   const el = id => root.querySelector('#mentor-' + id);
   const api = '/admin/api/mentor-institutes';
   let selected = '', next = null, staffNext = null, districtNext = null, unitNext = null, institute = null;
-  let generation = 0, ready = false, pending = 0;
+  let generation = 0, ready = false, pending = 0, languageNames = {}, attached = new Set();
   function controls() { el('detail').querySelectorAll('button, input, select').forEach(control => { control.disabled = !ready || pending > 0; }); }
   function requireReady(code) { if (!ready || pending || selected !== code || institute.institute_code !== code) throw new Error('Wait for the selected institute to finish loading.'); }
   function message(text, failed = false) { el('message').textContent = text; el('message').className = 'alert ' + (failed ? 'alert-danger' : 'alert-info'); }
@@ -60,21 +73,46 @@
       return data;
     } finally { if (body) { pending--; controls(); } }
   }
-  function button(text, action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm btn-outline-secondary ms-2'; b.textContent = text; b.onclick = () => action().catch(e => message(e.message, true)); return b; }
+  function cell(row, content) { const td = row.insertCell(); if (content instanceof Node) td.append(content); else td.textContent = content == null ? '' : content; return td; }
+  function button(text, action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm btn-outline-secondary ms-1'; b.textContent = text; b.onclick = () => action().catch(e => message(e.message, true)); return b; }
+  // An action behind an inline Yes/No instead of window.confirm.
+  function confirmButton(text, question, action) {
+    const box = document.createElement('span');
+    const ask = button(text, async () => {
+      const q = document.createElement('span'); q.textContent = question + ' ';
+      const yes = button('Yes', async () => { box.replaceChildren(ask); await action(); });
+      const no = button('No', async () => { box.replaceChildren(ask); });
+      box.replaceChildren(q, yes, no); controls();
+    });
+    box.append(ask); return box;
+  }
   async function write(body, code = institute && institute.institute_code) {
     requireReady(code);
     const started = generation;
     await request('/platform', {code, ...body});
     if (selected !== code || generation !== started) return;
     await details();
+    // The institute table's counts and the district picker change with any write.
+    await list();
+    if (el('project').value) await units();
     if (selected === code) message('Configuration saved. Project access grants are assigned separately.');
   }
+  function institutesRow(i) {
+    let tr = el('rows').querySelector('tr[data-code="' + i.institute_code + '"]');
+    if (!tr) { tr = el('rows').insertRow(); tr.dataset.code = i.institute_code; tr.style.cursor = 'pointer'; tr.onclick = () => { selected = i.institute_code; markSelected(); details().catch(e => message(e.message, true)); }; }
+    tr.replaceChildren();
+    cell(tr, i.institute_code); cell(tr, i.institute_name); cell(tr, i.district_count); cell(tr, i.staff_count); cell(tr, i.is_active ? 'Active' : 'Inactive');
+    return tr;
+  }
+  function markSelected() { el('rows').querySelectorAll('tr').forEach(tr => tr.classList.toggle('table-active', tr.dataset.code === selected)); }
   async function list(more = false) {
     const data = await request('/platform?' + new URLSearchParams(more ? {after: next} : {}));
-    if (!more) { el('select').replaceChildren(new Option('Select an institute', '')); }
-    data.institutes.forEach(i => el('select').add(new Option(i.institute_code + ' — ' + i.institute_name + (i.is_active ? '' : ' (inactive)'), i.institute_code)));
-    next = data.next; el('more').hidden = !next; el('select').value = selected;
+    if (!more) el('rows').replaceChildren();
+    data.institutes.forEach(institutesRow);
+    next = data.next; el('more').hidden = !next; markSelected();
     if (!el('languages').options.length) data.languages.forEach(l => el('languages').add(new Option(l.language_name, l.language_code)));
+    languageNames = Object.fromEntries(data.languages.map(l => [l.language_code, l.language_name]));
+    if (el('project').options.length < 2) data.projects.forEach(p => el('project').add(new Option(p.project_id + ' — ' + p.project_name, p.project_id)));
   }
   async function details(more = false, moreDistricts = false) {
     const code = selected, started = ++generation;
@@ -82,23 +120,35 @@
     el('detail').hidden = !code; if (!code) return;
     const data = await request('/platform?' + new URLSearchParams({code, ...(more ? {staff_after: staffNext} : {}), ...(moreDistricts ? {district_after: districtNext} : {})}));
     if (selected !== code || generation !== started || !root.isConnected) return;
-    institute = data.institute; el('heading').textContent = institute.institute_name;
+    institute = data.institute; el('heading').textContent = institute.institute_name + ' (' + institute.institute_code + ')';
+    el('badge').textContent = institute.is_active ? 'Active' : 'Inactive';
+    el('badge').className = 'badge ' + (institute.is_active ? 'text-bg-success' : 'text-bg-secondary');
     el('status').textContent = institute.is_active ? 'Deactivate institute' : 'Reactivate institute';
-    if (!moreDistricts) el('districts').replaceChildren();
-    data.districts.forEach(d => { const li = document.createElement('li'); li.textContent = d.project_id + ' / ' + d.unit_code + ' — ' + d.unit_name; li.append(button('Detach', () => write({action: 'detach', project_id: d.project_id, unit_code: d.unit_code}, code))); el('districts').append(li); });
+    const rowCells = el('rows').querySelector('tr[data-code="' + code + '"]');
+    if (rowCells) rowCells.cells[4].textContent = institute.is_active ? 'Active' : 'Inactive';
+    if (!moreDistricts) { el('districts').replaceChildren(); attached = new Set(); }
+    data.districts.forEach(d => {
+      attached.add(d.project_id + '/' + d.unit_code);
+      const tr = el('districts').insertRow(); cell(tr, d.project_id); cell(tr, d.unit_code); cell(tr, d.unit_name);
+      cell(tr, confirmButton('Detach', 'Detach this district?', () => write({action: 'detach', project_id: d.project_id, unit_code: d.unit_code}, code))).className = 'text-end';
+    });
     districtNext = data.districts_next; el('districts-more').hidden = !districtNext;
     if (!more) el('staff').replaceChildren();
     data.staff.forEach(s => {
-      const li = document.createElement('li'); li.textContent = s.name + ' — ' + (s.email || 'Mobile account') + (s.is_admin ? ' (institute admin)' : '') + ' — ' + s.account_status;
-      li.append(button(s.is_admin ? 'Clear institute admin' : 'Make institute admin', () => write({action: 'set-admin', user_id: s.user_id, is_admin: !s.is_admin}, code)));
-      li.append(button('Remove', async () => { requireReady(code); const actionGeneration = generation; if (!confirm('Remove this staff membership and deactivate its covered mentor grants? An institute-created account may also be deactivated.')) return; await request('/' + encodeURIComponent(code) + '/staff/' + encodeURIComponent(s.user_id) + '/remove', {}); if (selected !== code || generation !== actionGeneration) return; await details(); message('Staff removed. Covered mentor grants were deactivated under the institute staff policy.'); }));
-      el('staff').append(li);
+      const tr = el('staff').insertRow();
+      cell(tr, s.name); cell(tr, s.email || s.mobile || 'Mobile account').className = 'text-break'; cell(tr, s.job_title || '');
+      cell(tr, (s.languages || []).map(c => languageNames[c] || c).join(', '));
+      if (s.is_admin) { const b = document.createElement('span'); b.className = 'badge text-bg-secondary'; b.textContent = 'Institute admin'; cell(tr, b); } else cell(tr, '');
+      cell(tr, s.account_status);
+      const actions = cell(tr, button(s.is_admin ? 'Clear institute admin' : 'Make institute admin', () => write({action: 'set-admin', user_id: s.user_id, is_admin: !s.is_admin}, code)));
+      actions.className = 'text-end text-nowrap';
+      actions.append(confirmButton('Remove', 'Remove this staff membership and deactivate its covered mentor grants? An institute-created account may also be deactivated.', async () => { requireReady(code); const actionGeneration = generation; await request('/' + encodeURIComponent(code) + '/staff/' + encodeURIComponent(s.user_id) + '/remove', {}); if (selected !== code || generation !== actionGeneration) return; await details(); message('Staff removed. Covered mentor grants were deactivated under the institute staff policy.'); }));
     });
     staffNext = data.staff_next; el('staff-more').hidden = !staffNext;
     ready = true; controls();
   }
   function bind(form, handler) { el(form).onsubmit = async e => { e.preventDefault(); const submit = e.target.querySelector('button'); submit.disabled = true; try { await handler(Object.fromEntries(new FormData(e.target))); } catch (error) { message(error.message, true); } finally { if (form === 'create') submit.disabled = false; controls(); } }; }
-  bind('create', async data => { const started = generation; await request('/platform', {action: 'create', ...data}); if (generation !== started) return; selected = data.code.trim().toUpperCase().replace(/[- ]/g, '_'); await list(); if (!Array.from(el('select').options).some(o => o.value === selected)) el('select').add(new Option(data.name, selected)); el('select').value = selected; await details(); message('Institute created.'); });
+  bind('create', async data => { const started = generation; await request('/platform', {action: 'create', ...data}); if (generation !== started) return; selected = data.code.trim().toUpperCase().replace(/[- ]/g, '_'); await list(); await details(); message('Institute created.'); });
   bind('attach', data => write({action: 'attach', ...data}));
   bind('link', data => write({action: 'link', [data.identifier.includes('@') ? 'email' : 'user_id']: data.identifier}));
   bind('new-staff', async data => {
@@ -114,14 +164,21 @@
     await details();
   });
   el('code-dialog').addEventListener('close', () => { el('once-code').textContent = ''; });
-  el('select').onchange = () => { selected = el('select').value; details().catch(e => message(e.message, true)); };
   el('more').onclick = () => list(true).catch(e => message(e.message, true));
   el('districts-more').onclick = () => details(false, true).catch(e => message(e.message, true));
   el('staff-more').onclick = () => details(true).catch(e => message(e.message, true));
   el('status').onclick = () => write({action: 'status', active: !institute.is_active}).catch(e => message(e.message, true));
-  el('detach').onclick = () => write({action: 'detach', project_id: el('project').value, unit_code: el('unit').value}).catch(e => message(e.message, true));
-  async function units(more = false) { const data = await request('/platform?' + new URLSearchParams({project_id: el('project').value, ...(more ? {unit_after: unitNext} : {})})); if (!more) el('unit-options').replaceChildren(); data.available_districts.forEach(d => el('unit-options').append(new Option(d.unit_name, d.unit_code))); unitNext = data.units_next; el('units-more').hidden = !unitNext; el('units-message').textContent = data.available_districts.length ? 'Choose a district code from the suggestions.' : 'No active districts found in that organization project.'; }
-  el('find').onclick = () => units().catch(e => message(e.message, true));
+  async function units(more = false) {
+    const project = el('project').value;
+    if (!more) { el('unit').replaceChildren(new Option('Select a district', '')); unitNext = null; el('units-more').hidden = true; el('units-message').textContent = ''; if (!project) return; }
+    const data = await request('/platform?' + new URLSearchParams({project_id: project, ...(more ? {unit_after: unitNext} : {})}));
+    if (el('project').value !== project) return;
+    data.available_districts.filter(d => !attached.has(project + '/' + d.unit_code)).forEach(d => el('unit').add(new Option(d.unit_name + ' (' + d.unit_code + ')', d.unit_code)));
+    unitNext = data.units_next; el('units-more').hidden = !unitNext;
+    el('units-message').textContent = el('unit').options.length > 1 ? ''
+      : unitNext ? 'All districts listed so far are attached; load more districts.' : 'No district of that project is left to attach.';
+  }
+  el('project').onchange = () => units().catch(e => message(e.message, true));
   el('units-more').onclick = () => units(true).catch(e => message(e.message, true));
   list().catch(e => message(e.message, true));
 }());

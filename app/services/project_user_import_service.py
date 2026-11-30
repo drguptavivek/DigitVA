@@ -344,7 +344,8 @@ def prepare(project_id, rows, *, actor, collect_errors=False):
 
     *actor* is the importing user: every row's grant must pass
     ``authz.can_grant`` for them (an admin writes anything; a project PI any
-    role but admin and project_pi in their project). Raises
+    role but admin and project_pi in their project), and a non-admin's row
+    never names themself (``authz.SELF_REFUSAL``). Raises
     ProjectUserImportError with row numbers. Existing user profiles are
     ignored; profile fields are used only when an admin creates a new account.
 
@@ -465,6 +466,9 @@ def prepare(project_id, rows, *, actor, collect_errors=False):
                 raise ProjectUserImportError("duplicate person, role and scope")
             seen.add(key)
             user = users.get(email) if email else users_by_mobile.get(mobile)
+            if user is not None and not is_admin and user.user_id == actor.user_id:
+                # Nobody but an admin grants themself (digitva-yg9j).
+                raise ProjectUserImportError(authz.SELF_REFUSAL)
             if unit:
                 # digitva-4650: a blank cadre keeps an existing active grant's
                 # cadre; a member's grant follows the institute guard, anyone

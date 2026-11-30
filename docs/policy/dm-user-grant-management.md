@@ -3,7 +3,7 @@ title: Data-Manager User and Grant Management Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 ---
 
 # Data-Manager User and Grant Management Policy
@@ -369,6 +369,19 @@ shared with other projects.
   email gets "resend verification" instead; a mobile-only account gets
   Generate code under the existing roster rule
   (`may_issue_code_in_project`).
+- Resend verification email (digitva-rneg): for a person on this project's
+  roster whose email is not yet verified, so a manager can re-invite someone
+  whose first link expired. Who may: the same roster guard as the rest of
+  this panel (`_guard(roster=True)` and `_roster_person`), so admin and
+  whoever may manage this roster; a view-only mentor data manager is
+  refused. It sends a fresh single-use link to the address on file only, so
+  unlike reset password it skips the shared-account gate on purpose,
+  because the link goes only to the address on file. Each send is one
+  `verification_sent` security event. Rate limited
+  (20 per hour), CSRF-protected (`X-CSRFToken`); logs carry neither the
+  address nor the token. Available in the person page Actions and the
+  project People table. The admin Users panel keeps its own admin-only
+  action; both share `send_verification_link`.
 - Remove from this project: set every active grant the person holds in this
   project (project, site and unit scope) inactive, mark their workers in it
   inactive, and delete their membership row (it has no status column; the

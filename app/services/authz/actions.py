@@ -51,6 +51,12 @@ class Reason(enum.Enum):
     OUT_OF_SCOPE = "out_of_scope"
     VIEW_ONLY = "view_only"
     UNROUTED = "unrouted"
+    SELF = "self"   # a non-admin placing or granting themself (digitva-yg9j)
+
+
+#: Refusal shown when a non-admin places or grants themself ("No
+#: self-placement", owner 2026-11-30, digitva-yg9j; access-control-model.md).
+SELF_REFUSAL = "You cannot place or grant yourself; ask another administrator."
 
 
 class Lens(enum.Enum):
@@ -60,7 +66,8 @@ class Lens(enum.Enum):
     CODE_REVIEWER = "code_reviewer"              # reviewer, virtual demo
     VIEW_CODER = "view_coder"                    # coder, coding_tester; no scope level
     VIEW_REVIEWER = "view_reviewer"              # reviewer; no scope level
-    DM = "dm"                                    # data_manager; site_pi@org_unit; project_pi on a tree
+    DM = "dm"                                    # data_manager (view-only mentor DM too); site_pi@org_unit; project_pi on a tree
+    DM_ACT = "dm_act"                            # DM less the view-only mentor data_manager (digitva-yg9j)
     VIEWER = "viewer"                            # collaborator, collaborator_pii
     SITE_PI_PAIR = "site_pi_pair"                # site_pi@project_site
     PROJECT_PI_SITE = "project_pi_site"          # project_pi on a site project
@@ -80,9 +87,9 @@ RULES: dict[Action, tuple[Lens, ...]] = {
     Action.CODE: (Lens.CODE_CODER,),
     Action.RECODE: (Lens.CODE_CODER,),
     Action.REVIEW: (Lens.CODE_REVIEWER,),
-    Action.TRIAGE: (Lens.DM,),
-    Action.SYNC_SUBMISSION: (Lens.DM,),
-    Action.ROUTE_PIN: (Lens.DM, Lens.DM_PROJECT_UNROUTED),
+    Action.TRIAGE: (Lens.DM_ACT,),
+    Action.SYNC_SUBMISSION: (Lens.DM_ACT,),
+    Action.ROUTE_PIN: (Lens.DM_ACT, Lens.DM_PROJECT_UNROUTED),
     Action.LIST_DATA: (Lens.DM, Lens.VIEWER),
     Action.LIST_UNROUTED: (Lens.DM_PROJECT_UNROUTED,),
     Action.SYNC_FORM: (Lens.DM_DIRECT,),

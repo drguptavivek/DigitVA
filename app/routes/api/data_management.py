@@ -33,7 +33,7 @@ from flask import (
 from flask_login import current_user
 
 from app import cache, db, limiter
-from app.decorators import role_required
+from app.decorators import export_required, role_required
 from app.models import VaSyncRun
 from app.routes.api.request_helpers import error as api_error
 from app.routes.api.request_helpers import optional_object_body
@@ -316,6 +316,7 @@ def submissions():
 
 
 @bp.get("/submissions/export.csv")
+@export_required()
 @role_required("data_manager", "admin")
 @limiter.limit("30 per minute")
 def submissions_export_csv():
@@ -327,6 +328,7 @@ def submissions_export_csv():
 
 
 @bp.get("/submissions/export-smartva-input.csv")
+@export_required()
 @role_required("data_manager", "admin")
 @limiter.limit("30 per minute")
 def submissions_export_smartva_input_csv():
@@ -346,6 +348,7 @@ def submissions_export_smartva_input_csv():
 
 
 @bp.get("/submissions/export-smartva-results.csv")
+@export_required()
 @role_required("data_manager", "admin")
 @limiter.limit("30 per minute")
 def submissions_export_smartva_results_csv():
@@ -357,6 +360,7 @@ def submissions_export_smartva_results_csv():
 
 
 @bp.get("/submissions/export-smartva-likelihoods.csv")
+@export_required()
 @role_required("data_manager", "admin")
 @limiter.limit("30 per minute")
 def submissions_export_smartva_likelihoods_csv():
@@ -368,6 +372,7 @@ def submissions_export_smartva_likelihoods_csv():
 
 
 @bp.get("/submissions/export-coded-cod-snapshot.csv")
+@export_required()
 @role_required("data_manager", "admin")
 @limiter.limit("30 per minute")
 def submissions_export_coded_cod_snapshot_csv():
@@ -446,7 +451,7 @@ def _dm_syncable_forms(user) -> list[dict]:
     """``dm_scoped_forms`` narrowed to the forms ``SYNC_FORM`` allows: a
     data-manager project or pair grant, or project_pi on a tree project
     (authz ``Lens.DM_DIRECT``; a unit grant never covers a whole form)."""
-    scope = dm_grant_scope(user)
+    scope = dm_grant_scope(user, acting=True)
     return [
         form for form in dm_scoped_forms(user)
         if form["project_id"] in scope.project_ids
@@ -485,7 +490,7 @@ def sync_form(form_id: str):
 def sync_preview():
     # ODK-side counts cannot be narrowed to a unit, so the preview, like the
     # form sync it previews, is for project and project_site grants only.
-    if not dm_grant_scope(current_user).has_direct:
+    if not dm_grant_scope(current_user, acting=True).has_direct:
         return api_error("Form sync requires a project or site grant.", status_code=403)
 
     payload = optional_object_body()

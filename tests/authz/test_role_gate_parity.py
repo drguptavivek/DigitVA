@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from app import db
 from app.decorators.role_required import _ROLE_METHODS
 from app.models import VaProjectMaster, VaStatuses, VaUserAccessGrants
-from app.services.authz import effective_roles
+from app.services.authz import effective_roles, resolve_grants
 from tests.authz.fixture import DM, AuthzFixtureMixin, P, R
 from tests.base import BaseTestCase
 
@@ -33,6 +33,11 @@ LEGACY = {
     "death_reporter": lambda u: u.is_death_reporter(),
     "interview_supervisor": lambda u: u.is_interview_supervisor(),
     "mentor_institute_admin": lambda u: u.is_mentor_institute_admin(),
+    # New with digitva-yg9j, no legacy predicate: authz's own answer.
+    "view_only_data_manager": lambda u: any(
+        g.role == R.data_manager and not g.worker_backed and resolve_grants(u)._mentor_member()
+        for g in resolve_grants(u).grants
+    ),
     "collaborator": lambda u: u.is_viewer(),
     "collaborator_pii": lambda u: u.is_viewer(),
 }

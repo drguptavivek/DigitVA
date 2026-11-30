@@ -60,7 +60,7 @@ from app.services.authz.grants import Grant, ProjectSettings, ResolvedGrants
 
 log = logging.getLogger(__name__)
 
-_FORMAT = 4
+_FORMAT = 5
 _PENDING_KEY = "digitva.authz.pending_bumps"
 
 # Columns whose change can alter what a user's grants resolve to.

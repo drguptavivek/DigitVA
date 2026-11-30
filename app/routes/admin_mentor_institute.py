@@ -225,9 +225,33 @@ def mentor_institute_platform_details():
         .where(MasMentorInstitute.institute_code > after)
         .order_by(MasMentorInstitute.institute_code).limit(51)
     ).all()
+    page_ids = [i.institute_id for i in institutes[:50]]
+    district_counts = dict(db.session.execute(
+        sa.select(MapMentorInstituteOrgUnit.institute_id, sa.func.count())
+        .where(MapMentorInstituteOrgUnit.institute_id.in_(page_ids),
+               MapMentorInstituteOrgUnit.is_active.is_(True))
+        .group_by(MapMentorInstituteOrgUnit.institute_id)
+    ).all())
+    staff_counts = dict(db.session.execute(
+        sa.select(MapMentorInstituteUser.institute_id, sa.func.count())
+        .where(MapMentorInstituteUser.institute_id.in_(page_ids),
+               MapMentorInstituteUser.is_active.is_(True))
+        .group_by(MapMentorInstituteUser.institute_id)
+    ).all())
     result = {
-        "institutes": [_serialize_institute(i) for i in institutes[:50]],
+        "institutes": [
+            {**_serialize_institute(i),
+             "district_count": district_counts.get(i.institute_id, 0),
+             "staff_count": staff_counts.get(i.institute_id, 0)}
+            for i in institutes[:50]
+        ],
         "next": institutes[49].institute_code if len(institutes) > 50 else None,
+        "projects": [dict(r._mapping) for r in db.session.execute(
+            sa.select(VaProjectMaster.project_id, VaProjectMaster.project_name)
+            .where(VaProjectMaster.project_structure_mode == "organization",
+                   VaProjectMaster.project_status == VaStatuses.active)
+            .order_by(VaProjectMaster.project_id).limit(200)
+        )],
     }
     code = request.args.get("code")
     if code:
@@ -249,7 +273,12 @@ def mentor_institute_platform_details():
                 VaUsers.user_id > staff_after,
             ).order_by(VaUsers.user_id).limit(51)
         ).all()
-        result["staff"] = [_serialize_staff(u, link) for u, link in staff[:50]]
+        result["staff"] = [
+            {**_serialize_staff(u, link),
+             "languages": list(u.vacode_language or []),
+             "mobile": u.phone or u.mobile_login}
+            for u, link in staff[:50]
+        ]
         result["staff_next"] = str(staff[49][0].user_id) if len(staff) > 50 else None
         attached = db.session.execute(
             sa.select(MasOrgUnit.org_unit_id, MasOrgUnit.project_id, MasOrgUnit.unit_code, MasOrgUnit.unit_name)

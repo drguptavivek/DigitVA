@@ -17,7 +17,7 @@ from flask_login import current_user
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from app import db, limiter
-from app.decorators import role_required
+from app.decorators import export_required, role_required
 from app.models import (
     MapOrgLevelCadre,
     MasCadre,
@@ -32,7 +32,7 @@ from app.models import (
 from app.models.mas_organization import RETIRED_LEVEL_CADRE_FLAGS
 from app.routes._json import _json_error
 from app.routes.admin import _current_user_can_manage_project, admin
-from app.services import collection_hold, org_grant_service
+from app.services import authz, collection_hold, org_grant_service
 from app.services import organization_service as org
 from app.services import project_user_import_service as user_import
 from app.services import worker_enrolment_service as enrolment
@@ -693,14 +693,19 @@ _DM_PLACE_FIELDS = frozenset({"org_unit_id", "cadre_id", "worker_name", "user"})
 _DM_MOVE_FIELDS = frozenset({"org_unit_id", "cadre_id", "is_active"})
 
 
+def _is_self(user_id):
+    """Whether a non-admin caller is acting on their own account: nobody but
+    an admin places or grants themself (owner 2026-11-30, digitva-yg9j;
+    access-control-model.md, "No self-placement")."""
+    return user_id is not None and user_id == current_user.user_id and not current_user.is_admin()
+
+
 def _may_place_at(raw_unit_id):
     """Whether the caller may grant at this unit, the data-manager Place and
     move check: ``authz.can_grant`` of ``interviewer`` there, a role every
     data manager writes throughout their subtree (DM_TREE_ASSIGNABLE), so
     the answer is "is this unit inside their grant-writing scope". The
     cadre's default grants are each checked again when written."""
-    from app.services import authz
-
     try:
         unit_id = uuid.UUID(str(raw_unit_id))
     except (TypeError, ValueError, AttributeError):
@@ -740,7 +745,8 @@ def admin_org_create_worker(project_id):
     with the members upload). For every non-admin the linked account must
     already be on the project's roster; each cadre default grant passes
     ``can_grant`` in ``user_import.prepare`` or the whole request is refused,
-    worker row included."""
+    worker row included. A non-admin never places themself (403,
+    ``authz.SELF_REFUSAL``)."""
     if err := _guard(project_id, roster=True):
         return err
     p = _payload()
@@ -774,6 +780,8 @@ def admin_org_create_worker(project_id):
         ):
             raise org.OrganizationError("Phone must contain exactly 10 digits.")
         linked, email, phone, _mobile = _worker_identity(p)
+        if linked and _is_self(linked.user_id):
+            return _json_error(authz.SELF_REFUSAL, 403)
         if linked:
             org.require_on_project_roster(project_id, [linked.user_id], actor=current_user)
             existing = _existing_placement(project_id, linked, p)
@@ -790,6 +798,19 @@ def admin_org_create_worker(project_id):
         # An existing email/mobile resolves to the account even when the
         # roster payload does not carry the internal user UUID.
         worker_user = str(linked.user_id) if linked else p.get("user")
+        worker = None
+        if linked:
+            # The worker record comes first for an existing account: a mentoring
+            # institute member may hold a grant with a cadre only when their
+            # worker record with that cadre is at the unit, and the default
+            # grants below are checked against it. Same transaction, so a
+            # refused grant still rolls the worker back.
+            worker = org.create_worker(
+                project_id,
+                **{k: p.get(k) for k in _WORKER_FIELDS if k != "user"},
+                user=worker_user,
+            )
+            db.session.flush()
         if defaults:
             if not linked:
                 _validate_worker_account(p, email)
@@ -820,11 +841,12 @@ def admin_org_create_worker(project_id):
             if not linked:
                 account.set_interviewer_profile(p.get("year_of_birth"), p.get("sex"))
             worker_user = str(account.user_id)
-        worker = org.create_worker(
-            project_id,
-            **{k: p.get(k) for k in _WORKER_FIELDS if k != "user"},
-            user=worker_user,
-        )
+        if worker is None:
+            worker = org.create_worker(
+                project_id,
+                **{k: p.get(k) for k in _WORKER_FIELDS if k != "user"},
+                user=worker_user,
+            )
         if "coding_unit_ids" in p or "supervision_unit_ids" in p:
             extra_grants = org.sync_worker_unit_scope_grants(
                 project_id,
@@ -877,7 +899,9 @@ def admin_org_update_worker(project_id, worker_id):
     ``grants`` lists what was revoked and granted. A project-scope data
     manager only moves (unit, cadre, active) and only when both the old and
     the new unit lie inside their grant-writing scope (``_may_place_at``).
-    A non-admin relinking the worker must name an account on the roster."""
+    A non-admin relinking the worker must name an account on the roster, and
+    never edits their own worker record or links one to themself (403,
+    ``authz.SELF_REFUSAL``)."""
     if err := _guard(project_id, roster=True):
         return err
     p = _payload()
@@ -890,6 +914,18 @@ def admin_org_update_worker(project_id, worker_id):
             return _json_error(str(exc), 400)
         if not (_may_place_at(current_unit) and _may_place_at(p.get("org_unit_id") or current_unit)):
             return _json_error("You are not permitted to place people at that unit.", 403)
+    try:
+        current_link = org._get_worker(project_id, worker_id).user_id
+        new_link = (
+            _resolve_worker_user(p["user"], require_active=False).user_id
+            if str(p.get("user") or "").strip() else None
+        )
+    except org.OrganizationError as exc:
+        return _json_error(str(exc), 400)
+    # Neither edit one's own worker record (a move re-grants its holder) nor
+    # link a record to oneself.
+    if _is_self(current_link) or _is_self(new_link):
+        return _json_error(authz.SELF_REFUSAL, 403)
     if str(p.get("user") or "").strip():
         try:
             target = _resolve_worker_user(p["user"], require_active=False)
@@ -977,6 +1013,7 @@ def admin_org_resend_enrolment_email(project_id, worker_id):
 
 
 @admin.get(f"{_API}/export.xlsx")
+@export_required(placement_scoped=False)  # mentors never export (digitva-yg9j)
 @role_required("admin", "project_pi")
 def admin_org_export_xlsx(project_id):
     if err := _guard(project_id):
@@ -994,6 +1031,7 @@ def admin_org_export_xlsx(project_id):
 
 
 @admin.get(f"{_API}/export/<sheet>.csv")
+@export_required(placement_scoped=False)  # mentors never export (digitva-yg9j)
 @role_required("admin", "project_pi")
 def admin_org_export_csv(project_id, sheet):
     if err := _guard(project_id):
@@ -1205,7 +1243,8 @@ def admin_org_import(project_id):
         else:
             sheets = org.parse_organization_workbook(uploaded.stream)
         plan = org.import_organization(
-            project_id, sheets, dry_run=dry_run, deactivate_missing=deactivate_missing
+            project_id, sheets, dry_run=dry_run, deactivate_missing=deactivate_missing,
+            self_user=None if current_user.is_admin() else current_user,
         )
     except org.OrganizationError as exc:
         db.session.rollback()
@@ -1294,13 +1333,33 @@ def admin_org_mentoring_grants(project_id):
         return err
     p = _payload()
     try:
-        changed = org.sync_mentor_scientist_unit_grants(
-            project_id,
-            user_id=p.get("user_id"),
-            role_name=str(p.get("role") or p.get("role_name") or ""),
-            org_unit_ids=p.get("org_unit_ids") or [],
-            actor=current_user,
-        )
+        target_id = uuid.UUID(str(p.get("user_id")))
+    except ValueError:
+        target_id = None  # sync_mentor_scientist_unit_grants refuses it
+    if _is_self(target_id):
+        return _json_error(authz.SELF_REFUSAL, 403)
+    try:
+        roles = p.get("roles")
+        scope = None
+        if roles is not None and p.get("unit_ids") is not None:
+            if not isinstance(p.get("unit_ids"), list):
+                raise org.OrganizationError("unit_ids must be a list of unit ids.")
+            scope = {org._uuid(u, what="Unit id") for u in p["unit_ids"]}
+        if roles is None:
+            roles = {str(p.get("role") or p.get("role_name") or ""): p.get("org_unit_ids") or []}
+        elif not isinstance(roles, dict):
+            raise org.OrganizationError("roles must be an object of role -> unit ids.")
+        changed = []
+        # One transaction: any refusal below rolls back every role.
+        for role_name, unit_ids in roles.items():
+            changed += org.sync_mentor_scientist_unit_grants(
+                project_id,
+                user_id=p.get("user_id"),
+                role_name=str(role_name),
+                org_unit_ids=unit_ids or [],
+                actor=current_user,
+                scope_unit_ids=scope,
+            )
         db.session.commit()
     except org.OrganizationError as exc:
         db.session.rollback()
@@ -1316,6 +1375,45 @@ def admin_org_mentoring_grants(project_id):
         )
     overview = org.project_mentoring_overview(project_id)
     return jsonify({"changed": len(changed), "overview": overview, **overview})
+
+
+@admin.get(f"{_API}/mentoring/history/<uuid:user_id>")
+@role_required("admin", "project_pi")
+def admin_org_mentoring_history(project_id, user_id):
+    """A mentoring institute member's grants in *project_id*, active and
+    ended, Non-PII (no cadre) and PII (cadre), newest change first: who
+    granted each and when, and when it last changed (an ended grant: when it
+    was removed). Read from the grants table; 404 for a non-member so the
+    tab cannot probe other accounts."""
+    from app.services.grant_queries import _grant_org_unit_columns, _grant_project_id_expression
+    from app.services.mentor_institute_service import member_user_ids
+
+    if err := _guard(project_id):
+        return err
+    if user_id not in member_user_ids([user_id]):
+        return _json_error("Not a mentoring institute member.", 404)
+    from sqlalchemy.orm import aliased
+
+    from app.models import VaProjectSites
+
+    G, granter = VaUserAccessGrants, aliased(VaUsers)
+    project_expr = _grant_project_id_expression()
+    rows = db.session.execute(
+        sa.select(G.grant_id, G.role, G.grant_status, G.cadre_id, G.grant_created_at, G.grant_updated_at,
+                  granter.name.label("granted_by"), *_grant_org_unit_columns())
+        .outerjoin(VaProjectSites, VaProjectSites.project_site_id == G.project_site_id)
+        .outerjoin(granter, granter.user_id == G.created_by_user_id)
+        .where(G.user_id == user_id, project_expr == project_id)
+        .order_by(G.grant_updated_at.desc()).limit(_PANEL_LIMIT)
+    ).all()
+    return jsonify({"history": [
+        {"grant_id": str(r.grant_id), "role": r.role.value, "active": r.grant_status == VaStatuses.active,
+         "pii": r.cadre_id is not None, "cadre_code": r.resolved_cadre_code, "unit_code": r.resolved_unit_code,
+         "granted_by": r.granted_by,
+         "created_at": r.grant_created_at.isoformat() if r.grant_created_at else None,
+         "updated_at": r.grant_updated_at.isoformat() if r.grant_updated_at else None}
+        for r in rows
+    ]})
 
 
 @admin.post(f"{_API}/mentoring/districts")
@@ -1819,6 +1917,32 @@ def admin_project_user_panel_password_reset(project_id, target_user_id):
     return jsonify({"message": "Password reset link sent."})
 
 
+@admin.post(f"{_PANEL}/resend-verification")
+@role_required("admin", "project_pi", "data_manager")
+@limiter.limit("20 per hour")
+def admin_project_user_panel_resend_verification(project_id, target_user_id):
+    """Email a fresh verification link to the person's own address, so a
+    manager can re-invite someone whose first link expired. Only ever goes
+    to the address on file, so it needs no shared-account gate."""
+    if err := _guard(project_id, roster=True):
+        return err
+    user = _roster_person(project_id, target_user_id)
+    if user is None:
+        return _json_error("User not found.", 404)
+    from app.routes.admin import send_verification_link
+
+    if err := send_verification_link(user):
+        return err
+    from app.services.security_event_service import record_security_event
+
+    record_security_event(
+        user_id=user.user_id, actor_user_id=current_user.user_id, event_type="verification_sent",
+        detail={"project_id": project_id, "via": "project_roster"},
+    )
+    db.session.commit()
+    return jsonify({"message": "Verification email sent."})
+
+
 @admin.post(f"{_PANEL}/remove")
 @role_required("admin", "project_pi", "data_manager")
 def admin_project_user_panel_remove(project_id, target_user_id):
@@ -1861,6 +1985,7 @@ def admin_project_members_template(project_id):
 
 
 @admin.get("/api/projects/<project_id>/users-grid/members/export.csv")
+@export_required(placement_scoped=False)
 @role_required("admin", "project_pi", "data_manager")
 @limiter.limit("30 per hour")
 def admin_project_members_export(project_id):

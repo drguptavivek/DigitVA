@@ -490,7 +490,10 @@ def people_roles(viewer, project_id: str, args: Mapping[str, str], *, paged: boo
     if getattr(viewer, "is_public_demo", False):
         raise _not_found()
     projects = _load_projects({project_id})
-    scope = ResolvedGrants(user_id=viewer.user_id, is_admin=False, grants=(), projects=projects)
+    scope = ResolvedGrants(
+        user_id=viewer.user_id, is_admin=False, grants=(), projects=projects,
+        is_mentor_member=resolved.is_mentor_member,
+    )
     facts = _viewer_facts(viewer, resolved, scope, project_id)
     project = db.session.get(VaProjectMaster, project_id)
     if (not resolved.is_admin and not facts["mine"]) or project is None \

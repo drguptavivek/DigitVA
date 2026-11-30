@@ -598,8 +598,18 @@ def coder_cases(user, raw_district_id, raw_coder_id, period: str, after: str | N
 
 def _may_retract_in(user, district: District) -> bool:
     """Admin, or a data manager / In-charge whose grant covers the district
-    (owner decision 6); the author is checked separately."""
-    return "admin" in district.bases or "data_manager" in district.bases or "site_pi" in district.bases
+    (owner decision 6); the author is checked separately. A view-only mentor
+    data manager sees the district but retracts nothing: the covering grant
+    must hold data-manager powers (``ResolvedGrants.dm_grants``, digitva-yg9j)."""
+    if "admin" in district.bases or "site_pi" in district.bases:
+        return True
+    if "data_manager" not in district.bases:
+        return False
+    return any(
+        grant.role == VaAccessRoles.data_manager
+        and grant.covers_unit(district.project_id, district.path)
+        for grant in authz.resolve_grants(user).dm_grants()
+    )
 
 
 def _audit(note: VaCoderFeedbackNote, user, role: str, action: str, operation: str) -> None:

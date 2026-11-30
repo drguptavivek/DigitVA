@@ -14,7 +14,7 @@ from flask import Blueprint, Response, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
 from app import cache, db, limiter
-from app.decorators import role_required
+from app.decorators import export_required, role_required
 from app.routes.api.request_helpers import browser_session_only, identifier_rate_limit, intake_error
 from app.services import case_export_service as case_export
 from app.services import case_list_service as case_list
@@ -97,6 +97,7 @@ def _cookie_session_only(view):
 
 @bp.get("/export.csv")
 @_cookie_session_only
+@export_required()
 @role_required("data_manager", "admin")  # authz: project_pi and site_pi hold the data_manager gate
 @limiter.limit("10 per minute")
 @identifier_rate_limit(lambda: bool(request.args.get("identifier_number")), search=True)

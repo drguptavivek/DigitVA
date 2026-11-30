@@ -314,8 +314,13 @@
             <a href="#" data-section="basics">edit them in Basics</a>.</p>
         </div></div>
         {% if is_org %}
-          {# The Organization panel's Coding scope block is moved here by the script below. #}
-          <div id="setup-coding-scope-slot" class="mb-3"></div>
+          {# Coding scope stays in one place: Structure > 1. Levels (the Organization panel). #}
+          <div class="card mb-3"><div class="card-body small">
+            <h6 class="card-title">Coding &amp; review scope</h6>
+            <p class="text-muted mb-2">The level within which coding and reviewing happen, and what coders and reviewers granted above it may do, is set under the levels.</p>
+            <a href="#" class="btn btn-sm btn-outline-primary" data-jump-section="structure" data-jump-org-tab="levels" data-jump-to="org-coding-scope">
+              <i class="fa-solid fa-arrow-right me-1"></i>Structure &rsaquo; 1. Levels &rsaquo; Coding &amp; review scope</a>
+          </div></div>
           <div class="card mb-3"><div class="card-body small">
             <h6 class="card-title">Per-unit coding gates</h6>
             <p class="text-muted mb-2">A gate on a unit narrows coding for its whole subtree (enabled, window,
@@ -802,11 +807,6 @@
     });
     if (window.setUrlParam) window.setUrlParam('section', name);
   }
-
-  // The Organization panel's Coding scope block belongs under Coding.
-  var scopeSlot = document.getElementById('setup-coding-scope-slot');
-  var scopeBlock = document.getElementById('org-coding-scope');
-  if (scopeSlot && scopeBlock) scopeSlot.appendChild(scopeBlock);
 
   // Coding's links into the panels hosted under Structure.
   function jump(link) {
@@ -1616,6 +1616,19 @@
       })
       .catch(function () { btn.disabled = false; ugShowMsg('danger', 'Could not send the password reset email.'); });
   }
+  // Verification email: a fresh link for someone whose first one expired.
+  function ugResendVerification(btn) {
+    var user = (_ugData.users || []).find(function (x) { return x.user_id === btn.getAttribute('data-uid'); });
+    if (!user) return;
+    btn.disabled = true;
+    fetch('/admin/api/projects/' + encodeURIComponent(projectId) + '/users-grid/' + encodeURIComponent(user.user_id) + '/resend-verification', { method: 'POST', headers: csrfHeaders() })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        btn.disabled = false;
+        ugShowMsg(res.ok ? 'success' : 'danger', (res.data && (res.data.message || res.data.error)) || (res.ok ? 'Verification email sent.' : 'Could not send the verification email.'));
+      })
+      .catch(function () { btn.disabled = false; ugShowMsg('danger', 'Could not send the verification email.'); });
+  }
   // Remove from project: server revokes this project's grants, deactivates their workers here, deletes membership.
   function ugRemoveFromProject(btn) {
     var user = (_ugData.users || []).find(function (x) { return x.user_id === btn.getAttribute('data-uid'); });
@@ -1931,6 +1944,9 @@
         + (u.email && u.email_verified
             ? '<div><button type="button" class="btn btn-sm btn-link p-0 ug-reset-pw" data-uid="' + esc(uid) + '" aria-label="' + esc('Resend password email to ' + u.name) + '"><i class="fa-solid fa-envelope me-1"></i>Resend password email</button></div>'
             : '')
+        + (u.email && !u.email_verified
+            ? '<div><button type="button" class="btn btn-sm btn-link p-0 ug-resend-verify" data-uid="' + esc(uid) + '" aria-label="' + esc('Resend verification email to ' + u.name) + '"><i class="fa-solid fa-envelope me-1"></i>Resend verification email</button></div>'
+            : '')
         + (u.can_issue_code
             ? '<div class="ug-code-cell"><button type="button" class="btn btn-sm btn-link p-0 ug-issue-code" data-uid="' + esc(uid) + '" aria-label="' + esc('Generate a sign-in code for ' + u.name) + '"><i class="fa-solid fa-key me-1"></i>Generate code</button>'
               + (!ugQrCandidate(u) ? '</div>' : ' · <button type="button" class="btn btn-sm btn-link p-0 ug-issue-qr" data-uid="' + esc(uid) + '" aria-label="' + esc('Show a sign-in QR for ' + u.name) + '"><i class="fa-solid fa-qrcode me-1"></i>Sign-in QR</button></div>')
@@ -2078,6 +2094,9 @@
     wrap.querySelectorAll('.ug-place-cell').forEach(function (cell) { ugBindPlaceCell(cell); });
     wrap.querySelectorAll('.ug-reset-pw').forEach(function (btn) {
       btn.addEventListener('click', function () { ugResetPassword(btn); });
+    });
+    wrap.querySelectorAll('.ug-resend-verify').forEach(function (btn) {
+      btn.addEventListener('click', function () { ugResendVerification(btn); });
     });
     wrap.querySelectorAll('.ug-edit-user').forEach(function (btn) {
       btn.addEventListener('click', function () { ugOpenEditUser(btn.getAttribute('data-uid')); });
@@ -2450,7 +2469,14 @@
   }
 
 
-  loadUsersGrid();
+  // ?person=<user_id> (from Organization > Mentoring's PII line) opens that
+  // person's drawer once the grid, which the placement editor reads, is in.
+  var openPerson = new URLSearchParams(window.location.search).get('person');
+  loadUsersGrid().then(function () {
+    if (!openPerson || !_ugData) return;
+    if (window.setUrlParam) window.setUrlParam('person', null);
+    ugOpenEditUser(openPerson);
+  });
 
   showSection(ROSTER_ONLY ? 'people' : new URLSearchParams(window.location.search).get('section'));
 }());

@@ -100,9 +100,13 @@ def _locate(target: GrantTarget) -> _Where | None:
 
 
 def writer_grants(g: ResolvedGrants) -> list[Grant]:
-    """The actor's grants that confer any grant-writing power: project_pi,
-    data_manager at any scope, site_pi at a unit (the In-charge) unless the
-    actor is an active mentoring-institute member (``ResolvedGrants.oversees``).
+    """The actor's grants that confer any grant-writing power: project_pi (a
+    mentoring-institute member's leftover one never reaches here: the
+    resolution drops it, digitva-yg9j), and
+    every grant holding data-manager powers (``ResolvedGrants.is_dm_grant``):
+    data_manager at any scope unless view-only (a mentoring-institute member's
+    own, digitva-yg9j), site_pi at a unit (the In-charge) unless the actor is
+    an active mentoring-institute member.
 
     A grant on the training project (TRN01) confers none: a trainee's grant
     must not manage co-trainees' accounts or grants, or issue their sign-in
@@ -111,10 +115,8 @@ def writer_grants(g: ResolvedGrants) -> list[Grant]:
     training = training_project_id()
     return [
         x for x in g.grants
-        if not x.virtual and x.project_id != training and (
-            x.role in (_R.project_pi, _R.data_manager)
-            or (x.role == _R.site_pi and g.oversees(x))
-        )
+        if not x.virtual and x.project_id != training
+        and (x.role == _R.project_pi or g.is_dm_grant(x))
     ]
 
 
@@ -178,9 +180,11 @@ def can_grant(
 ) -> Decision:
     """May *actor* create, reactivate or revoke a grant matching *target*?
 
-    *grantee_id*: a non-admin never writes a ``data_manager`` grant for
-    themselves (a data manager may not revoke their own data_manager grant,
-    dm-user-grant-management.md, "Toggle").
+    *grantee_id*: the grant's holder. A non-admin never creates,
+    reactivates or revokes a grant of their own, of any role (``Reason.SELF``;
+    "No self-placement", owner 2026-11-30, digitva-yg9j; the older
+    data-manager rule, dm-user-grant-management.md "Toggle", is part of it).
+    Every caller that knows the holder passes it.
     """
     mark_consulted()
     g = _grants if _grants is not None else resolve_grants(actor)
@@ -191,8 +195,8 @@ def can_grant(
         return _deny(Reason.NO_ROLE)
     if target.role in PI_NEVER_ASSIGNS or target.scope_type == VaAccessScopeTypes.global_scope:
         return _deny(Reason.OUT_OF_SCOPE)
-    if grantee_id is not None and grantee_id == g.user_id and target.role == _R.data_manager:
-        return _deny(Reason.OUT_OF_SCOPE)
+    if grantee_id is not None and grantee_id == g.user_id:
+        return _deny(Reason.SELF)
     where = _locate(target)
     if where is None:
         return _deny(Reason.NOT_FOUND)
@@ -273,8 +277,8 @@ def grant_list_filter(actor, *, _grants: ResolvedGrants | None = None) -> sa.Col
     clauses = [_list_clause(g, x) for x in writer_grants(g)]
     if not clauses:
         return sa.false()
-    not_own_dm = sa.not_(sa.and_(_G.role == _R.data_manager, _G.user_id == g.user_id))
-    return sa.and_(sa.or_(*clauses), not_own_dm)
+    # can_grant refuses a non-admin every grant of their own (Reason.SELF).
+    return sa.and_(sa.or_(*clauses), _G.user_id != g.user_id)
 
 
 def _view_clause(actor: Grant) -> sa.ColumnElement:

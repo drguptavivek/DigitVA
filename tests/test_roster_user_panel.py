@@ -276,11 +276,47 @@ class RosterUserPanelTests(BaseTestCase):
         send.assert_called_once()
         self.assertEqual(len(self._events(verified, "password_reset_sent")), 1)
 
+    def test_resend_verification_only_for_unverified_email_in_this_project(self):
+        unverified = self._person(members=[self.A], email="rup.resend@test.local", mobile_login=False)
+        verified = self._person(members=[self.A], email="rup.resend2@test.local", verified=True)
+        stranger = self._person(email="rup.resend3@test.local", mobile_login=False)
+        self._login(str(self.dm_a.user_id))
+        with mock.patch("app.services.email_service.send_verification_email", return_value=True) as send:
+            self.assertEqual(self._post(verified.user_id, "/resend-verification").status_code, 400)
+            self.assertEqual(self._post(stranger.user_id, "/resend-verification").status_code, 404)
+            send.assert_not_called()
+            response = self._post(unverified.user_id, "/resend-verification")
+        self.assertEqual(response.status_code, 200, response.get_json())
+        send.assert_called_once()
+        self.assertEqual(len(self._events(unverified, "verification_sent")), 1)
+
+    def test_view_only_mentor_dm_cannot_resend_verification(self):
+        # A mentoring institute member's project data_manager grant is view-only
+        # (digitva-yg9j): the roster guard must refuse it, while an ordinary DM
+        # of the same project reaches the same person.
+        from app.services import mentor_institute_service as mentors
+
+        person = self._person(members=[self.A], email="rup.resend4@test.local", mobile_login=False)
+        mentor_dm = self._staff("mentor.dm", R.data_manager, self.A)
+        db.session.commit()
+        mentors.create_institute("RUPMI", "Roster Panel Mentor Institute")
+        mentors.add_member("RUPMI", mentor_dm.email)
+        db.session.commit()
+        with mock.patch("app.services.email_service.send_verification_email", return_value=True) as send:
+            self._login(str(self.dm_a.user_id))
+            self.assertEqual(self._post(person.user_id, "/resend-verification").status_code, 200)
+            send.reset_mock()
+            self._login(str(mentor_dm.user_id))
+            response = self._post(person.user_id, "/resend-verification")
+            self.assertEqual(response.status_code, 403, response.get_json())
+            send.assert_not_called()
+
     def test_csrf_is_required(self):
         person = self._person(members=[self.A], grants=[(R.coder, self.A)])
         self._login(str(self.pi_a.user_id))
         self.assertEqual(self._patch(person.user_id, {"name": "No Token"}, headers={}).status_code, 400)
         self.assertEqual(self._post(person.user_id, "/password-reset", headers={}).status_code, 400)
+        self.assertEqual(self._post(person.user_id, "/resend-verification", headers={}).status_code, 400)
         self.assertEqual(self._post(person.user_id, "/remove", headers={}).status_code, 400)
         db.session.refresh(person)
         self.assertEqual(person.name, "Panel Person")

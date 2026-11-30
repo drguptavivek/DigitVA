@@ -475,15 +475,18 @@ def _without_training(scope: DmGrantScope) -> DmGrantScope:
     )
 
 
-def dm_grant_scope(user, *, viewers: bool = False) -> DmGrantScope:
+def dm_grant_scope(user, *, viewers: bool = False, acting: bool = False) -> DmGrantScope:
     """The user's data-management grants (``_dm_grant_scope``), without the
     training project in the exclude scope."""
-    return _without_training(_dm_grant_scope(user, viewers=viewers))
+    return _without_training(_dm_grant_scope(user, viewers=viewers, acting=acting))
 
 
-def _dm_grant_scope(user, *, viewers: bool = False) -> DmGrantScope:
+def _dm_grant_scope(user, *, viewers: bool = False, acting: bool = False) -> DmGrantScope:
     """The data-manager shaped grants of *user* (authz ``Lens.DM``), plus
     collaborator / collaborator_pii with *viewers* (``Lens.VIEWER``).
+    *acting* keeps only the grants that hold data-manager powers (authz
+    ``Lens.DM_ACT``: no view-only mentor data_manager, digitva-yg9j), for a
+    caller that offers or gates an action such as form sync.
 
     Built from ``authz.resolve_grants`` (memoised per request), so closed
     projects are already gone. Admin holds every project, closed ones
@@ -496,7 +499,7 @@ def _dm_grant_scope(user, *, viewers: bool = False) -> DmGrantScope:
         return DmGrantScope(project_ids=frozenset(
             db.session.scalars(sa.select(VaProjectMaster.project_id)).all()
         ))
-    grants = list(resolved.dm_grants())
+    grants = list(resolved.dm_grants() if acting else resolved.dm_view_grants())
     if viewers:
         grants += resolved.of((VaAccessRoles.collaborator, VaAccessRoles.collaborator_pii))
     units = [g for g in grants if g.scope_type == VaAccessScopeTypes.org_unit]

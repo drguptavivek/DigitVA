@@ -17,8 +17,7 @@ Three things are asserted here:
      project PI and a plain user
   c. that the gate costs one grant resolution per request whatever the
      number of roles asked (digitva-5hmc: the gate reads
-     authz.effective_roles), with get_project_pi_projects() as the
-     discriminating positive control
+     authz.effective_roles), get_project_pi_projects() included
 """
 
 import importlib
@@ -127,9 +126,10 @@ class ProjectPiPredicateTests(BaseTestCase):
 
     def test_the_gate_costs_one_resolution_per_request_for_every_role(self):
         """The gate reads ``authz.effective_roles`` (digitva-5hmc): the user's
-        grants resolve once per request (two statements, neither fetching the
-        PI project ids the way ``get_project_pi_projects`` does), and every
-        further gate in that request is free.
+        grants resolve once per request (two statements, mentoring membership
+        read on the grant rows), and every further gate in that request is
+        free. ``get_project_pi_projects`` reads the same resolution since
+        digitva-yg9j (a member's leftover project_pi confers nothing).
         """
         user = self.base_project_pi_user
         # Touch the identity before listening, so a lazy refresh of the user row
@@ -139,16 +139,15 @@ class ProjectPiPredicateTests(BaseTestCase):
 
         statements = self._capture_statements()
 
-        user.get_project_pi_projects()
-        self.assertEqual(len(statements), 1, statements)
-        self.assertIn("SELECT va_user_access_grants.project_id", statements[0])
+        self.assertTrue(user.get_project_pi_projects())
+        self.assertEqual(len(statements), 2, statements)
 
         statements.clear()
         with self.app.test_request_context("/api/probe"):
             self.assertTrue(_ROLE_METHODS["project_pi"](user))
             self.assertEqual(len(statements), 2, statements)
-            self.assertNotIn("SELECT va_user_access_grants.project_id", statements[0])
             statements.clear()
+            self.assertTrue(user.get_project_pi_projects())
             self.assertFalse(_ROLE_METHODS["admin"](user))
             self.assertTrue(_ROLE_METHODS["project_pi"](user))
             self.assertEqual(statements, [])

@@ -285,7 +285,7 @@ payload, not blanked in the client. Cells marked **Q** are open questions.
 | in-system `coder` / `reviewer` (within-tree or cross-tree health unit, or self-coding) | Tier 3 (Inside health system) | **yes (PII)** | yes | coding status | self / unit |
 | `project_pi` | Tier 1 (Outside — Project level) | **no (Non-PII)** | yes | yes | no |
 | project `data_manager` (`project` scope) | Tier 1 (Outside — Project level) | **no (Non-PII)** | yes | yes | no |
-| `site_pi` (Mentoring Institution / external site PI) | Tier 2 (Outside — Mentoring Inst) | **no (Non-PII)** | yes | yes | no |
+| `site_pi` at a project site (site-based projects; at a unit it is the In-charge row above) | Outside (site level) | **no (Non-PII)** | yes | yes | no |
 | mentoring / external `coder` / `reviewer` / `coding_tester` | Tier 2 (Outside — Mentoring Inst) | **no (masked coding, Non-PII)** | `unit_name` omitted | coding status | no |
 | `collaborator` (Project or Mentoring Inst viewer) | Tier 1 / Tier 2 (Outside) | **no (Non-PII)** | yes | yes | no |
 
@@ -631,7 +631,7 @@ the has / missing filter and the exact number search. Defaults applied, **owner-
      registration numbers per role rules) across their granted scope.
    - **Outside the health system (Tier 1 Project level & Tier 2 Mentoring
      Institution — All Non-PII):** `project_pi`, project-scoped `data_manager`,
-     `site_pi` (Mentoring Institution PI), mentoring/external `coder`,
+     `site_pi` (Site PI, site-based projects only), mentoring/external `coder`,
      `reviewer`, `coding_tester`, and `collaborator` **do not see PII** (names,
      staff identity, GPS and registration number values are omitted). If an
      external person exceptionally requires PII access, they are placed in

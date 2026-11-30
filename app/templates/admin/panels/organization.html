@@ -4,9 +4,9 @@
   API: /admin/api/organization/<project_id>/...  (app/routes/admin_organization.py)
 
   locked_project_id (set when the Project Setup home includes this panel): the
-  project picker is hidden and the panel opens on that project. The Setup home
-  moves the Coding scope block (#org-coding-scope) into its Coding section;
-  the block's script finds its fields by id, so it works wherever it sits.
+  project picker is hidden and the panel opens on that project. The Coding
+  scope block (#org-coding-scope) stays under 1. Levels in both places; the
+  Setup home's Coding section links to it.
 #}
 {% set locked_project_id = locked_project_id|default('') %}
 <div id="panel-organization" class="org-no-project" data-locked-project="{{ locked_project_id }}">
@@ -196,6 +196,29 @@
     </div>
   </div>
 
+  {# Mentoring scientist roles: one person's role-by-unit matrix. At panel level so a full-screen card cannot hide it. #}
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="org-mentor-canvas" aria-labelledby="org-mentor-title" style="--bs-offcanvas-width:min(40rem,100vw);">
+    <div class="offcanvas-header border-bottom">
+      <div>
+        <h6 class="offcanvas-title mb-0" id="org-mentor-title"></h6>
+        <div class="small text-muted" id="org-mentor-sub"></div>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div id="org-mentor-body"></div>
+      <div id="org-mentor-err" class="small text-danger mt-2" role="alert"></div>
+      <div class="mt-3 d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-success" id="org-mentor-save"><i class="fa-solid fa-check me-1"></i>Save</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="offcanvas">Cancel</button>
+      </div>
+      <details class="mt-4" id="org-mentor-history" data-timezone="{{ current_user.timezone or 'UTC' }}">
+        <summary class="fw-semibold small">Grant history in this project (Non-PII and PII, active and ended)</summary>
+        <div id="org-mentor-history-body" class="small mt-2"></div>
+      </details>
+    </div>
+  </div>
+
   <div class="offcanvas offcanvas-end" tabindex="-1" id="org-unit-gate-canvas" aria-labelledby="org-unit-gate-form-title" style="--bs-offcanvas-width:460px;">
     <div class="offcanvas-header border-bottom">
       <h6 class="offcanvas-title mb-0" id="org-unit-gate-form-title">Coding gate</h6>
@@ -315,22 +338,24 @@
 
     {# Project coding scope — docs/policy/organization-model.md, "Coding scope" #}
     <div class="border rounded p-2 mt-3" id="org-coding-scope">
-      <div class="fw-semibold small mb-1">Coding scope</div>
+      <div class="fw-semibold small mb-1">Coding &amp; review scope</div>
       <div class="text-muted small mb-2">
-        A coder only ever codes deaths from the unit they are granted and the units beneath it;
-        the pool never crosses that boundary. The scope level says within which level coding
-        happens, and what people granted above it may do. Needs <em>Pick and choose</em> coding intake.
+        A coder or reviewer only ever works on deaths from the unit they are granted and the units
+        beneath it; the pool never crosses that boundary. The scope level says within which level
+        coding and reviewing happen, and what coders and reviewers granted above it may do.
+        Applies to coders and reviewers only: data managers, supervisors, interviewers and viewers
+        always cover their whole subtree. Needs <em>Pick and choose</em> coding intake.
       </div>
       <div class="row g-2 align-items-end">
         <div class="col-md-5">
-          <label class="form-label small mb-1" for="org-scope-level">Coding confined within</label>
+          <label class="form-label small mb-1" for="org-scope-level">Coding &amp; review confined within</label>
           <select id="org-scope-level" class="form-select form-select-sm"></select>
         </div>
         <div class="col-md-5">
-          <label class="form-label small mb-1" for="org-scope-above">People granted above that level</label>
+          <label class="form-label small mb-1" for="org-scope-above">Coders and reviewers granted above that level</label>
           <select id="org-scope-above" class="form-select form-select-sm">
-            <option value="view_only">View only (see, code nothing)</option>
-            <option value="code_any">Code anything in their area</option>
+            <option value="view_only">View only (see; code and review nothing)</option>
+            <option value="code_any">Code and review anything in their area</option>
           </select>
         </div>
         <div class="col-md-2"><button class="btn btn-sm btn-success w-100" id="org-scope-save">Save</button></div>
@@ -382,7 +407,7 @@
               </div>
               <ul class="mb-0 ps-3">
                 <li><strong>Tier 1 — Project PI (<code>project_pi</code>) &amp; Project Data Manager (<code>data_manager</code> at project scope)</strong>: Multi-district/project governance, KPIs &amp; aggregate COD without individual PII.</li>
-                <li><strong>Tier 2 — Mentoring Institute Lead &amp; Scientists (<code>coder</code>, <code>reviewer</code>, <code>coding_tester</code>, <code>collaborator</code>)</strong>: Medical college / AIIMS / ICMR faculty attached to District units; blinded to PII while coding or reviewing.</li>
+                <li><strong>Tier 2 — Mentoring Institute Scientists (<code>coder</code>, <code>reviewer</code>, <code>coding_tester</code>, <code>collaborator</code>, <code>data_manager</code>)</strong>: Medical college / AIIMS / ICMR faculty attached to District units; blinded to PII while coding or reviewing.</li>
                 <li><strong>Coding Tester (<code>coding_tester</code> — Non-PII Sandbox)</strong>: Practice/calibration coding sandbox; never affects production VA status or COD.</li>
                 <li><strong>Viewer (<code>collaborator</code> — Non-PII Redacted)</strong>: Read-only access to aggregate dashboards and de-identified VA records.</li>
               </ul>
@@ -620,11 +645,11 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div class="small">
         <span class="fw-semibold"><i class="fa-solid fa-building-columns me-1 text-primary"></i>Mentoring Institutes &amp; Scientists</span> —
-        Attach mentoring institutions (Medical Colleges, AIIMS, ICMR institutes) to this project's District units and assign their Scientists to code, review, test-code, or view VA records.
+        Attach mentoring institutions (Medical Colleges, AIIMS, ICMR institutes) to this project's District units and assign their Scientists a role per unit: Coder, Reviewer, Coding tester, Viewer or Data manager. These mentor roles are Non-PII; PII comes only from a health-worker placement.
       </div>
       {% if current_user.is_admin() %}
         <a href="/admin/?panel=%2Fadmin%2Fpanels%2Fmentor-institutes" class="btn btn-sm btn-outline-primary">
-          <i class="fa-solid fa-up-right-from-square me-1"></i>Manage Master Institutes &amp; Staff Directory
+          <i class="fa-solid fa-up-right-from-square me-1"></i>Manage institutes and staff
         </a>
       {% endif %}
     </div>
@@ -1015,7 +1040,7 @@
   function renderScope() {
     var p = PROJECTS[PROJECT_ID] || {};
     var levels = STATE.levels.filter(function (l) { return l.is_active; });
-    $('org-scope-level').innerHTML = '<option value="">No scope (coders code their own subtree)</option>'
+    $('org-scope-level').innerHTML = '<option value="">No scope (coders and reviewers work their own subtree)</option>'
       + levels.map(function (l) { return '<option value="' + esc(l.org_level_id) + '">' + esc(l.level_name) + '</option>'; }).join('');
     $('org-scope-level').value = p.coding_scope_level_id || '';
     $('org-scope-above').value = p.above_scope_coding_mode || 'view_only';
@@ -2628,52 +2653,97 @@
         instWrap.innerHTML = '<div class="alert alert-danger small py-2">' + esc((res.data && res.data.error) || 'Could not load mentoring institutes.') + '</div>';
         return;
       }
+      _mentoringData = res.data;
       drawMentoringInstitutes(res.data);
-      drawMentoringScientists(res.data);
     }).catch(function () {});
+  }
+
+  var _mentoringData = null, _mentorSaving = false, _mentorUser = null;
+  var MENTOR_COLS = ['coder', 'reviewer', 'coding_tester', 'collaborator', 'data_manager'];
+  function mentorRoleLabel(r) { return r === 'collaborator' ? 'Viewer' : (WORKER_ROLE_LABELS[r] || r); }
+
+  function mentorDistChecks(inst, topUnits) {
+    var linked = {};
+    (inst.project_district_unit_ids || []).forEach(function (id) { linked[id] = true; });
+    var checks = topUnits.map(function (u) {
+      return '<label class="form-check form-check-inline small mb-0 me-3">'
+        + '<input type="checkbox" class="form-check-input org-mentor-dist-cb" data-inst-id="' + esc(inst.mentor_institute_id) + '" value="' + esc(u.org_unit_id) + '" ' + (linked[u.org_unit_id] ? 'checked' : '') + '>'
+        + esc(u.unit_name) + ' <code>' + esc(u.unit_code) + '</code></label>';
+    }).join('');
+    var save = CURRENT_USER_IS_ADMIN
+      ? '<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 org-mentor-dist-save" data-inst-id="' + esc(inst.mentor_institute_id) + '">Save district links</button>'
+      : '';
+    return '<div class="d-flex flex-wrap align-items-center gap-2">'
+      + (checks || '<span class="text-muted small">Add District units first.</span>') + save + '</div>';
   }
 
   function drawMentoringInstitutes(data) {
     var instWrap = $('org-mentoring-institutes-wrap');
-    var institutes = data.all_institutes || data.institutes || [];
+    var sciWrap = $('org-mentoring-scientists-wrap');
+    var all = data.all_institutes || [];
     var topUnits = (data.units || []).filter(function (u) { return u.level_code === 'district'; });
     if (!topUnits.length) topUnits = (data.units || []).filter(function (u) { return !u.parent_org_unit_id; });
     if (!topUnits.length) topUnits = (data.units || []).slice(0, 20);
-    if (!institutes.length) {
+    if (!all.length) {
       instWrap.innerHTML = '<div class="alert alert-secondary small py-2 mb-0">No active mentoring institutes exist yet. '
         + (CURRENT_USER_IS_ADMIN ? '<a href="/admin/?panel=%2Fadmin%2Fpanels%2Fmentor-institutes">Create mentoring institutes and attach scientists</a>.' : 'Ask an administrator to register mentoring institutes.')
         + '</div>';
+      sciWrap.innerHTML = '';
       return;
     }
-    var rows = institutes.map(function (inst) {
-      var linkedSet = {};
-      (inst.project_district_unit_ids || []).forEach(function (id) { linkedSet[id] = true; });
-      var unitChecks = topUnits.map(function (u) {
-        return '<label class="form-check form-check-inline small mb-0 me-3">'
-          + '<input type="checkbox" class="form-check-input org-mentor-dist-cb" data-inst-id="' + esc(inst.mentor_institute_id) + '" value="' + esc(u.org_unit_id) + '" ' + (linkedSet[u.org_unit_id] ? 'checked' : '') + '>'
-          + esc(u.unit_name) + ' <code>' + esc(u.unit_code) + '</code></label>';
-      }).join('');
-      var saveBtn = CURRENT_USER_IS_ADMIN
-        ? '<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 org-mentor-dist-save" data-inst-id="' + esc(inst.mentor_institute_id) + '">Save District Links</button>'
-        : '';
-      return '<tr>'
-        + '<td><div class="fw-semibold">' + esc(inst.institute_name) + ' <code>' + esc(inst.institute_code) + '</code></div>'
-        + '<div class="text-muted small">' + (inst.scientists || []).length + ' scientist(s)</div></td>'
-        + '<td>' + (unitChecks || '<span class="text-muted small">Add District units in Tab 2 first.</span>') + '</td>'
-        + '<td class="text-end text-nowrap">' + saveBtn + '</td>'
-        + '</tr>';
-    }).join('');
-    instWrap.innerHTML = '<div class="card"><div class="card-body p-3">'
-      + '<h6 class="card-title mb-1">1. Mentoring Institutes Attached to Project Districts (Tier 2 — Non-PII)</h6>'
-      + '<p class="text-muted small mb-2">Tick which District units each Mentoring Institute supports in this project. Mentoring Institute leads and scientists are outside the health system and remain blinded to PII.</p>'
-      + '<div class="table-responsive"><table class="table table-sm align-middle small mb-0">'
-      + '<thead class="table-light"><tr><th>Mentoring Institute</th><th>Supported District Units in ' + esc(PROJECT_ID) + '</th><th></th></tr></thead>'
-      + '<tbody>' + rows + '</tbody></table></div></div></div>';
+    var sciById = {};
+    (data.scientists || []).forEach(function (s) { sciById[s.user_id] = s; });
+    var attachedIds = {};
+    (data.institutes || []).forEach(function (i) { attachedIds[i.institute_id] = true; });
+    var units = data.units || [];
+    var unitCode = {};
+    units.forEach(function (u) { unitCode[u.org_unit_id] = u.unit_code; });
 
-    instWrap.querySelectorAll('.org-mentor-dist-save').forEach(function (btn) {
+    var cards = (data.institutes || []).map(function (inst) {
+      var count = (inst.scientists || []).length;
+      var staff = (inst.scientists || []).map(function (s) {
+        var chips = (s.grants || []).map(function (g) {
+          return '<span class="badge text-bg-primary-subtle border border-primary-subtle text-primary-emphasis me-1">'
+            + esc(mentorRoleLabel(g.role)) + ' · ' + esc(g.unit_code) + '</span>';
+        }).join('');
+        var piiChips = mentorPiiChips(s);
+        return '<tr><td><div class="fw-semibold">' + esc(s.name) + '</div>'
+          + '<div class="text-muted small">' + esc(s.email || s.mobile || '') + '</div></td>'
+          + '<td>' + (s.is_institute_admin ? '<span class="badge text-bg-secondary">Institute admin</span>' : '') + '</td>'
+          + '<td><div><span class="text-muted me-1">Non-PII:</span>' + (chips || '<span class="text-muted">none</span>') + '</div>'
+          + '<div class="mt-1"><span class="text-danger-emphasis me-1">PII:</span>' + (piiChips || '<span class="text-muted">none (no health-worker placement)</span>') + '</div></td>'
+          + '<td class="text-end text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 org-mentor-edit" data-user-id="' + esc(s.user_id) + '">Edit roles</button></td></tr>';
+      }).join('');
+      return '<div class="card mb-3"><div class="card-body p-3">'
+        + '<div class="d-flex justify-content-between flex-wrap gap-2 mb-2"><div class="fw-semibold">' + esc(inst.institute_name) + ' <code>' + esc(inst.institute_code) + '</code></div>'
+        + '<div class="text-muted small">' + count + ' scientist(s)</div></div>'
+        + '<div class="mb-2">' + mentorDistChecks(inst, topUnits) + '</div>'
+        + (count
+          ? '<div class="table-responsive"><table class="table table-sm align-middle small mb-0">'
+            + '<thead class="table-light"><tr><th>Name</th><th></th><th>Grants in ' + esc(PROJECT_ID) + '</th><th></th></tr></thead><tbody>' + staff + '</tbody></table></div>'
+          : '<div class="text-muted small">No staff yet.</div>')
+        + '</div></div>';
+    }).join('');
+    instWrap.innerHTML = '<h6 class="mb-1">Mentoring institutes in ' + esc(PROJECT_ID) + '</h6>'
+      + '<p class="text-muted small mb-2">Tick the District units each institute supports. Roles given here (Viewer, Coder, Reviewer, Coding tester, Data manager) are <strong>Non-PII</strong> (Tier 2, blinded). '
+      + 'A staff member who is also placed in a unit as a health worker holds that placement\'s <strong class="text-danger-emphasis">PII</strong> grants (Tier 3) too; those are shown in red and changed only through the placement in People &amp; Grants.</p>'
+      + MENTOR_ROLE_GUIDE
+      + (cards || '<div class="text-muted small mb-3">No institute is attached to a district of this project yet.</div>');
+
+    var others = all.filter(function (i) { return !attachedIds[i.institute_id]; });
+    sciWrap.innerHTML = others.length
+      ? '<div class="card"><div class="card-body p-3"><div class="fw-semibold small mb-2">Other institutes</div>'
+        + others.map(function (inst) {
+          return '<div class="d-flex flex-wrap align-items-center gap-2 mb-1 small"><span class="me-2">' + esc(inst.institute_name) + ' <code>' + esc(inst.institute_code) + '</code></span>'
+            + mentorDistChecks(inst, topUnits) + '</div>';
+        }).join('') + '</div></div>'
+      : '';
+
+    var pane = instWrap.parentNode;
+    pane.querySelectorAll('.org-mentor-dist-save').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var instId = btn.dataset.instId;
-        var checked = Array.prototype.map.call(instWrap.querySelectorAll('.org-mentor-dist-cb[data-inst-id="' + instId + '"]:checked'), function (cb) { return cb.value; });
+        var checked = Array.prototype.map.call(pane.querySelectorAll('.org-mentor-dist-cb[data-inst-id="' + instId + '"]:checked'), function (cb) { return cb.value; });
         api(base() + '/mentoring/districts', 'POST', { mentor_institute_id: instId, district_unit_ids: checked }).then(function (res) {
           var msg = $('org-mentoring-msg');
           if (!res.ok) {
@@ -2685,104 +2755,139 @@
         });
       });
     });
+    pane.querySelectorAll('.org-mentor-edit').forEach(function (btn) {
+      btn.addEventListener('click', function () { openMentorRoles(sciById[btn.dataset.userId]); });
+    });
   }
 
-  function drawMentoringScientists(data) {
-    var sciWrap = $('org-mentoring-scientists-wrap');
-    var institutes = data.institutes || [];
-    var units = data.units || [];
-    var roles = data.mentor_roles || ['coder', 'reviewer', 'coding_tester', 'collaborator'];
-    var allScientists = [];
-    institutes.forEach(function (inst) {
-      (inst.scientists || []).forEach(function (s) {
-        allScientists.push({ inst: inst, sci: s });
-      });
-    });
-    if (!allScientists.length) {
-      sciWrap.innerHTML = '<div class="card"><div class="card-body p-3 small text-muted">No scientists are attached to the mentoring institutes yet.</div></div>';
-      return;
-    }
-    var rows = allScientists.map(function (item, idx) {
-      var inst = item.inst, s = item.sci;
-      var roleOpts = roles.map(function (r) {
-        return '<option value="' + esc(r) + '">' + esc(WORKER_ROLE_LABELS[r] || r) + '</option>';
-      }).join('');
-      var currentBadges = [];
-      Object.keys(s.grants_by_role || {}).forEach(function (r) {
-        var uids = s.grants_by_role[r] || [];
-        if (uids.length) {
-          var ucodes = uids.map(function (id) { var u = findBy(units, 'org_unit_id', id); return u ? u.unit_code : id; });
-          currentBadges.push('<span class="badge text-bg-primary-subtle border border-primary-subtle text-primary-emphasis me-1">'
-            + esc(WORKER_ROLE_LABELS[r] || r) + ': ' + esc(ucodes.join(', ')) + '</span>');
-        }
-      });
-      var defaultRole = roles[0] || 'coder';
-      var grantedForDefault = (s.grants_by_role && s.grants_by_role[defaultRole]) || [];
-      var grantedSet = {};
-      grantedForDefault.forEach(function (id) { grantedSet[id] = true; });
-      var unitCbs = units.map(function (u) {
-        return '<label class="form-check form-check-inline small mb-1 me-2">'
-          + '<input type="checkbox" class="form-check-input org-sci-unit-cb" data-row="' + idx + '" value="' + esc(u.org_unit_id) + '" ' + (grantedSet[u.org_unit_id] ? 'checked' : '') + '>'
-          + '<span class="text-muted">' + esc(u.level_code) + ':</span> ' + esc(u.unit_name) + ' <code>' + esc(u.unit_code) + '</code></label>';
-      }).join('');
-      return '<tr data-sci-row="' + idx + '" data-user-id="' + esc(s.user_id) + '">'
-        + '<td><div class="fw-semibold">' + esc(s.name) + '</div>'
-        + '<div class="text-muted small">' + esc(s.email || s.mobile || '') + '</div>'
-        + '<span class="badge text-bg-light border mt-1">' + esc(inst.institute_code) + '</span>'
-        + (currentBadges.length ? '<div class="mt-1">' + currentBadges.join('') + '</div>' : '')
-        + '</td>'
-        + '<td style="width:180px;"><select class="form-select form-select-sm org-sci-role-sel" data-row="' + idx + '">' + roleOpts + '</select></td>'
-        + '<td><div class="border rounded p-2 bg-light-subtle" style="max-height:110px; overflow-y:auto;">' + (unitCbs || '<span class="text-muted">No units</span>') + '</div></td>'
-        + '<td class="text-end text-nowrap"><button type="button" class="btn btn-sm btn-success org-sci-save-btn" data-row="' + idx + '"><i class="fa-solid fa-check me-1"></i>Save Grants</button></td>'
-        + '</tr>';
+  // Grants with a cadre come from a health-system placement: PII, read-only here.
+  function mentorPiiChips(s) {
+    return (s.pii_grants || []).map(function (g) {
+      return '<span class="badge text-bg-danger-subtle border border-danger-subtle text-danger-emphasis me-1">'
+        + esc(WORKER_ROLE_LABELS[g.role] || g.role) + ' · ' + esc(g.unit_code) + (g.cadre_code ? ' · ' + esc(g.cadre_code) : '') + '</span>';
     }).join('');
+  }
 
-    sciWrap.innerHTML = '<div class="card"><div class="card-body p-3">'
-      + '<h6 class="card-title mb-1">2. Assign Mentoring Scientists to Project Units &amp; Roles</h6>'
-      + '<p class="text-muted small mb-2">Pick a role (Coder, Reviewer, Coding Tester, or Viewer with PII) for a scientist and tick the unit(s) they cover in this project.</p>'
-      + '<div class="table-responsive"><table class="table table-sm align-middle small mb-0">'
-      + '<thead class="table-light"><tr><th>Scientist &amp; Active Grants</th><th>Role to Configure</th><th>Units in ' + esc(PROJECT_ID) + '</th><th></th></tr></thead>'
-      + '<tbody>' + rows + '</tbody></table></div></div></div>';
+  // What institute staff can hold in a project (docs/policy/organization-model.md,
+  // "Mentoring institutes"; MENTOR_UNIT_ROLES in mentor_institute_service).
+  var MENTOR_ROLE_GUIDE = '<details class="border rounded small p-2 mb-3"><summary class="fw-semibold">Roles available to mentoring institute staff</summary>'
+    + '<table class="table table-sm small mb-1 mt-2"><thead class="table-light"><tr><th>Role</th><th>Tier</th><th>What it gives</th><th>Where it is set</th></tr></thead><tbody>'
+    + '<tr><td>Coder</td><td><span class="badge text-bg-primary-subtle text-primary-emphasis">Non-PII</span></td><td>Codes VA forms of the unit, blinded</td><td rowspan="5">Edit roles, here; any unit inside a district the institute is attached to</td></tr>'
+    + '<tr><td>Reviewer</td><td><span class="badge text-bg-primary-subtle text-primary-emphasis">Non-PII</span></td><td>Reviews coded forms of the unit, blinded</td></tr>'
+    + '<tr><td>Coding tester</td><td><span class="badge text-bg-primary-subtle text-primary-emphasis">Non-PII</span></td><td>Practice coding; never changes a real case or its cause of death</td></tr>'
+    + '<tr><td>Viewer</td><td><span class="badge text-bg-primary-subtle text-primary-emphasis">Non-PII</span></td><td>Read-only dashboards and de-identified records</td></tr>'
+    + '<tr><td>Data manager</td><td><span class="badge text-bg-primary-subtle text-primary-emphasis">Non-PII</span></td><td>View only: data-management screens and the mentor view of the unit, names hidden; no triage, sync or giving roles</td></tr>'
+    + '<tr><td>Any role of a cadre (e.g. MO: Coder, Reviewer, Interviewer)</td><td><span class="badge text-bg-danger-subtle text-danger-emphasis">PII</span></td><td>That cadre\'s grants at the unit, with names</td><td>Placement as a health worker, in People &amp; Grants</td></tr>'
+    + '<tr><td>Institute admin</td><td>no grant</td><td>Adds and removes the institute\'s staff; no extra project access</td><td>Mentoring institutes panel (platform admin)</td></tr>'
+    + '</tbody></table><div class="text-muted">Never available to institute staff: Site PI, In-charge, Interviewer or Interview supervisor without a placement, Project PI, Admin.</div></details>';
 
-    // When role dropdown changes, update unit checkboxes to reflect that role's current grants
-    sciWrap.querySelectorAll('.org-sci-role-sel').forEach(function (sel) {
-      sel.addEventListener('change', function () {
-        var idx = parseInt(sel.dataset.row, 10);
-        var item = allScientists[idx];
-        if (!item) return;
-        var role = sel.value;
-        var uids = (item.sci.grants_by_role && item.sci.grants_by_role[role]) || [];
-        var set = {}; uids.forEach(function (id) { set[id] = true; });
-        sciWrap.querySelectorAll('.org-sci-unit-cb[data-row="' + idx + '"]').forEach(function (cb) {
-          cb.checked = !!set[cb.value];
-        });
-      });
-    });
+  // PII box: the placement's grants (read-only) and a link to change the
+  // placement in People & Grants, which opens this person's drawer there.
+  function mentorPiiBox(s) {
+    var href = '/admin/project-roster?project_id=' + encodeURIComponent(PROJECT_ID) + '&person=' + encodeURIComponent(s.user_id);
+    return '<div class="border border-danger-subtle rounded p-2 mb-3 small"><div class="fw-semibold text-danger-emphasis mb-1">PII grants from a health-system placement (Tier 3)</div>'
+      + (mentorPiiChips(s) || '<span class="text-muted">None: not placed as a health worker in this project.</span>')
+      + '<div class="text-muted mt-1">Changed only through the placement; marked PII in the grid below. '
+      + '<a href="' + esc(href) + '" target="_blank" rel="noopener">Place or change in People &amp; Grants <i class="fa-solid fa-arrow-up-right-from-square"></i></a></div></div>';
+  }
 
-    sciWrap.querySelectorAll('.org-sci-save-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var idx = parseInt(btn.dataset.row, 10);
-        var item = allScientists[idx];
-        if (!item) return;
-        var roleSel = sciWrap.querySelector('.org-sci-role-sel[data-row="' + idx + '"]');
-        var role = roleSel ? roleSel.value : 'coder';
-        var uids = Array.prototype.map.call(sciWrap.querySelectorAll('.org-sci-unit-cb[data-row="' + idx + '"]:checked'), function (cb) { return cb.value; });
-        api(base() + '/mentoring/grants', 'POST', {
-          user_id: item.sci.user_id,
-          role_name: role,
-          org_unit_ids: uids
-        }).then(function (res) {
-          var msg = $('org-mentoring-msg');
-          if (!res.ok) {
-            if (msg) { msg.className = 'small mb-2 text-danger'; msg.textContent = (res.data && res.data.error) || 'Failed to save scientist grants.'; }
-            return;
-          }
-          if (msg) { msg.className = 'small mb-2 text-success'; msg.textContent = 'Saved ' + (WORKER_ROLE_LABELS[role] || role) + ' unit grants for ' + item.sci.name + '.'; }
-          renderMentoringTab();
-        });
-      });
+  function mentorWhen(iso) {
+    if (!iso) return '';
+    var tz = $('org-mentor-history').getAttribute('data-timezone') || 'UTC';
+    try { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(iso)); }
+    catch (e) { return new Date(iso).toLocaleString(); }
+  }
+
+  function loadMentorHistory() {
+    var s = _mentorUser, body = $('org-mentor-history-body');
+    if (!s || !$('org-mentor-history').open) return;
+    body.textContent = 'Loading…';
+    api(base() + '/mentoring/history/' + encodeURIComponent(s.user_id)).then(function (res) {
+      if (_mentorUser !== s) return;
+      if (!res.ok) { body.textContent = (res.data && res.data.error) || 'Could not load history.'; return; }
+      var h = res.data.history || [];
+      if (!h.length) { body.textContent = 'No grants in this project.'; return; }
+      body.innerHTML = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead class="table-light"><tr>'
+        + '<th>Role</th><th>Unit</th><th>Tier</th><th>Status</th><th>Granted by</th><th>Granted</th><th>Last change</th></tr></thead><tbody>'
+        + h.map(function (g) {
+          var tier = g.pii
+            ? '<span class="badge text-bg-danger-subtle text-danger-emphasis">PII' + (g.cadre_code ? ' · ' + esc(g.cadre_code) : '') + '</span>'
+            : '<span class="badge text-bg-primary-subtle text-primary-emphasis">Non-PII</span>';
+          return '<tr' + (g.active ? '' : ' class="text-muted"') + '><td>' + esc(g.pii ? (WORKER_ROLE_LABELS[g.role] || g.role) : mentorRoleLabel(g.role)) + '</td>'
+            + '<td><code>' + esc(g.unit_code || '') + '</code></td><td>' + tier + '</td>'
+            + '<td>' + (g.active ? 'Active' : 'Ended') + '</td><td>' + esc(g.granted_by || '') + '</td>'
+            + '<td class="text-nowrap">' + esc(mentorWhen(g.created_at)) + '</td><td class="text-nowrap">' + esc(mentorWhen(g.updated_at)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
     });
   }
+
+  function openMentorRoles(s) {
+    if (!s || !_mentoringData) return;
+    var drawer = $('org-mentor-canvas');
+    var root = $('panel-organization');
+    if (root && drawer.parentElement !== root) root.appendChild(drawer);
+    _mentorUser = s;
+    $('org-mentor-title').textContent = s.name || s.email || '';
+    $('org-mentor-sub').textContent = (s.email || s.mobile || '') + ' · ' + (s.institute_codes || [s.institute_code]).join(', ');
+    $('org-mentor-err').textContent = '';
+    var allowed = {};
+    (s.allowed_unit_ids || []).forEach(function (id) { allowed[id] = true; });
+    var rows = (_mentoringData.units || []).filter(function (u) { return allowed[u.org_unit_id]; });
+    var saveBtn = $('org-mentor-save');
+    saveBtn.disabled = !rows.length;
+    var hist = $('org-mentor-history');
+    hist.open = false;
+    $('org-mentor-history-body').textContent = '';
+    if (!rows.length) {
+      $('org-mentor-body').innerHTML = mentorPiiBox(s) + '<div class="alert alert-secondary small py-2 mb-0">Attach this person\'s institute to a district first.</div>';
+    } else {
+      var minDepth = Math.min.apply(null, rows.map(function (u) { return u.depth; }));
+      var gbr = s.grants_by_role || {};
+      var set = {}, pii = {};
+      MENTOR_COLS.forEach(function (r) { set[r] = {}; pii[r] = {}; (gbr[r] || []).forEach(function (id) { set[r][id] = true; }); });
+      (s.pii_grants || []).forEach(function (g) { if (pii[g.role]) pii[g.role][g.org_unit_id] = true; });
+      $('org-mentor-body').innerHTML = mentorPiiBox(s)
+        + '<div class="fw-semibold small mb-1">Non-PII mentor roles (Tier 2, blinded)</div>'
+        + '<div class="table-responsive"><table class="table table-sm align-middle small mb-0"><thead class="table-light"><tr><th>Unit</th>'
+        + MENTOR_COLS.map(function (r) { return '<th class="text-center">' + esc(mentorRoleLabel(r)) + '</th>'; }).join('') + '</tr></thead><tbody>'
+        + rows.map(function (u) {
+          return '<tr><td style="padding-left:' + (0.5 + (u.depth - minDepth)) + 'rem">' + esc(u.unit_name) + ' <code>' + esc(u.unit_code) + '</code> <span class="text-muted">' + esc(u.level_name) + '</span></td>'
+            + MENTOR_COLS.map(function (r) {
+              if (pii[r][u.org_unit_id]) return '<td class="text-center"><span class="badge text-bg-danger-subtle text-danger-emphasis" title="PII grant from the placement">PII</span></td>';
+              return '<td class="text-center"><input type="checkbox" class="form-check-input org-mentor-cb" data-role="' + esc(r) + '" value="' + esc(u.org_unit_id) + '"' + (set[r][u.org_unit_id] ? ' checked' : '') + ' aria-label="' + esc(mentorRoleLabel(r) + ' at ' + u.unit_name) + '"></td>';
+            }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    bootstrap.Offcanvas.getOrCreateInstance(drawer).show();
+  }
+
+  function saveMentorRoles() {
+    var s = _mentorUser;
+    if (!s || _mentorSaving) return;
+    var roles = {};
+    MENTOR_COLS.forEach(function (r) { roles[r] = []; });
+    var shown = {};
+    $('org-mentor-body').querySelectorAll('.org-mentor-cb').forEach(function (cb) {
+      shown[cb.value] = true;
+      if (cb.checked) roles[cb.dataset.role].push(cb.value);
+    });
+    var btn = $('org-mentor-save');
+    _mentorSaving = true; btn.disabled = true;
+    $('org-mentor-err').textContent = '';
+    api(base() + '/mentoring/grants', 'POST', { user_id: s.user_id, roles: roles, unit_ids: Object.keys(shown) }).then(function (res) {
+      _mentorSaving = false; btn.disabled = false;
+      if (!res.ok) { $('org-mentor-err').textContent = (res.data && res.data.error) || 'Failed to save roles.'; return; }
+      bootstrap.Offcanvas.getOrCreateInstance($('org-mentor-canvas')).hide();
+      var msg = $('org-mentoring-msg');
+      if (msg) { msg.className = 'small mb-2 text-success'; msg.textContent = 'Saved roles for ' + (s.name || s.email) + '.'; }
+      renderMentoringTab();
+    }).catch(function () {
+      _mentorSaving = false; btn.disabled = false;
+      $('org-mentor-err').textContent = 'Network error; roles not saved.';
+    });
+  }
+  (function () { var b = document.getElementById('org-mentor-save'); if (b) b.addEventListener('click', saveMentorRoles); })();
+  (function () { var h = document.getElementById('org-mentor-history'); if (h) h.addEventListener('toggle', loadMentorHistory); })();
 
   // ── export / import ───────────────────────────────────────────────────────
   // ── ODK form fields ───────────────────────────────────────────────────────

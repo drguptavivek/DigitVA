@@ -1176,12 +1176,18 @@ def area_summary(
 
     Cached per user and argument set for a minute, like ``home_kpis``; a grant
     change shows within that minute. AreaNotFound and ValueError are never
-    cached. Policy: "Area summary cache" in docs/policy/area-dashboard.md.
+    cached. A mentoring-institute member's export (``authz.narrowed_export``)
+    keys on the narrowed grants' digest, apart from their view. Policy:
+    "Area summary cache" in docs/policy/area-dashboard.md.
 
     Raises AreaNotFound for a project, unit or site outside the user's area.
     """
     mark_consulted()
     cache_key = f"{AREA_SUMMARY_CACHE_PREFIX}{user.user_id}:{dm_dashboard_cache.generation()}:{project_id}:{unit_id}:{site_id}:{period}"
+    if authz.narrowed_export(user):
+        # A member's CSV counts only worker-backed grants: never share the
+        # wider JSON entry, either way round (digitva-yg9j).
+        cache_key += f":export:{authz.resolve_grants(user).digest()}"
     try:
         cached = cache.get(cache_key)
     except Exception:

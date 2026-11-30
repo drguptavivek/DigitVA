@@ -16,6 +16,7 @@ from flask import Blueprint, Response, current_app, jsonify, request, url_for
 from flask_login import current_user, login_required
 
 from app import limiter
+from app.decorators.role_required import export_forbidden
 from app.routes.api.request_helpers import browser_session_only
 from app.routes.api.request_helpers import error as api_error
 from app.services import area_dashboard_service as area
@@ -106,6 +107,11 @@ def summary():
     output = _param("format") or "json"
     if period not in area.PERIOD_DAYS or output not in _FORMATS:
         return api_error("Unknown period or format.", status_code=400)
+    # The CSV is an export: a mentoring-institute member's only through a
+    # worker-backed grant in this tree project (sites-mode area scope reads
+    # grant rows outside authz, so it cannot be narrowed; digitva-yg9j).
+    if output == "csv" and not authz.begin_export(current_user, project_id=project_id):
+        return export_forbidden(is_api=True)
     try:
         result = area.area_summary(
             current_user, project_id, unit_id=unit_id or None, site_id=site_id or None,

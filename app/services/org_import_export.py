@@ -16,6 +16,7 @@ from app.models import (
     MasOrgLevel,
     MasOrgUnit,
 )
+from app.services.authz.actions import SELF_REFUSAL
 from app.services.org_cadres import (
     create_cadre,
     list_cadres,
@@ -484,12 +485,17 @@ def parse_units_upload(file_obj, filename):
     return {"units": rows}
 
 
-def import_organization(project_id: str, sheets: dict[str, list[dict]], *, dry_run: bool = True, deactivate_missing: bool = False) -> ImportPlan:
+def import_organization(
+    project_id: str, sheets: dict[str, list[dict]], *, dry_run: bool = True,
+    deactivate_missing: bool = False, self_user=None,
+) -> ImportPlan:
     """Upsert master data by business codes. Never deletes.
 
     With ``deactivate_missing`` rows absent from a supplied sheet are
     deactivated. Runs inside a SAVEPOINT so a dry run or a failed import
-    leaves nothing behind.
+    leaves nothing behind. *self_user*: a non-admin caller, whose workers
+    rows may neither link a worker to their own account nor change a worker
+    linked to it ("No self-placement", digitva-yg9j).
     """
     _get_project(project_id)
     plan = ImportPlan(sheets=sheets)
@@ -511,7 +517,7 @@ def import_organization(project_id: str, sheets: dict[str, list[dict]], *, dry_r
         _import_units(project_id, sheets.get("units"), plan, deactivate_missing)
         if sheets.get("units") is not None:
             plan.unplaced = unplaced_unit_codes(project_id)
-        _import_workers(project_id, sheets.get("workers"), plan, deactivate_missing)
+        _import_workers(project_id, sheets.get("workers"), plan, deactivate_missing, self_user)
         for label, kwargs in deferred_level_cadres:
             try:
                 upsert_level_cadre(project_id, **kwargs)
@@ -782,9 +788,35 @@ def _import_units(project_id, rows, plan, deactivate_missing):
                     plan.deactivates["units"].append(code)
 
 
-def _import_workers(project_id, rows, plan, deactivate_missing):
+def _self_row_unchanged(current, unit_id, cadre_id, is_active, fields, self_refs) -> bool:
+    """Whether a workers row would leave the caller's own worker *current*
+    exactly as it is (blank phone, user and remarks keep the stored value, as
+    the update path does). Only a worker already linked to the caller can be
+    unchanged; a row naming the caller on any other worker is a new link."""
+    if current.get("user_id") not in self_refs:
+        return False
+    user = str(fields.get("user") or "").strip().lower()
+    if user and user not in self_refs:
+        return False
+    def same(value, stored):
+        return str(value or "").strip() == str(stored or "").strip()
+    return (
+        str(unit_id) == str(current.get("org_unit_id"))
+        and str(cadre_id) == str(current.get("cadre_id"))
+        and (is_active is None or is_active == bool(current.get("is_active")))
+        and same(fields.get("worker_name"), current.get("worker_name"))
+        and (not str(fields.get("phone") or "").strip() or same(fields.get("phone"), current.get("phone")))
+        and (not str(fields.get("remarks") or "").strip() or same(fields.get("remarks"), current.get("remarks")))
+    )
+
+
+def _import_workers(project_id, rows, plan, deactivate_missing, self_user=None):
     if rows is None:
         return
+    # How a row can name *self_user*: user_email takes an email or a user id.
+    self_refs = set() if self_user is None else {
+        str(self_user.user_id), (self_user.email or "").lower(),
+    } - {""}
     cadres = {c.cadre_code: c for c in list_cadres(project_id, include_inactive=True)}
     units_by_code = {u["unit_code"]: u["org_unit_id"] for u in list_units(project_id, include_inactive=True)}
     existing = {w["worker_code"]: w for w in list_workers(project_id, include_inactive=True)}
@@ -813,6 +845,18 @@ def _import_workers(project_id, rows, plan, deactivate_missing):
                 user=row.get("user_email"),
                 remarks=row.get("remarks"),
             )
+            if self_refs and (
+                str(row.get("user_email") or "").strip().lower() in self_refs
+                or (code in existing and existing[code].get("user_id") in self_refs)
+            ):
+                # The caller's own worker, re-imported exactly as exported, is
+                # a no-op (an unchanged workbook round-trips); any change to it,
+                # or a new link to the caller, is self-placement.
+                if code in existing and _self_row_unchanged(
+                    existing[code], unit_id, cadre.cadre_id, is_active, fields, self_refs,
+                ):
+                    continue
+                raise OrganizationError(SELF_REFUSAL)
             if code in existing:
                 update_worker(
                     project_id,
@@ -845,5 +889,7 @@ def _import_workers(project_id, rows, plan, deactivate_missing):
     if deactivate_missing:
         for code, w in existing.items():
             if code not in seen and w["is_active"]:
+                if w.get("user_id") in self_refs:
+                    continue  # the caller's own worker: no self-edit, deactivation included
                 update_worker(project_id, w["worker_id"], is_active=False)
                 plan.deactivates["workers"].append(code)

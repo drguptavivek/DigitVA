@@ -188,6 +188,7 @@ class ApplyContext:
                 project_site_id=g.project_site_id,
                 org_unit_id=g.org_unit_id,
             ),
+            grantee_id=g.user_id,
             _grants=self.actor_grants,
         ):
             raise OrganizationError(f"You are not permitted to revoke {g.role.value!r}.")
@@ -298,6 +299,7 @@ class ApplyContext:
                 project_id=None,
                 org_unit_id=unit_id,
             ),
+            grantee_id=uid,
             _grants=self.actor_grants,
         ):
             raise OrganizationError(f"You are not permitted to grant {role.value!r} on {unit.unit_code!r}.")
@@ -373,6 +375,7 @@ class ApplyContext:
                         scope_type=VaAccessScopeTypes.project_site,
                         project_site_id=ps.project_site_id,
                     ),
+                    grantee_id=uid,
                     _grants=self.actor_grants,
                 ):
                     raise OrganizationError("You are not permitted to grant Site PI on this site.")
@@ -426,6 +429,7 @@ class ApplyContext:
                 scope_type=VaAccessScopeTypes.project,
                 project_id=self.project_id,
             ),
+            grantee_id=uid,
             _grants=self.actor_grants,
         ):
             raise OrganizationError(f"You are not permitted to grant {role.value!r} at project scope.")

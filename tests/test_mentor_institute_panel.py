@@ -144,3 +144,14 @@ class MentorInstitutePanelTests(Stage1bBase):
             response = self.client.post(path, json={"languages": languages}, headers=self._csrf_headers())
             self.assertEqual(response.status_code, 400)
             self.assertEqual(response.get_json()["error"], "Select valid languages.")
+
+    def test_platform_details_counts_projects_and_staff_languages(self):
+        self._setup_one()
+        data = self.client.get(API, query_string={"code": "MC1"}).get_json()
+        row = next(i for i in data["institutes"] if i["institute_code"] == "MC1")
+        self.assertEqual((row["district_count"], row["staff_count"]), (1, 1))
+        self.assertIn(self.P1, [p["project_id"] for p in data["projects"]])
+        self.assertTrue(all("project_name" in p for p in data["projects"]))
+        staff = data["staff"][0]
+        self.assertIn("languages", staff)
+        self.assertIn("mobile", staff)

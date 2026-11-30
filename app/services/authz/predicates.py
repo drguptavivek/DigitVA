@@ -37,6 +37,7 @@ from app.models import (
 from app.services.authz.actions import (
     ADMIN_BYPASS,
     RULES,
+    SELF_REFUSAL,
     SUBMISSION_ACTIONS,
     Action,
     Lens,
@@ -66,6 +67,7 @@ _MESSAGES = {
     Reason.OUT_OF_SCOPE: "This submission belongs to a unit outside your area.",
     Reason.VIEW_ONLY: "This submission belongs to a unit outside your coding scope.",
     Reason.UNROUTED: "This submission has not been routed to a unit yet.",
+    Reason.SELF: SELF_REFUSAL,
 }
 
 
@@ -309,6 +311,8 @@ def _lens_groups(g: ResolvedGrants, lens: Lens, *, coding: bool = True):
     # (_expand_project_ids_to_active_pairs): a site moved to another
     # project leaves its old forms behind.
     if lens is Lens.DM:
+        return [(list(g.dm_view_grants()), False, True)]
+    if lens is Lens.DM_ACT:
         return [(list(g.dm_grants()), False, True)]
     if lens is Lens.VIEWER:
         return [(list(g.of((_R.collaborator, _R.collaborator_pii))), False, True)]

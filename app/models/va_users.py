@@ -356,29 +356,11 @@ class VaUsers(UserMixin, db.Model):
     def is_project_pi(self) -> bool:
         """Answer the project_pi role gate: does the user hold any live PI grant?
 
-        Scope — *which* projects — is answered by get_project_pi_projects();
-        this is an EXISTS over the same four conditions plus the active-project
-        rule, so the gate costs one indexed lookup instead of a project-id set.
+        Scope (*which* projects) is answered by get_project_pi_projects(); both
+        read the authz resolution, so a mentoring-institute member's leftover
+        project_pi counts for nothing here either (digitva-yg9j).
         """
-        from flask import g, has_request_context
-        if has_request_context() and g.get("bearer_auth"):
-            return bool(self.get_project_pi_projects())
-        from app.models import (
-            VaAccessRoles,
-            VaAccessScopeTypes,
-            VaUserAccessGrants,
-            VaStatuses,
-        )
-        from app.services.org_grant_service import active_project_condition
-
-        stmt = sa.select(sa.exists().where(
-            VaUserAccessGrants.user_id == self.user_id,
-            VaUserAccessGrants.role == VaAccessRoles.project_pi,
-            VaUserAccessGrants.scope_type == VaAccessScopeTypes.project,
-            VaUserAccessGrants.grant_status == VaStatuses.active,
-            active_project_condition(VaUserAccessGrants.project_id),
-        ))
-        return bool(db.session.scalar(stmt))
+        return bool(self.get_project_pi_projects())
 
     def has_any_active_grant(self) -> bool:
         """Whether the user holds any active grant, of any role or scope.
@@ -409,31 +391,19 @@ class VaUsers(UserMixin, db.Model):
         )
 
     def get_project_pi_projects(self):
-        from flask import g, has_request_context
-        if has_request_context() and g.get("bearer_auth"):
-            from app.models import VaAccessRoles
-            from app.services.authz import resolve_grants
+        """Projects where the user's project_pi grant is live, as
+        ``authz.resolve_grants`` resolves it (memoised per request): active
+        projects only, and none while the user is an active
+        mentoring-institute member, whose leftover project_pi confers nothing
+        (owner 2026-11-30, digitva-yg9j). ``can_manage_project``, the admin
+        panels and the navbar all start here."""
+        from app.models import VaAccessRoles
+        from app.services.authz import resolve_grants
 
-            return {
-                grant.project_id
-                for grant in resolve_grants(self).of((VaAccessRoles.project_pi,))
-            }
-        from app.models import (
-            VaAccessRoles,
-            VaAccessScopeTypes,
-            VaUserAccessGrants,
-            VaStatuses,
-        )
-        from app.services.org_grant_service import active_project_condition
-
-        stmt = sa.select(VaUserAccessGrants.project_id).where(
-            VaUserAccessGrants.user_id == self.user_id,
-            VaUserAccessGrants.role == VaAccessRoles.project_pi,
-            VaUserAccessGrants.scope_type == VaAccessScopeTypes.project,
-            VaUserAccessGrants.grant_status == VaStatuses.active,
-            active_project_condition(VaUserAccessGrants.project_id),
-        )
-        return set(db.session.scalars(stmt).all())
+        return {
+            grant.project_id
+            for grant in resolve_grants(self).of((VaAccessRoles.project_pi,), virtual=False)
+        }
 
     def can_manage_project(self, project_id):
         return project_id in self.get_project_pi_projects()

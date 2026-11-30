@@ -3,7 +3,7 @@ title: Area Dashboard Policy
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-19
+last_updated: 2026-11-30
 ---
 
 # Area Dashboard Policy
@@ -348,7 +348,11 @@ bucket counts for a project-wide scope. Cached per user for 60 seconds. A grant 
 
 `area_summary` is cached per user, project, unit, site and period for 60
 seconds, as Home KPIs are. A grant added or revoked, or a count that moves,
-shows within that minute. AreaNotFound and ValueError are never cached.
+shows within that minute. AreaNotFound and ValueError are never cached. The
+CSV download of a mentoring-institute member is computed under the export
+projection (only their placement-backed grants) and cached under its own key
+(the projected grants' digest), so it never reuses, or replaces, the wider
+on-screen summary (`digitva-yg9j`).
 
 ## Performance
 

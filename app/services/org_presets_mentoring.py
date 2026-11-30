@@ -244,7 +244,7 @@ def bulk_set_unit_va_presets(project_id: str, items: list[dict], *, actor_id=Non
 def project_mentoring_overview(project_id: str) -> dict:
     """Districts, attached mentoring institutes, institute scientists, and their unit grants in *project_id*."""
     from app.models import MapMentorInstituteOrgUnit, MapMentorInstituteUser, MasMentorInstitute
-    from app.services.mentor_institute_service import MENTOR_ROLES
+    from app.services.mentor_institute_service import MENTOR_UNIT_ROLES
 
     _get_project(project_id)
     units = list_units(project_id, include_inactive=False)
@@ -312,28 +312,56 @@ def project_mentoring_overview(project_id: str) -> dict:
         ).all()
         staff_user_ids = {u.user_id for u, _, _ in staff_rows}
         grants_by_user: dict[uuid.UUID, list[dict]] = {}
+        pii_by_user: dict[uuid.UUID, list[dict]] = {}
         if staff_user_ids:
+            from app.models import MasCadre
+
             g_rows = db.session.execute(
-                sa.select(VaUserAccessGrants, MasOrgUnit)
+                sa.select(VaUserAccessGrants, MasOrgUnit, MasCadre.cadre_code)
                 .join(MasOrgUnit, MasOrgUnit.org_unit_id == VaUserAccessGrants.org_unit_id)
+                .outerjoin(MasCadre, MasCadre.cadre_id == VaUserAccessGrants.cadre_id)
                 .where(
                     VaUserAccessGrants.user_id.in_(staff_user_ids),
                     VaUserAccessGrants.scope_type == VaAccessScopeTypes.org_unit,
                     VaUserAccessGrants.grant_status == VaStatuses.active,
-                    VaUserAccessGrants.role.in_(MENTOR_ROLES),
                     MasOrgUnit.project_id == project_id,
                     MasOrgUnit.is_active.is_(True),
                 )
                 .order_by(MasOrgUnit.path)
             ).all()
-            for g, u in g_rows:
-                grants_by_user.setdefault(g.user_id, []).append({
+            for g, u, cadre_code in g_rows:
+                item = {
                     "grant_id": str(g.grant_id),
                     "role": g.role.value,
                     "org_unit_id": str(u.org_unit_id),
                     "unit_code": u.unit_code,
                     "unit_name": u.unit_name,
-                })
+                }
+                if g.cadre_id is not None:
+                    # A grant with a cadre comes from the person's health-system
+                    # placement at that unit: Tier 3, with PII. Shown, never
+                    # edited here (the placement owns it).
+                    pii_by_user.setdefault(g.user_id, []).append({**item, "cadre_code": cadre_code})
+                elif g.role in MENTOR_UNIT_ROLES:
+                    grants_by_user.setdefault(g.user_id, []).append(item)
+        # Units under each district (itself included), from the rows already loaded.
+        parent_of = {x["org_unit_id"]: x["parent_org_unit_id"] for x in units}
+        district_ids = {d["org_unit_id"] for d in districts}
+
+        def _district_of(unit_id):
+            while unit_id is not None and unit_id not in district_ids:
+                unit_id = parent_of.get(unit_id)
+            return unit_id
+
+        units_by_district: dict[str, list[str]] = {}
+        for x in units:
+            dist_id = _district_of(x["org_unit_id"])
+            if dist_id is not None:
+                units_by_district.setdefault(dist_id, []).append(x["org_unit_id"])
+        districts_of_user: dict[uuid.UUID, set[str]] = {}
+        for u, _, inst in staff_rows:
+            districts_of_user.setdefault(u.user_id, set()).update(districts_by_inst.get(inst.institute_id, []))
+        by_user: dict[uuid.UUID, dict] = {}
         for u, member_link, inst in staff_rows:
             user_grants = grants_by_user.get(u.user_id, [])
             grants_by_role: dict[str, list[str]] = {}
@@ -351,9 +379,23 @@ def project_mentoring_overview(project_id: str) -> dict:
                 "is_institute_admin": bool(member_link.is_admin),
                 "grants": user_grants,
                 "grants_by_role": grants_by_role,
+                "pii_grants": pii_by_user.get(u.user_id, []),
             }
             scientists_by_inst.setdefault(inst.institute_id, []).append(sci_entry)
-            scientists.append(sci_entry)
+            merged = by_user.get(u.user_id)
+            if merged is None:
+                allowed = set()
+                for dist_id in districts_of_user[u.user_id]:
+                    allowed.update(units_by_district.get(dist_id, []))
+                merged = {
+                    **sci_entry,
+                    "institute_codes": [],
+                    "allowed_unit_ids": [x["org_unit_id"] for x in units if x["org_unit_id"] in allowed],
+                }
+                by_user[u.user_id] = merged
+                scientists.append(merged)
+            merged["institute_codes"].append(inst.institute_code)
+            merged["is_institute_admin"] = merged["is_institute_admin"] or bool(member_link.is_admin)
 
     all_institutes = [
         {
@@ -363,6 +405,7 @@ def project_mentoring_overview(project_id: str) -> dict:
             "institute_name": inst.institute_name,
             "is_active": inst.is_active,
             "project_district_unit_ids": districts_by_inst.get(inst.institute_id, []),
+            "scientist_count": len(scientists_by_inst.get(inst.institute_id, [])),
         }
         for inst in inst_objs
     ]
@@ -387,7 +430,7 @@ def project_mentoring_overview(project_id: str) -> dict:
         "institutes": institutes,
         "attached_links": links,
         "scientists": scientists,
-        "mentor_roles": ["coder", "reviewer", "coding_tester", "collaborator"],
+        "mentor_roles": ["coder", "reviewer", "coding_tester", "collaborator", "data_manager"],
     }
 
 
@@ -398,9 +441,14 @@ def sync_mentor_scientist_unit_grants(
     role_name: str,
     org_unit_ids: Iterable[object],
     actor: VaUsers,
+    scope_unit_ids: set[uuid.UUID] | None = None,
 ) -> list[tuple[dict, str]]:
-    """Sync a mentoring-institute scientist's unit grants for *role_name* in *project_id*."""
-    from app.services.mentor_institute_service import MENTOR_ROLES
+    """Sync a mentoring-institute scientist's unit grants for *role_name* in *project_id*.
+
+    With *scope_unit_ids* (the units the caller showed), only grants on those
+    units are revoked, so a grant the caller could not see is never dropped.
+    A grant with a cadre (a health-system grant) is never revoked here."""
+    from app.services.mentor_institute_service import MENTOR_UNIT_ROLES
     from app.services.org_grant_service import validate_org_unit_grant
 
     _get_project(project_id)
@@ -412,7 +460,7 @@ def sync_mentor_scientist_unit_grants(
         role = VaAccessRoles(str(role_name or "").strip())
     except ValueError as exc:
         raise OrganizationError(f"Invalid role {role_name!r}.") from exc
-    if role not in MENTOR_ROLES:
+    if role not in MENTOR_UNIT_ROLES:
         raise OrganizationError(f"Role {role.value!r} is not a mentoring institute role.")
 
     target_ids: list[uuid.UUID] = []
@@ -506,8 +554,11 @@ def sync_mentor_scientist_unit_grants(
             ))
 
     target_set = set(target_ids)
+    if scope_unit_ids is not None and not target_set <= scope_unit_ids:
+        raise OrganizationError("Selected unit is not one of the units shown; refresh and try again.")
     for uid, g in list(existing_grants.items()):
-        if uid not in target_set and g.grant_status == VaStatuses.active:
+        if (uid not in target_set and g.grant_status == VaStatuses.active and g.cadre_id is None
+                and (scope_unit_ids is None or uid in scope_unit_ids)):
             g.grant_status = VaStatuses.deactive
             changed.append((
                 {

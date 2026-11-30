@@ -12,7 +12,7 @@ docs/policy/training-demo-project.md.
 from flask import Response, render_template
 from flask_login import current_user
 
-from app.decorators import role_required
+from app.decorators import export_required, role_required
 from app.routes.data_management import data_management
 from app.services import training_report_service as report_service
 from app.services.training_demo_service import TrainingDemoError
@@ -50,6 +50,7 @@ def training_report(ref):
 
 
 @data_management.get("/training/<ref>/coders.csv")
+@export_required(placement_scoped=False)
 @role_required("data_manager", "reviewer", "admin")
 def training_coders_csv(ref):
     report = _report(ref)
@@ -57,6 +58,7 @@ def training_coders_csv(ref):
 
 
 @data_management.get("/training/<ref>/cases.csv")
+@export_required(placement_scoped=False)
 @role_required("data_manager", "reviewer", "admin")
 def training_cases_csv(ref):
     report = _report(ref)

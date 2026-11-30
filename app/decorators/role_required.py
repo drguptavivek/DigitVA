@@ -50,13 +50,23 @@ from flask import g, jsonify, redirect, request, url_for
 from flask_login import current_user, logout_user
 
 from app.models import VaStatuses
-from app.services.authz import NATIVE_DEVICE_ROLES, effective_roles
+from app.services.authz import (
+    EXPORT_REFUSED,
+    NATIVE_DEVICE_ROLES,
+    begin_export,
+    effective_roles,
+    resolve_grants,
+)
 from app.services.authz.consulted import mark_consulted
 from app.utils.va_permission.va_permission_01_abortwithflash import (
     va_permission_abortwithflash,
 )
 
 log = logging.getLogger(__name__)
+
+def _holds_view_only_dm(grants):
+    return any(grants.is_view_only_dm(grant) for grant in grants.grants)
+
 
 def _opens(role):
     """The gate of a grant role: authz.effective_roles says (digitva-5hmc)."""
@@ -81,6 +91,10 @@ _ROLE_METHODS = {
     # Not a grant role: a flag on an institute membership (staff management
     # only, never grants), so effective_roles does not answer it.
     "mentor_institute_admin": lambda u: u.is_mentor_institute_admin(),
+    # Not a grant role: a mentoring-institute member's view-only data_manager
+    # grant (``ResolvedGrants.is_view_only_dm``, digitva-yg9j), for a read-only
+    # page that admits it without admitting every data manager.
+    "view_only_data_manager": lambda u: _holds_view_only_dm(resolve_grants(u)),
     "collaborator":     _opens("collaborator"),
     "collaborator_pii": _opens("collaborator_pii"),
 }
@@ -189,5 +203,41 @@ def role_required(*roles):
         # copied f.__dict__ across at this point, so this assignment is what
         # the route-coverage test reads, not something inherited from f.
         setattr(decorated_function, ROLE_MARKER_ATTR, tuple(roles))
+        return decorated_function
+    return decorator
+
+
+def export_forbidden(is_api: bool):
+    """The 403 for a mentoring-institute member's export (``EXPORT_REFUSED``)."""
+    log.warning(
+        "Access denied — mentor export: user=%s path=%s ip=%s",
+        current_user.get_id(), request.path, request.remote_addr,
+    )
+    if is_api:
+        return jsonify({"error": EXPORT_REFUSED, "code": "export_forbidden"}), 403
+    va_permission_abortwithflash(EXPORT_REFUSED, 403)
+
+
+def export_required(*, placement_scoped: bool = True):
+    """Mark a data-export route: "Mentors never export data" (digitva-yg9j).
+
+    Goes directly above ``role_required`` and gates on its roles
+    (``authz.begin_export``): a mentoring-institute member exports only
+    through grants their own worker record backs, and the export's rows
+    narrow to those grants for the rest of the request. *placement_scoped*
+    False refuses every member outright (see ``begin_export``).
+    """
+    def decorator(f):
+        roles = getattr(f, ROLE_MARKER_ATTR, None)
+        if roles is None:
+            raise ValueError("export_required() goes directly above role_required().")
+
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            if current_user.is_authenticated and not begin_export(
+                current_user, roles, placement_scoped=placement_scoped
+            ):
+                return export_forbidden(request.path.startswith(API_PATH_PREFIXES))
+            return f(*args, **kwargs)
         return decorated_function
     return decorator

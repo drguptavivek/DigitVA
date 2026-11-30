@@ -10,7 +10,7 @@ from flask import Blueprint, Response, jsonify, request, session, stream_with_co
 from flask_login import current_user
 
 from app import db
-from app.decorators import role_required
+from app.decorators import export_required, role_required
 from app.models import VaUsers
 from app.routes.api.request_helpers import error as api_error
 from app.services.cod_bucket_mapping_service import (
@@ -228,6 +228,7 @@ def aggregates():
 
 
 @bp.get("/export.csv")
+@export_required()
 @role_required("data_manager", "admin")
 def export_csv():
     forms, allowed_pairs, allowed_units = _cod_scope(_resolved_scope_user())

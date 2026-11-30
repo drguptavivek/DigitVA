@@ -3,7 +3,7 @@ title: Access Control Model
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-26
+last_updated: 2026-11-30
 ---
 
 # Access Control Model
@@ -39,9 +39,9 @@ Role allocation and personal-data (PII) visibility follow one fundamental bounda
 ┌─────────────────────────────────────────┐   ┌────────────────────────────────────────────┐
 │ TIER 2: MENTORING INSTITUTION           │   │ TIER 3: HEALTH SYSTEM                      │
 │ (Attached to District(s) from outside)  │   │ (State/Province → District → Block/Taluka  │
-│ • Site PI (site_pi)                     │   │  → CHC → PHC/UPHC → Sub-centre → Village)  │
-│ • Institute Scientists                  │   │ • In-charge (State/Province, District CS,  │
-│   (coder, reviewer, collaborator)       │   │   Block/CHC SMO, PHC/UPHC MO)              │
+│ • Institute admin (manages staff only)  │   │  → CHC → PHC/UPHC → Sub-centre → Village)  │
+│ • Institute Scientists (coder, reviewer,│   │ • In-charge (State/Province, District CS,  │
+│   coding tester, viewer, data manager)  │   │   Block/CHC SMO, PHC/UPHC MO)              │
 │                                         │   │ • Unit Data Manager (State/Province, DPM,  │
 │ ──► OUTSIDE THE HEALTH SYSTEM           │   │   DEPI, BPM)                               │
 │ ──► NO PII (Blinded)                    │   │ • Interview Supervisor                     │
@@ -68,12 +68,23 @@ Role allocation and personal-data (PII) visibility follow one fundamental bounda
 2. **Tier 1 & Tier 2 — Outside the Health System = No PII (Blinded):**
    - **Tier 1 (Project Level):** `project_pi`, project-level `data_manager`, and project-level scientists/viewers (`collaborator`, `coder`, `reviewer` at `project` scope) sit above multiple sites, districts, and mentoring institutions. They oversee project-wide progress, workflow triage, and aggregate statistics, and **do not see PII**.
    - **Tier 2 (Mentoring Institution / External Site Level):** Mentoring institutions (medical colleges or technical partner institutions attached to districts) sit outside the health system:
-     - **`site_pi` (Site PI)** is the lead / Principal Investigator role for a **Mentoring Institution** (or external study site), **not** an in-system health-unit leader. A Mentoring Institution `site_pi` grant at a District unit does **not** expand via `ResolvedGrants.oversees` into Tier 3 `data_manager` or `interview_supervisor` powers.
-     - Mentoring institution scientists hold `site_pi`, `coder`, `reviewer`, or `collaborator`.
+     - A Mentoring Institution has **no `site_pi` (Site PI) role** (owner 2026-11-30): `site_pi` belongs to site-based (legacy) projects. An institute's lead is its **institute admin** (a membership flag), who manages the institute's staff and holds no extra project power.
+     - Mentoring institution scientists hold `coder`, `reviewer`, `coding_tester`, `collaborator` (Viewer) or `data_manager`, each without a cadre, at units inside the districts their institute is attached to (`MENTOR_UNIT_ROLES`). The grant guard refuses `site_pi` and every other role for an institute member.
      - All Tier 2 roles are **Non-PII (blinded)**: they see age, sex, dates, symptoms, narrative, and aggregate counts, but never deceased names, family names, addresses, GPS coordinates, or registration numbers.
 
 3. **Exceptional PII Access for an External Person:**
    - In the exceptional case where someone from outside the health system (for example, a Mentoring Institution coordinator) genuinely requires PII access, they are **made part of the health system (Tier 3)** and granted a **`data_manager`** role at the **District (`org_unit`)** level. For a mentoring-institute member (owner 2026-11-25, `digitva-4650`, built) that means enrolling them as a worker with a cadre at the unit: only a grant backed by that worker record, carrying its cadre, is PII. A mentor's own cadre-less `data_manager` grant is Non-PII.
+   - **A mentor's own data manager is view-only** (owner 2026-11-30, `digitva-yg9j`): a mentoring-institute member's `data_manager` grant that their worker record does not back keeps what a data manager sees in its subtree (case view, the data-management grid, lists and dashboards, the mentor view at or above the district; never the unrouted queue or pinning, owner 2026-11-30), names hidden, and none of what a data manager does: no triage or Not Codeable, no submission or form sync, no route or pin, no unrouted queue, no grant writing, no Users list, no sign-in QR, no imports. A `data_manager` grant backed by the member's own placement (with a cadre) is a health-system grant and keeps every data-manager power.
+   - **Mentors never export data** (owner 2026-11-30, `digitva-yg9j`): no mentor grant of any role (coder, reviewer, coding tester, viewer, data manager) opens a data export (case or submission CSV/XLSX, coded-results or KPI downloads, ODK form data). Export comes only from a grant the member's own placement backs, as for any health worker. A `project_pi` grant a member kept from before joining opens no export either: not the People & roles CSV and not the organization workbook (`export.xlsx`, `export/<sheet>.csv`, whose workers sheet holds names and contacts); the ODK choices CSV is configuration, not an export (no export gate), but a member reaches it only through the `project_pi` the rule below drops, so while the membership is active a member gets neither it nor the XLSForm (403 from the role gate) (owner 2026-11-30, security audit).
+   - **People & roles CSV** (owner 2026-11-30, `digitva-yg9j`): the project's staff roster download (`/api/v1/projects/<id>/people-roles.csv`) is open only to an admin, the project PI and an acting data manager (a project-scope or unit `data_manager`, or an In-charge, who holds every data-manager power). Coders, reviewers, coding testers, viewers, interviewers and supervisors do not get it, and a mentor's own (view-only) data manager does not either; a member's placement-backed data manager does. The on-screen People & roles view is unchanged.
+   - How it is enforced (`digitva-yg9j`): `ResolvedGrants.is_view_only_dm` marks the grant; `dm_grants()` (every data-manager action, grant writing via `writer_grants`, supervision) leaves it out and `dm_view_grants()` (viewing) keeps it. The view-only member keeps the `data_manager` role flag for the viewing pages, so action routes decide on `dm_grants()`; the shared analytics refresh and cache-bust routes (`/api/v1/analytics/mv/refresh`, `/dm-kpi/refresh`, `/dm-kpi/cache/bust`) need an admin or an acting data-manager grant. The read-only case page `/coding/area/<va_sid>` admits the view-only member through its own gate (`view_only_data_manager`); a plain data manager still uses the data-management case page. Exports run under `authz.begin_export`, which narrows a member's grants to the placement-backed ones for the whole request (scope, supervision and caches included).
+   - **A member's leftover `project_pi` confers nothing** (owner 2026-11-30, security audit, `digitva-yg9j`): a `project_pi` grant a mentoring-institute member holds from before joining gives no management power while the membership is active: no project management or Organization writes (`can_manage_project`), no worker placement, no grant writing (`writer_grants`), no data-manager or In-charge powers (`oversees`), and no export. It keeps no viewing either: for every reader the member holds no grant in that project, so a project download answers the same 404 as for any outsider (the People & roles CSV), and export routes refuse members before that (403 `export_forbidden`, the organization workbook). When the membership ends, the grant acts again as before.
+   - **No self-placement and no self-grants, for everyone** (owner rulings 2026-11-30, "Keep for everyone"; applies to every non-admin role, not only mentoring members): nobody but an admin creates or edits a worker record for their own account, or gives, reactivates or revokes a grant of their own, whatever their role. A placement or grant is always made by someone else. Consequences, all deliberate:
+     - a non-admin's own grants are left out of the grant lists they see (they cannot act on them);
+     - a bulk users-grid batch or a project-user import that includes the caller is refused as a whole (400);
+     - an organization workbook import may not link a worker to the caller or change the caller's own worker; the caller's own workers row re-imported unchanged is skipped as a no-op, so an exported workbook still round-trips.
+     The message is "You cannot place or grant yourself; ask another administrator."
+   - **AI Questions stay open to a view-only mentor data manager** (owner 2026-11-30): asking, running and saving questions over the data it can already see is viewing, not a data-manager action.
    - Separate workaround roles such as `"Coder with PII"` or `collaborator_pii` ("Viewer with PII") are not needed in the role allocation workflow.
 
 4. **PII visibility is decided per project (owner decision 2026-11-05, `digitva-ssg7.3`):**
@@ -89,7 +100,7 @@ DigitVA uses these roles:
 
 - `admin`
 - `project_pi` (Tier 1 — Project level, Non-PII on a tree project; PII on a sites-only (legacy) project, owner 2026-11-05, `digitva-ssg7.8`)
-- `site_pi` (Tier 2 — Mentoring Institution / external site lead, Non-PII)
+- `site_pi` (Site PI of a project site in a site-based (legacy) project, Non-PII; in an organizational project only the stored form of In-charge, below)
 - `in_charge` (Tier 3 — Health-system unit leader: District CS, CHC SMO, PHC MO, PII; *transition note: currently stored as `site_pi` at `org_unit` scope prior to enum split*)
 - `data_manager` (Tier 1 at `project` scope = Non-PII; Tier 3 at `org_unit` scope = PII)
 - `collaborator` (Tier 1 / Tier 2 read-only viewer, Non-PII)
@@ -162,22 +173,22 @@ Coding and reviewing still require a `coder` or `reviewer` grant. In a site
 
 ### `site_pi`
 
-Lead / Principal Investigator role for a **Mentoring Institution** (attached to
-districts in an organizational project) or an external study site in a classical
-project (**Tier 2 — Outside the health system, Non-PII**; owner decision
-2026-10-26, `digitva-ewa5`).
-
-Never used for in-system health-unit leaders (who hold **In-charge** instead).
+Lead / Principal Investigator of a study site in a **site-based (legacy)
+project** (`project_site` scope, Non-PII). Organizational projects have no Site
+PI (owner 2026-11-30): mentoring institutes have none (their lead is the
+institute admin, who manages staff only), and in-system unit leaders hold
+**In-charge** (stored as `site_pi` at `org_unit` scope, see the transition note
+below). This supersedes the 2026-10-26 Mentoring Institution lead reading
+(`digitva-ewa5`).
 
 May:
 
-- view data and progress for assigned mentoring-institute districts or assigned
-  project-sites (**without personal data / Non-PII**)
+- view data and progress for assigned project-sites (**without personal data /
+  Non-PII**)
 - view reporting for assigned scope
 - perform oversight actions allowed by workflow policy
 
-A user may hold `site_pi` grants for many project-site pairs or mentored
-district subtrees.
+A user may hold `site_pi` grants for many project-site pairs.
 
 ### In-charge (organizational projects)
 
@@ -203,15 +214,14 @@ Officer, PHC) on a PHC unit. In-system unit leaders are always called
   creates which grants")
 
 Coding and reviewing still require a `coder` or `reviewer` grant. Mentoring
-institute members may never hold the In-charge role (they use `site_pi` for
-their Mentoring Institution lead); cadre validation applies as for any unit
+institute members may never hold the In-charge role, nor `site_pi`; cadre validation applies as for any unit
 grant.
 
 *Transition note:* Prior to splitting `in_charge` into its own `VaAccessRoles`
 enum value, In-charge was stored in `va_user_access_grants` as `site_pi` at
 `org_unit` scope (decision 2026-10-02, migration `e2b7c4d9a1f3`). Separating
-`in_charge` (Tier 3 health-system unit leader, PII) from `site_pi` (Tier 2
-Mentoring Institution lead, Non-PII) resolves that overload. In an intake
+`in_charge` (Tier 3 health-system unit leader, PII) from `site_pi` (Site PI of a
+site-based project, Non-PII) resolves that overload. In an intake
 supervision audit row an In-charge grant ranks with `interview_supervisor` at
 equal depth.
 

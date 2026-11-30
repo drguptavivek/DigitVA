@@ -40,8 +40,8 @@ from app.models import (
     VaUserAccessGrants,
 )
 from app.services.authz.actions import SUPERVISING_ROLES
-from app.services.authz.grants import NATIVE_DEVICE_ROLES
-from app.services.org_grant_service import active_project_condition
+from app.services.authz.grants import NATIVE_DEVICE_ROLES, narrowed_export
+from app.services.org_grant_service import active_project_condition, worker_backed_condition
 
 # SUPERVISING_ROLES (site_pi counts at a unit only: the In-charge), plus
 # project_pi on a tree project. Sorted so the SQL is stable.
@@ -53,7 +53,8 @@ DM_SHAPED_ROLES = _DM_SHAPED_ROLES
 
 
 def _covering_grants(
-    user_id: uuid.UUID, roles: tuple[VaAccessRoles, ...], project_id, site_id, org_unit_id
+    user_id: uuid.UUID, roles: tuple[VaAccessRoles, ...], project_id, site_id, org_unit_id,
+    *, worker_backed_only: bool = False,
 ) -> list[sa.Select]:
     """The one source of supervisory reach: *user_id*'s grants of *roles*
     that cover the case named by *project_id*, *site_id* and *org_unit_id*.
@@ -69,10 +70,15 @@ def _covering_grants(
     a tree project (depth -1) its whole project. ``site_pi`` reaches only
     through a unit grant (the In-charge) and ranks with
     ``interview_supervisor`` at equal depth; a ``site_pi`` held by an active
-    mentoring-institute member confers nothing (``ResolvedGrants.oversees``).
+    mentoring-institute member confers nothing (``ResolvedGrants.oversees``),
+    nor does such a member's ``data_manager`` grant unless their worker
+    record backs it (``ResolvedGrants.is_view_only_dm``, digitva-yg9j), nor
+    such a member's leftover ``project_pi``.
     Active grants, units, project sites and projects only (closed-project
     dormancy via ``active_project_condition``). Under a device credential
     *roles* narrow to ``NATIVE_DEVICE_ROLES``; ``[]`` when none is left.
+    *worker_backed_only* keeps the unit grants the user's own worker record
+    backs and nothing else: a member's export (``authz.narrowed_export``).
     """
     from app.services.mentor_institute_service import active_member_ids_select
 
@@ -91,6 +97,16 @@ def _covering_grants(
         VaUserAccessGrants.user_id == user_id,
         VaUserAccessGrants.grant_status == VaStatuses.active,
     )
+    if worker_backed_only:
+        # Same rule as Grant.worker_backed (grants._load_grants).
+        live = (
+            *live,
+            VaUserAccessGrants.cadre_id.is_not(None),
+            worker_backed_condition(
+                VaUserAccessGrants.user_id, VaUserAccessGrants.org_unit_id,
+                VaUserAccessGrants.cadre_id,
+            ),
+        )
     selects = [
         sa.select(
             VaUserAccessGrants.grant_id, VaUserAccessGrants.cadre_id,
@@ -110,8 +126,16 @@ def _covering_grants(
             VaUserAccessGrants.role.in_(roles),
             VaUserAccessGrants.scope_type == VaAccessScopeTypes.org_unit,
             sa.or_(
-                VaUserAccessGrants.role != VaAccessRoles.site_pi,
+                VaUserAccessGrants.role.not_in((VaAccessRoles.site_pi, VaAccessRoles.data_manager)),
                 VaUserAccessGrants.user_id.not_in(active_member_ids_select()),
+                sa.and_(
+                    VaUserAccessGrants.role == VaAccessRoles.data_manager,
+                    VaUserAccessGrants.cadre_id.is_not(None),
+                    worker_backed_condition(
+                        VaUserAccessGrants.user_id, VaUserAccessGrants.org_unit_id,
+                        VaUserAccessGrants.cadre_id,
+                    ),
+                ),
             ),
             granted.is_active.is_(True),
             covered.is_active.is_(True),
@@ -120,8 +144,16 @@ def _covering_grants(
             covered.project_id == project_id,
         )
     ]
+    if worker_backed_only:
+        # A project, pair or project_pi grant is never worker-backed.
+        return selects
     if VaAccessRoles.data_manager in roles:
-        data_manager = (*live, VaUserAccessGrants.role == VaAccessRoles.data_manager)
+        # A project or pair grant is never worker-backed: a member's is view-only.
+        data_manager = (
+            *live,
+            VaUserAccessGrants.role == VaAccessRoles.data_manager,
+            VaUserAccessGrants.user_id.not_in(active_member_ids_select()),
+        )
         selects.append(
             sa.select(
                 VaUserAccessGrants.grant_id, VaUserAccessGrants.cadre_id,
@@ -160,6 +192,8 @@ def _covering_grants(
                 *live,
                 VaUserAccessGrants.role == VaAccessRoles.project_pi,
                 VaUserAccessGrants.scope_type == VaAccessScopeTypes.project,
+                # A member's leftover project_pi confers nothing (digitva-yg9j).
+                VaUserAccessGrants.user_id.not_in(active_member_ids_select()),
                 active_project_condition(VaUserAccessGrants.project_id),
                 VaUserAccessGrants.project_id == project_id,
                 sa.exists().where(
@@ -174,12 +208,15 @@ def _covering_grants(
 def supervised_case_condition(user, roles: tuple[VaAccessRoles, ...] = _SUPERVISING_ROLES):
     """SQL condition on ``VaDeathRegister``: the cases *user* supervises
     through grants of *roles* (default: every supervising role; a narrower set
-    asks "supervises as ..." for a rule that excludes the data manager)."""
+    asks "supervises as ..." for a rule that excludes the data manager).
+    In a member's export only their worker-backed grants count, as
+    ``ResolvedGrants.export_projection`` (digitva-yg9j)."""
     return sa.or_(sa.false(), *(
         select.exists()
         for select in _covering_grants(
             user.user_id, roles,
             VaDeathRegister.project_id, VaDeathRegister.site_id, VaDeathRegister.org_unit_id,
+            worker_backed_only=narrowed_export(user),
         )
     ))
 

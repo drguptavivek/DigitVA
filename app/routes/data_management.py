@@ -178,6 +178,14 @@ def _listed_grants_condition():
     )
 
 
+def _writes_grants() -> bool:
+    """Admin, or a grant holding data-manager powers (``dm_grants``). A
+    view-only mentor data manager (digitva-yg9j) passes the data_manager role
+    gate of the people pages below and gets nothing from them."""
+    g = authz.resolve_grants(current_user)
+    return g.is_admin or bool(g.dm_grants())
+
+
 def _is_wide_writer() -> bool:
     """Admin, or a project/pair data manager or project PI: the full user
     search and any account. A unit writer (unit data manager, In-charge)
@@ -206,6 +214,8 @@ def _dm_may_see_user(target_user_id) -> bool:
     """
     if _is_wide_writer():
         return True
+    if not _writes_grants():
+        return False
     if db.session.scalar(sa.select(sa.exists().where(
         VaUsers.user_id == target_user_id, _managed_user_condition()
     ))):
@@ -249,7 +259,8 @@ def require_dm_scope(f):
     mentoring-institute guard. Two paths:
 
     - Toggle (grant_id in URL kwargs): the stored grant's role and scope; a
-      non-admin never revokes their own data_manager grant here.
+      non-admin never revokes their own data_manager grant here, nor writes
+      any grant of their own (``authz.SELF_REFUSAL``, digitva-yg9j).
     - Create (no grant_id): resolves scope from JSON payload and stores the
       parsed values in g.dm_scope so the handler avoids re-parsing.
     """
@@ -271,6 +282,8 @@ def require_dm_scope(f):
                 return _json_error(
                     "You cannot revoke your own data_manager grant from this interface.", 400
                 )
+            if grant.user_id == current_user.user_id and not current_user.is_admin():
+                return _json_error(authz.SELF_REFUSAL, 403)
             ok = _may_write(
                 _grant_target(grant.role, grant.scope_type, grant.project_id,
                               grant.project_site_id, grant.org_unit_id),
@@ -292,6 +305,8 @@ def require_dm_scope(f):
                 target_id = uuid.UUID(str(payload.get("user_id")))
             except ValueError:
                 target_id = None  # the handler rejects a bad user_id itself
+            if target_id == current_user.user_id and not current_user.is_admin():
+                return _json_error(authz.SELF_REFUSAL, 403)
             # Permission first: the cadre and unit checks below would tell a
             # caller about a unit outside their scope (digitva-xd1q).
             early = _payload_grant_target(payload)
@@ -352,11 +367,17 @@ def dashboard():
         # grant, or project_pi on a tree project; the sync routes are
         # data-manager only, so an admin without such a grant is not offered it.
         can_sync_forms=(
-            current_user.is_data_manager() and dm_grant_scope(current_user).has_direct
+            current_user.is_data_manager() and dm_grant_scope(current_user, acting=True).has_direct
         ),
         # A viewer's row link opens the read-only area view; the data-manager
-        # view, ODK edit and upstream-change actions are not theirs.
-        view_only=not (current_user.is_admin() or current_user.is_data_manager()),
+        # view, ODK edit and upstream-change actions are not theirs, nor a
+        # view-only mentor data manager's (authz dm_grants, digitva-yg9j).
+        view_only=not (current_user.is_admin() or authz.resolve_grants(current_user).dm_grants()),
+        # The export routes' gate (authz.begin_export): a mentoring-institute
+        # member exports only through a worker-backed grant (digitva-yg9j).
+        can_export=bool({"data_manager", "admin"} & authz.role_flags(
+            current_user, _grants=authz.resolve_grants(current_user).export_projection()
+        )),
     )
 
 
@@ -698,6 +719,8 @@ def manage_users():
     """
     query = (request.args.get("query") or "").strip()
     include_inactive = request.args.get("include_inactive", "1") == "1"
+    if not _writes_grants():
+        return jsonify({"users": [], "truncated": False})
     if not _is_wide_writer():
         # A unit writer (unit data manager, In-charge) finds the holders of
         # grants it may manage and the staff of mentoring institutes attached
@@ -797,6 +820,8 @@ def manage_lookup_user():
     someone does not widen ``_dm_may_see_user``. Rate-limited because it
     says whether an address has an account.
     """
+    if not _writes_grants():
+        return _json_error("You do not manage any accounts.", 403)
     value = (request.args.get("value") or "").strip()
     if not value:
         return _json_error("Enter a full email address or mobile number.", 400)

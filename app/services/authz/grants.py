@@ -45,6 +45,7 @@ from app.services.org_grant_service import (
 
 _ENVIRON_KEY = "digitva.authz"
 _BYPASS_KEY = "digitva.authz.bypass_cache"
+_EXPORT_KEY = "digitva.authz.export"  # begin_export: this request is an export
 
 _P = VaAccessScopeTypes.project
 _PS = VaAccessScopeTypes.project_site
@@ -252,13 +253,36 @@ class ResolvedGrants:
             return self.has_tree(grant.project_id)
         return False
 
+    def is_view_only_dm(self, grant: Grant) -> bool:
+        """A mentoring-institute member's own ``data_manager`` grant, one their
+        worker record does not back (``Grant.worker_backed``): it sees what a
+        data manager sees and does nothing a data manager does (owner
+        2026-11-30, digitva-yg9j; access-control-model.md)."""
+        return (
+            grant.role == VaAccessRoles.data_manager
+            and not grant.worker_backed
+            and self._mentor_member()
+        )
+
     def is_dm_grant(self, grant: Grant) -> bool:
-        """data_manager at any scope, or an overseeing grant
-        (access-control-model.md)."""
-        return grant.role == VaAccessRoles.data_manager or self.oversees(grant)
+        """A grant holding every data-manager power: data_manager at any
+        scope unless view-only (``is_view_only_dm``), or an overseeing grant
+        (access-control-model.md). Every action and grant-writing path starts
+        here; viewing starts at ``dm_view_grants``."""
+        if grant.role == VaAccessRoles.data_manager:
+            return not self.is_view_only_dm(grant)
+        return self.oversees(grant)
 
     def dm_grants(self) -> tuple[Grant, ...]:
         return tuple(g for g in self.grants if self.is_dm_grant(g))
+
+    def dm_view_grants(self) -> tuple[Grant, ...]:
+        """``dm_grants`` plus the view-only ones: what a data manager sees
+        (case view, the data-management grid, lists and dashboards)."""
+        return tuple(
+            g for g in self.grants
+            if g.role == VaAccessRoles.data_manager or self.oversees(g)
+        )
 
     def dm_projects(self) -> frozenset[str]:
         """Tree projects where the user holds any DM-shaped grant: the
@@ -295,6 +319,17 @@ class ResolvedGrants:
             return False
         return grant.role == VaAccessRoles.data_manager or not self._mentor_member()
 
+    def export_projection(self) -> ResolvedGrants:
+        """The grants that open a data export: every grant of an admin or a
+        non-member; of a mentoring-institute member only those their own
+        worker record backs (``Grant.worker_backed``). "Mentors never export
+        data" (owner 2026-11-30, digitva-yg9j; access-control-model.md)."""
+        if self.is_admin or not self._mentor_member():
+            return self
+        return dataclasses.replace(
+            self, grants=tuple(g for g in self.grants if g.worker_backed)
+        )
+
     def digest(self) -> str:
         """Short stable hash of the grants, for cache keys."""
         raw = "|".join(sorted(
@@ -312,9 +347,12 @@ class ResolvedGrants:
 # Resolution
 # ---------------------------------------------------------------------------
 
-def _load_grants(user_id: uuid.UUID) -> tuple[bool, list[Grant], bool]:
-    """``(is_admin, grants, public_demo)``: the user's live grants, and on the
-    same rows whether the account is a public-demo one."""
+def _load_grants(user_id: uuid.UUID) -> tuple[bool, list[Grant], bool, bool | None]:
+    """``(is_admin, grants, public_demo, mentor_member)``: the user's live
+    grants, and on the same rows whether the account is a public-demo one and
+    an active mentoring-institute member (``None`` when there is no row)."""
+    from app.services.mentor_institute_service import active_member_ids_select
+
     grant = VaUserAccessGrants
     site = sa.orm.aliased(VaProjectSites, name="authz_grant_site")
     unit = sa.orm.aliased(MasOrgUnit, name="authz_grant_unit")
@@ -346,6 +384,7 @@ def _load_grants(user_id: uuid.UUID) -> tuple[bool, list[Grant], bool]:
             any_form.label("any_form"),
             form_on_active_pair.label("form_on_active_pair"),
             VaUsers.is_public_demo.label("public_demo"),
+            VaUsers.user_id.in_(active_member_ids_select()).label("mentor_member"),
             sa.and_(
                 grant.scope_type == VaAccessScopeTypes.org_unit,
                 grant.cadre_id.is_not(None),
@@ -376,6 +415,7 @@ def _load_grants(user_id: uuid.UUID) -> tuple[bool, list[Grant], bool]:
     is_admin = False
     grants = []
     public_demo = bool(rows) and bool(rows[0].public_demo)
+    mentor_member = bool(rows[0].mentor_member) if rows else None
     for row in rows:
         if row.scope_type == VaAccessScopeTypes.global_scope:
             is_admin = is_admin or row.role == VaAccessRoles.admin
@@ -392,7 +432,7 @@ def _load_grants(user_id: uuid.UUID) -> tuple[bool, list[Grant], bool]:
             opens_gate=_opens_gate(row),
             worker_backed=bool(row.worker_backed),
         ))
-    return is_admin, grants, public_demo
+    return is_admin, grants, public_demo, mentor_member
 
 
 def _opens_gate(row) -> bool:
@@ -455,13 +495,16 @@ def _implied_interviewer_grants(
     user_id: uuid.UUID,
     grants: list[Grant],
     projects: dict[str, ProjectSettings],
-) -> tuple[list[Grant], bool | None]:
+    mentor_member: bool | None,
+) -> list[Grant]:
     """An interviewer grant for each coder grant that codes (coding scope rule;
     a view-only above-scope coder gets none) on a self-coding project, at
     the same scope: derived here, never written (access-control-model.md,
     "Implied roles"). A mentoring institute member's coder grant implies
-    nothing; that lookup is one query, run only when a candidate exists.
+    nothing (*mentor_member*, read with the grants by ``_load_grants``).
     """
+    if mentor_member:
+        return []
     scope = ResolvedGrants(user_id=user_id, is_admin=False, grants=(), projects=projects)
     coders = [
         g for g in grants
@@ -470,12 +513,6 @@ def _implied_interviewer_grants(
         and settings.self_coding
         and scope.codes(g)
     ]
-    if not coders:
-        return [], None
-    from app.services.mentor_institute_service import member_user_ids
-
-    if user_id in member_user_ids([user_id]):
-        return [], True
     explicit = {
         (g.scope_type, g.project_id, g.project_site_id, g.org_unit_id)
         for g in grants if g.role == VaAccessRoles.interviewer
@@ -484,14 +521,21 @@ def _implied_interviewer_grants(
         dataclasses.replace(g, role=VaAccessRoles.interviewer, source="self_coding")
         for g in coders
         if (g.scope_type, g.project_id, g.project_site_id, g.org_unit_id) not in explicit
-    ], False
+    ]
 
 
 def _resolve(user_id: uuid.UUID) -> ResolvedGrants:
-    is_admin, grants, public_demo = _load_grants(user_id)
+    is_admin, grants, public_demo, is_mentor_member = _load_grants(user_id)
     projects = _load_projects({g.project_id for g in grants})
-    implied, is_mentor_member = _implied_interviewer_grants(user_id, grants, projects)
-    grants.extend(implied)
+    grants.extend(_implied_interviewer_grants(user_id, grants, projects, is_mentor_member))
+    if is_mentor_member:
+        # A member's leftover project_pi confers nothing, viewing included,
+        # while the membership is active: every reader of the resolution
+        # (management, grant writing, oversight, role gates, supervision,
+        # export) fails closed here in one place (owner 2026-11-30,
+        # digitva-yg9j; access-control-model.md). Raw-SQL readers apply the
+        # same rule themselves (VaUsers.get_project_pi_projects, supervision).
+        grants = [g for g in grants if g.role != VaAccessRoles.project_pi]
     # demo_training_enabled grants no access: demo projects open only through
     # explicit grants (owner 2026-11-23, docs/policy/demo-coding-retention.md).
     return ResolvedGrants(
@@ -566,7 +610,64 @@ def resolve_grants(user, *, native: bool | None = None) -> ResolvedGrants:
             resolved = memo[user_id] = _resolve(user_id)
         else:
             resolved = memo[user_id] = grant_cache.load(user_id, _resolve)
-    return _device_projection(resolved) if native else resolved
+    if native:
+        resolved = _device_projection(resolved)
+    if request.environ.get(_EXPORT_KEY):
+        resolved = resolved.export_projection()
+    return resolved
+
+
+EXPORT_REFUSED = "Mentoring institute staff cannot export data."
+
+
+def narrowed_export(user) -> bool:
+    """Whether this request is an export (``begin_export``) that narrows
+    *user* to worker-backed grants: a mentoring-institute member, not admin.
+    A reader outside ``resolve_grants`` (a cache key, a grant-table query)
+    asks this to apply the same narrowing (digitva-yg9j)."""
+    if not has_request_context() or not request.environ.get(_EXPORT_KEY):
+        return False
+    resolved = resolve_grants(user)
+    return not resolved.is_admin and resolved._mentor_member()
+
+
+def begin_export(
+    user,
+    roles: Iterable[str] | None = None,
+    *,
+    project_id: str | None = None,
+    placement_scoped: bool = True,
+) -> bool:
+    """Put the current request in export mode and say whether *user* may export.
+
+    From here on ``resolve_grants`` answers ``export_projection`` for the rest
+    of the request, so every scope builder (``scope_filter``, ``lens_filter``,
+    ``dm_grant_scope``, ``pii_scope``, ``reachable_unit_ids``) narrows a
+    mentoring-institute member's rows to their worker-backed placements.
+
+    False (the caller answers 403 ``EXPORT_REFUSED``) for a member whose
+    export grants open none of *roles* (``role_required`` names; ``None`` =
+    any grant), or hold none in the tree project *project_id* when given.
+    *placement_scoped* False: the export cannot be narrowed to a placement
+    (a project roster, or a scope read outside ``resolve_grants``), so a
+    member is refused outright. Admins and non-members are always True.
+    """
+    resolved = resolve_grants(user)
+    request.environ[_EXPORT_KEY] = True
+    if resolved.is_admin or not resolved._mentor_member():
+        return True
+    if not placement_scoped:
+        return False
+    projected = resolved.export_projection()
+    if project_id is not None:
+        return projected.has_tree(project_id) and any(
+            g.project_id == project_id for g in projected.grants
+        )
+    if roles is None:
+        return bool(projected.grants)
+    from app.services.authz.predicates import role_flags
+
+    return bool(set(roles) & role_flags(user, _grants=projected))
 
 
 def invalidate(user_id: uuid.UUID) -> None:

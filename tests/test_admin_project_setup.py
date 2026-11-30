@@ -144,7 +144,6 @@ class ProjectSetupPanelTests(BaseTestCase):
         )
         # A sites project has no organization tree.
         self.assertNotIn('id="panel-organization"', body)
-        self.assertNotIn('id="setup-coding-scope-slot"', body)
         # Coding points at the site coding gate hosted under Structure.
         self.assertIn('data-jump-to="panel-project-sites"', body)
 
@@ -159,9 +158,9 @@ class ProjectSetupPanelTests(BaseTestCase):
         )
         # The org script opens on the locked project, not ?project_id=.
         self.assertIn(f'var PROJECT_ID = "{self.ORG_PROJECT}";', body)
-        # Coding scope is moved into Coding; unit gates are reached from Coding.
+        # Coding scope stays under Levels; Coding links to it and to unit gates.
         self.assertIn('id="org-coding-scope"', body)
-        self.assertIn('id="setup-coding-scope-slot"', body)
+        self.assertIn('data-jump-org-tab="levels" data-jump-to="org-coding-scope"', body)
         self.assertIn('data-jump-org-tab="units"', body)
         self.assertNotIn(f'data-locked-project="{self.BASE_PROJECT_ID}"', body)
 

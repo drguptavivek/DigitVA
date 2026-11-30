@@ -1648,6 +1648,213 @@ class AdminOrganizationApiTests(BaseTestCase):
             )
         )
 
+    def _mentoring_fixture(self):
+        """Two districts (D1 with a child, D2), institute A on D1, B on D1 and D2; person `both` is in A and B."""
+        from app.models import MapMentorInstituteUser, MasMentorInstitute
+
+        self._login(str(self.base_admin_id))
+        org.seed_default_organization(self.PROJECT)
+        levels = sorted(org.list_levels(self.PROJECT), key=lambda lv: lv.depth)
+        idx = next(i for i, lv in enumerate(levels) if lv.level_code == "district")
+        dist_level, child_level = levels[idx], levels[idx + 1]
+        d1 = org.create_unit(self.PROJECT, org_level_id=dist_level.org_level_id, unit_code="MND1", unit_name="Dist 1")
+        d2 = org.create_unit(self.PROJECT, org_level_id=dist_level.org_level_id, unit_code="MND2", unit_name="Dist 2")
+        c1 = org.create_unit(
+            self.PROJECT, org_level_id=child_level.org_level_id, unit_code="MNC1",
+            unit_name="Child 1", parent_org_unit_id=d1.org_unit_id,
+        )
+        users = {}
+        for key in ("solo", "both"):
+            u = VaUsers(
+                name=f"Mentor {key}", email=f"mentor.{key}@example.org", user_status=VaStatuses.active,
+                permission={}, landing_page="coder", pw_reset_t_and_c=False, email_verified=True,
+                vacode_language=["en"],
+            )
+            u.set_password("UnusedPassword123!")
+            users[key] = u
+        inst_a = MasMentorInstitute(institute_code="MNTA", institute_name="Inst A", is_active=True)
+        inst_b = MasMentorInstitute(institute_code="MNTB", institute_name="Inst B", is_active=True)
+        db.session.add_all([*users.values(), inst_a, inst_b])
+        db.session.flush()
+        for inst, key in ((inst_a, "solo"), (inst_a, "both"), (inst_b, "both")):
+            db.session.add(MapMentorInstituteUser(
+                institute_id=inst.institute_id, user_id=users[key].user_id, is_admin=False, is_active=True,
+            ))
+        db.session.commit()
+        headers = self._csrf_headers()
+        for code, unit in (("MNTA", "MND1"), ("MNTB", "MND1"), ("MNTB", "MND2")):
+            res = self.client.post(
+                self._url("/mentoring/districts"),
+                json={"institute_code": code, "unit_code": unit, "action": "attach"}, headers=headers,
+            )
+            self.assertEqual(res.status_code, 200, res.get_json())
+        return d1, d2, c1, users, headers
+
+    def _person(self, overview, user):
+        rows = [s for s in overview["scientists"] if s["user_id"] == str(user.user_id)]
+        self.assertEqual(len(rows), 1)
+        return rows[0]
+
+    def test_mentoring_overview_counts_allowed_units_and_merges_people(self):
+        d1, d2, c1, users, headers = self._mentoring_fixture()
+        overview = self.client.get(self._url("/mentoring")).get_json()
+        counts = {i["institute_code"]: i["scientist_count"] for i in overview["all_institutes"]}
+        self.assertEqual(counts, {"MNTA": 2, "MNTB": 1})
+        self.assertIn("data_manager", overview["mentor_roles"])
+        solo = self._person(overview, users["solo"])
+        self.assertEqual(set(solo["allowed_unit_ids"]), {str(d1.org_unit_id), str(c1.org_unit_id)})
+        self.assertNotIn(str(d2.org_unit_id), solo["allowed_unit_ids"])
+        both = self._person(overview, users["both"])
+        self.assertEqual(sorted(both["institute_codes"]), ["MNTA", "MNTB"])
+        self.assertEqual(both["institute_code"], both["institute_codes"][0])
+        self.assertEqual(set(both["allowed_unit_ids"]), {str(d1.org_unit_id), str(c1.org_unit_id), str(d2.org_unit_id)})
+
+    def test_mentoring_grants_roles_body_is_all_or_nothing(self):
+        d1, d2, c1, users, headers = self._mentoring_fixture()
+        user_id = str(users["solo"].user_id)
+        res = self.client.post(
+            self._url("/mentoring/grants"),
+            json={"user_id": user_id, "roles": {
+                "coder": [str(c1.org_unit_id)], "collaborator": [str(d1.org_unit_id)],
+                "data_manager": [str(d1.org_unit_id)], "reviewer": [],
+            }},
+            headers=headers,
+        )
+        self.assertEqual(res.status_code, 200, res.get_json())
+        gbr = self._person(res.get_json(), users["solo"])["grants_by_role"]
+        self.assertEqual(gbr["coder"], [str(c1.org_unit_id)])
+        self.assertEqual(gbr["collaborator"], [str(d1.org_unit_id)])
+        self.assertEqual(gbr["data_manager"], [str(d1.org_unit_id)])
+        # A unit outside the person's districts refuses the whole body: coder is not cleared.
+        res = self.client.post(
+            self._url("/mentoring/grants"),
+            json={"user_id": user_id, "roles": {"coder": [], "reviewer": [str(d2.org_unit_id)]}},
+            headers=headers,
+        )
+        self.assertEqual(res.status_code, 400)
+        gbr = self._person(self.client.get(self._url("/mentoring")).get_json(), users["solo"])["grants_by_role"]
+        self.assertEqual(gbr["coder"], [str(c1.org_unit_id)])
+        self.assertNotIn("reviewer", gbr)
+        # Unknown role key: 400, nothing written.
+        res = self.client.post(
+            self._url("/mentoring/grants"),
+            json={"user_id": user_id, "roles": {"reviewer": [str(d1.org_unit_id)], "site_pi": []}},
+            headers=headers,
+        )
+        self.assertEqual(res.status_code, 400)
+        gbr = self._person(self.client.get(self._url("/mentoring")).get_json(), users["solo"])["grants_by_role"]
+        self.assertNotIn("reviewer", gbr)
+        # The old single-role body still works.
+        res = self.client.post(
+            self._url("/mentoring/grants"),
+            json={"user_id": user_id, "role": "reviewer", "org_unit_ids": [str(d1.org_unit_id)]},
+            headers=headers,
+        )
+        self.assertEqual(res.status_code, 200, res.get_json())
+        self.assertEqual(self._person(res.get_json(), users["solo"])["grants_by_role"]["reviewer"], [str(d1.org_unit_id)])
+
+    def test_mentoring_overview_lists_placement_grants_as_pii_apart_from_mentor_grants(self):
+        d1, d2, c1, users, headers = self._mentoring_fixture()
+        user = users["solo"]
+        cadre = org.list_cadres(self.PROJECT)[0]
+        db.session.add(VaUserAccessGrants(
+            user_id=user.user_id, role=VaAccessRoles.coder, scope_type=VaAccessScopeTypes.org_unit,
+            org_unit_id=c1.org_unit_id, cadre_id=cadre.cadre_id, grant_status=VaStatuses.active,
+        ))
+        db.session.commit()
+        res = self.client.post(self._url("/mentoring/grants"), json={
+            "user_id": str(user.user_id), "roles": {"reviewer": [str(d1.org_unit_id)]},
+        }, headers=headers)
+        self.assertEqual(res.status_code, 200, res.get_json())
+        person = self._person(res.get_json(), user)
+        self.assertEqual(person["grants_by_role"], {"reviewer": [str(d1.org_unit_id)]})
+        self.assertEqual([(g["role"], g["unit_code"], g["cadre_code"]) for g in person["pii_grants"]],
+                         [("coder", "MNC1", cadre.cadre_code)])
+        # Clearing coder in the drawer leaves the placement's PII grant alone.
+        res = self.client.post(self._url("/mentoring/grants"), json={
+            "user_id": str(user.user_id), "roles": {"coder": []},
+            "unit_ids": [str(d1.org_unit_id), str(c1.org_unit_id)],
+        }, headers=headers)
+        self.assertEqual(res.status_code, 200, res.get_json())
+        self.assertEqual(len(self._person(res.get_json(), user)["pii_grants"]), 1)
+
+    def test_mentoring_member_can_be_placed_and_gets_the_cadre_pii_grants(self):
+        d1, d2, c1, users, headers = self._mentoring_fixture()
+        user = users["solo"]
+        cadre = {c.cadre_code: c for c in org.list_cadres(self.PROJECT)}["CS"]
+        res = self.client.post(self._url("/workers"), json={
+            "org_unit_id": str(d1.org_unit_id), "cadre_id": str(cadre.cadre_id),
+            "worker_name": "Mentor solo", "user": str(user.user_id),
+        }, headers=headers)
+        self.assertEqual(res.status_code, 201, res.get_json())
+        self.assertGreater(res.get_json()["onboarding"]["changed_grants"], 0)
+        person = self._person(self.client.get(self._url("/mentoring")).get_json(), user)
+        self.assertTrue(person["pii_grants"])
+        self.assertTrue(all(g["cadre_code"] == "CS" and g["unit_code"] == "MND1" for g in person["pii_grants"]))
+
+    def test_mentoring_history_lists_ended_non_pii_and_pii_grants_for_members_only(self):
+        d1, d2, c1, users, headers = self._mentoring_fixture()
+        user = users["solo"]
+        uid = str(user.user_id)
+        unit = [str(d1.org_unit_id)]
+        for roles in ({"coder": unit}, {"coder": []}):  # granted, then removed
+            res = self.client.post(self._url("/mentoring/grants"), json={"user_id": uid, "roles": roles}, headers=headers)
+            self.assertEqual(res.status_code, 200, res.get_json())
+        cadre = {c.cadre_code: c for c in org.list_cadres(self.PROJECT)}["CS"]
+        res = self.client.post(self._url("/workers"), json={
+            "org_unit_id": unit[0], "cadre_id": str(cadre.cadre_id), "worker_name": "Mentor solo", "user": uid,
+        }, headers=headers)
+        self.assertEqual(res.status_code, 201, res.get_json())
+        res = self.client.get(self._url(f"/mentoring/history/{uid}"))
+        self.assertEqual(res.status_code, 200, res.get_json())
+        history = res.get_json()["history"]
+        ended = [g for g in history if not g["pii"]]
+        self.assertEqual([(g["role"], g["active"], g["unit_code"]) for g in ended], [("coder", False, "MND1")])
+        self.assertIsNotNone(ended[0]["granted_by"])
+        pii = [g for g in history if g["pii"]]
+        self.assertTrue(pii)
+        self.assertTrue(all(g["active"] and g["cadre_code"] == "CS" for g in pii))
+        # Not a mentoring institute member: not listed, whatever their grants.
+        res = self.client.get(self._url(f"/mentoring/history/{self.base_admin_id}"))
+        self.assertEqual(res.status_code, 404)
+
+    def test_mentoring_member_placement_refused_by_grant_guard_leaves_no_worker(self):
+        from app.models import MasOrgUnitWorker
+
+        d1, d2, c1, users, headers = self._mentoring_fixture()
+        user = users["solo"]
+        cadre = {c.cadre_code: c for c in org.list_cadres(self.PROJECT)}["CS"]
+        # Institute A is not attached to D2: the worker is created first, then the grant guard refuses.
+        res = self.client.post(self._url("/workers"), json={
+            "org_unit_id": str(d2.org_unit_id), "cadre_id": str(cadre.cadre_id),
+            "worker_name": "Mentor solo", "user": str(user.user_id),
+        }, headers=headers)
+        self.assertEqual(res.status_code, 400, res.get_json())
+        db.session.expire_all()
+        self.assertIsNotNone(db.session.get(VaUsers, user.user_id))
+        self.assertEqual(db.session.scalar(
+            sa.select(sa.func.count()).select_from(MasOrgUnitWorker).where(MasOrgUnitWorker.user_id == user.user_id)
+        ), 0)
+
+    def test_mentoring_grants_save_revokes_only_on_the_units_shown(self):
+        d1, d2, c1, users, headers = self._mentoring_fixture()
+        user_id = str(users["solo"].user_id)
+        both_units = [str(d1.org_unit_id), str(c1.org_unit_id)]
+        res = self.client.post(self._url("/mentoring/grants"),
+                               json={"user_id": user_id, "roles": {"coder": both_units}}, headers=headers)
+        self.assertEqual(res.status_code, 200, res.get_json())
+        # The drawer showed only D1: clearing coder there keeps the grant on C1 it never showed.
+        res = self.client.post(self._url("/mentoring/grants"), json={
+            "user_id": user_id, "roles": {"coder": []}, "unit_ids": [str(d1.org_unit_id)],
+        }, headers=headers)
+        self.assertEqual(res.status_code, 200, res.get_json())
+        self.assertEqual(self._person(res.get_json(), users["solo"])["grants_by_role"]["coder"], [str(c1.org_unit_id)])
+        # A ticked unit outside the units shown is refused.
+        res = self.client.post(self._url("/mentoring/grants"), json={
+            "user_id": user_id, "roles": {"reviewer": [str(c1.org_unit_id)]}, "unit_ids": [str(d1.org_unit_id)],
+        }, headers=headers)
+        self.assertEqual(res.status_code, 400)
+
     def test_bulk_grid_enforces_home_cadre_capability_active_user_and_mentor_guards(self):
         import uuid
 

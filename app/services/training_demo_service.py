@@ -1389,6 +1389,7 @@ def _check_grant(user: VaUsers, role: VaAccessRoles, unit: MasOrgUnit, actor: Va
     if not authz.can_grant(
         actor,
         authz.GrantTarget(role=role, scope_type=VaAccessScopeTypes.org_unit, org_unit_id=unit.org_unit_id),
+        grantee_id=user.user_id,
     ):
         raise TrainingDemoError("grant_not_allowed")
     return cadre

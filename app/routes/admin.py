@@ -23,6 +23,7 @@ from app import db, limiter
 from app.decorators import role_required
 from app.routes._json import _json_error
 from app.services import collection_gate, collection_hold, consent_service
+from app.services.authz import SELF_REFUSAL
 from app.services.consent_service import ConsentError
 from app.services.odk_case_service import ODK_SYNC_USER_ID
 from app.services.project_country_service import parse_project_country, project_country
@@ -1105,14 +1106,14 @@ def _apply_mentor_guard(user_id, scope):
         raise ValueError(str(exc)) from exc
 
 
-def _project_pi_may_write(role, scope_type, project_id, project_site_id, org_unit_id):
+def _project_pi_may_write(role, scope_type, project_id, project_site_id, org_unit_id, grantee_id):
     """The admin panel's non-admin branch: ``authz.can_grant`` decides.
 
     The panel's caller is a project_pi, so this is their rule (any role but
     admin and project_pi, anywhere in their project); any other writer grant
     the caller holds (data_manager, In-charge) counts as it does on the
-    data-manager page. The own-grant refusal is the data-manager page's, so
-    no grantee is passed.
+    data-manager page. *grantee_id* is the grant's holder: nobody but an
+    admin writes a grant of their own (digitva-yg9j).
     """
     from app.services import authz
 
@@ -1123,7 +1124,7 @@ def _project_pi_may_write(role, scope_type, project_id, project_site_id, org_uni
         project_site_id=project_site_id
         if scope_type == VaAccessScopeTypes.project_site else None,
         org_unit_id=org_unit_id if scope_type == VaAccessScopeTypes.org_unit else None,
-    )))
+    ), grantee_id=grantee_id))
 
 
 def _grant_list_condition():
@@ -2314,6 +2315,13 @@ def admin_resend_verification(target_user_id):
     target_user = db.session.get(VaUsers, target_user_id)
     if not target_user:
         return _json_error("User not found.", 404)
+    return send_verification_link(target_user) or jsonify({"message": "Verification email sent."})
+
+
+def send_verification_link(target_user):
+    """Queue a fresh email-verification link to *target_user*, as the admin
+    action and the project roster panel send it. Returns an error response,
+    or None once queued."""
     if target_user.email is None:
         return _json_error("This account has no email; issue a sign-in code instead.", 400)
     if target_user.email_verified:
@@ -2331,8 +2339,7 @@ def admin_resend_verification(target_user_id):
         return _json_error("Failed to send verification email.", 500)
     if not sent:
         return _json_error(VERIFICATION_NOT_SENT_MESSAGE, 400)
-
-    return jsonify({"message": "Verification email sent."})
+    return None
 
 
 @admin.post("/api/users/<uuid:target_user_id>/send-password-reset")
@@ -2672,12 +2679,14 @@ def admin_create_access_grant():
     # unknown unit and another project's unit get the same 403
     # (digitva-xd1q). Admin keeps every descriptive message.
     if not current_user.is_admin():
+        if user_id == current_user.user_id:
+            return _json_error(SELF_REFUSAL, 403)
         if payload.get("role") in {VaAccessRoles.admin.value, VaAccessRoles.project_pi.value}:
             return _json_error("Project PI may not manage admin or project_pi grants.", 403)
         target = _payload_grant_target(payload)
         if target is not None and not _project_pi_may_write(
             target.role, target.scope_type, target.project_id,
-            target.project_site_id, target.org_unit_id,
+            target.project_site_id, target.org_unit_id, user_id,
         ):
             return _json_error("You do not have access to that project.", 403)
 
@@ -2703,7 +2712,7 @@ def admin_create_access_grant():
         if role in {VaAccessRoles.admin, VaAccessRoles.project_pi}:
             return _json_error("Project PI may not manage admin or project_pi grants.", 403)
         if not _project_pi_may_write(role, scope_type, resolved_project_id,
-                                     project_site_id, scope.org_unit_id):
+                                     project_site_id, scope.org_unit_id, user_id):
             return _json_error("You do not have access to that project.", 403)
 
     try:
@@ -2844,10 +2853,12 @@ def admin_toggle_access_grant(grant_id):
         resolved_project_id = None
 
     if not current_user.is_admin():
+        if grant.user_id == current_user.user_id:
+            return _json_error(SELF_REFUSAL, 403)
         if grant.role in {VaAccessRoles.admin, VaAccessRoles.project_pi}:
             return _json_error("Project PI may not manage admin or project_pi grants.", 403)
         if not _project_pi_may_write(grant.role, grant.scope_type, grant.project_id,
-                                     grant.project_site_id, grant.org_unit_id):
+                                     grant.project_site_id, grant.org_unit_id, grant.user_id):
             return _json_error("This operation is not permitted for this resource.", 403)
 
     # Optional ``expected_status`` ("active" / "deactive"): a page that may be

@@ -122,17 +122,34 @@ class ImpliedInterviewerTests(AuthzFixtureMixin, BaseTestCase):
         self.assertEqual(_interviewer_grants(mentor), [])
         self.assertFalse(mentor.is_interviewer())
 
-    def test_the_mentor_lookup_runs_only_with_a_candidate(self):
+    def test_the_mentor_lookup_costs_no_extra_statement(self):
+        # Membership is a column of the grant load (digitva-yg9j: a member's
+        # leftover project_pi is dropped at resolution), never its own query,
+        # with or without a self-coding candidate.
         from tests.authz.test_grants import count_queries
 
         user = SimpleNamespace(user_id=self.users["coder_sp"].user_id)
-        with count_queries() as statements:
+        with count_queries() as without_candidate:
             resolve_grants(user)
-        self.assertFalse([s for s in statements if "map_mentor_institute_user" in s])
         _set_project(SP, self_coding_enabled=True, web_intake_mode="both")
-        with count_queries() as statements:
+        with count_queries() as with_candidate:
             resolve_grants(user)
-        self.assertEqual(len([s for s in statements if "map_mentor_institute_user" in s]), 1)
+        for statements in (without_candidate, with_candidate):
+            mentions = [s for s in statements if "map_mentor_institute_user" in s]
+            self.assertEqual(len(mentions), 1)
+            self.assertIn("va_user_access_grants", mentions[0])
+        # A self-coding candidate costs no extra query either. Only SELECTs
+        # count: _set_project's commit makes the test harness open a new
+        # SAVEPOINT inside the next block, which is not a resolution query.
+        def selects(statements):
+            return [s for s in statements if s.lstrip().upper().startswith("SELECT")]
+
+        self.assertEqual(
+            len(selects(with_candidate)), len(selects(without_candidate)),
+            "WITH candidate:\n" + "\n---\n".join(s[:200] for s in with_candidate)
+            + "\n=====\nWITHOUT candidate:\n" + "\n---\n".join(s[:200] for s in without_candidate),
+        )
+        self.assertEqual(len(selects(with_candidate)), 2)  # grants+membership, project settings
 
 
 class InterviewerContextTests(AuthzFixtureMixin, BaseTestCase):

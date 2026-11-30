@@ -260,7 +260,8 @@ def bulk_apply_project_users_grid(
     Automatically resolves each user's home cadre (or an active capable cadre at
     the target unit's level) so the operator never needs a 3rd Cadre dropdown.
     A non-admin *actor* is refused, before any write, when a selected user is
-    not on the project's roster (``require_on_project_roster``).
+    not on the project's roster (``require_on_project_roster``) or is the
+    actor themself (``authz.SELF_REFUSAL``).
     """
     project = _get_project(project_id)
     raw_user_ids = payload.get("user_ids") or []
@@ -283,8 +284,11 @@ def bulk_apply_project_users_grid(
     }
     if len(users_map) != len(target_user_uuids):
         raise OrganizationError("One or more selected users were not found.")
-    # A non-admin writes grants only for people already on this roster.
+    # A non-admin writes grants only for people already on this roster, and
+    # never for themself (digitva-yg9j).
     require_on_project_roster(project_id, target_user_uuids, actor=actor)
+    if actor.user_id in users_map and not authz.resolve_grants(actor).is_admin:
+        raise OrganizationError(authz.SELF_REFUSAL)
 
     operation = str(payload.get("operation") or "").strip()
     scope_mode = str(payload.get("scope_mode") or "own").strip()

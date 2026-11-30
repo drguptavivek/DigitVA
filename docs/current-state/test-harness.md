@@ -3,7 +3,7 @@ title: Test Harness and Database Connection Management
 doc_type: reference
 status: current
 owner: vgz
-last_updated: 2026-10-20
+last_updated: 2026-11-30
 ---
 
 # Test Harness and Database Connection Management
@@ -76,3 +76,12 @@ class MyTests(BaseTestCase):
         super().setUp()               # opens savepoint
         self.user = self._make_user("x@y.com", "Pw123")  # flush, not commit
 ```
+
+## Known flaky tests and worktree setup
+
+- Flaky under `-n 4`: `digitva-6igh`, `9czl`, `wd09`. `digitva-jajs` fails before
+  13:00 UTC. `test_bundle_ingest_api.py` fails when the ODK host is unreachable
+  (`digitva-z5t4`).
+- Expo worktrees need `npm ci` (or a linked `node_modules`) and the WHO
+  `vendor/who-va-2022/dist` before Jest or `make check-web`. `npm run vendor:build`
+  needs Metro stopped and restarted with `--clear`.

@@ -5,6 +5,28 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-11-30
 
+- `b1ee163a9` Collect 0.3.34 batch (pushed; version still 0.3.33, the bump,
+  CI builds, pin and deploy wait for the owner's go). Gate: full backend
+  (-n 2) 8545 passed, migrations 161/161, full jest 6807 passed, tsc and
+  `check-web` clean; reviewer LAND, security audit clean. Beads `digitva-qspx`
+  (Server address autofill), `2mww` and `ztsa` (a draft row at consent;
+  consent ticks kept on lock), `rbcm` (detailed debug log; export capped at
+  the newest 10,000 entries and redacted; `fflate` pinned at 0.8.3), SmartVA
+  country codes (India to IND), Select re-anchored above the keyboard, and
+  `digitva-xokm` (native resume adopts the current form for a pinless draft
+  whose bundle does not match; root cause probable, field check after 0.3.34
+  ships; stays open). Docs: `docs/current-state/expo-client.md`,
+  `docs/policy/expo-client.md`, `docs/design/collect-petrol-theme/README.md`.
+- `bca12c604` Help drift fixes (pushed). People & Grants help in
+  `user-roles.html`, `profile.html`, `dm-grants.html` and the Project Setup
+  contextual entry (drawer, row Sign-in QR, Devices); four contextual slugs
+  that 404ed repointed (`/help/users`, `/help/odk-sync`, `/help/field-mapping`,
+  `/help/system-health`); new `tests/routes/test_help_contextual_slugs.py`
+  (fails on the old tree). Help tests: 18 passed. No bead.
+- Docs: ops gotchas (ingress inode restart, staging `docker exec`, builder
+  prune, ICD-10 import ban) in `docs/current-state/split-production-deploy.md`;
+  flaky tests and worktree setup in `docs/current-state/test-harness.md`.
+
 - Staging deployed `6999aa3fd` (owner go; image run 46279665150; backup
   verified by `deploy-staging.sh`; no migrations; hosted APK checksums
   unchanged; `/` 200 and `/admin/` redirects to sign-in). Carries the

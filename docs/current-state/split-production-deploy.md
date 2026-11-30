@@ -3,7 +3,7 @@ title: Split Production Deploy Runbook
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-12
+last_updated: 2026-11-30
 ---
 
 # Split Production Deploy Runbook
@@ -390,3 +390,12 @@ allowed branch (`main`) and tag (`server-v*`) before the first run.
 - Proxy changes (for example `client_max_body_size`) are applied on the proxy
   host with `sudo nginx -t && sudo systemctl reload nginx`, before the app
   deploy that needs them.
+- A changed `deploy/ingress-routes.conf` needs `docker restart digitva-digitva_ingress-1`
+  on the host: the single-file bind mount keeps the old inode, so the running
+  ingress serves the old config until restarted.
+- On staging run app commands as `docker exec minerva_app ...`; `docker compose exec`
+  there needs the deploy's env files.
+- Rebuilding `doris_public_service` costs several GB of build cache; run
+  `docker builder prune -f` afterwards.
+- Never re-run the ICD-10 CSV or policy import on staging: it re-enables the
+  withdrawn R00-R94 codes (migration `1f037b4717e4`).

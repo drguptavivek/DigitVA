@@ -5,6 +5,28 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-01
 
+- Staging deployed `504f9a0f0` (0.3.34 code, but its server image was built
+  before the APKs and web export, so it still carries the 0.3.33 APKs and
+  `expo-web-v2026.11.27.3`; to be rebuilt after the pin; owner go given to the Committer;
+  `DEPLOY_STAGING_OK`, build_revision `504f9a0f0`, migrations at head, 0
+  restarts, 0 tracebacks in 10 min). Old-APK audit of `6999aa3fd..504f9a0f0`:
+  safe. Backup `db-backups/minerva/pg_dump_minerva_20261130T184413Z.dump`; EBS
+  snapshots `snap-0645054959b2f76e2` (root) and `snap-0121805e734d71bc3`
+  (data), tag `release=504f9a0f0`. Rollback to `6999aa3fd`. Builds: server
+  images run 46485820701 and web export `expo-web-v2026.12.01.1` OK; APK and
+  Collect Plus still building. Phones are still offered 0.3.33, nothing is
+  pinned, signed-in pages are unchecked. Not on staging yet: `0494c7fb0`
+  (docs) and `040db2833` (help).
+- `504f9a0f0` Bump DigitVA Collect to 0.3.34.
+- `040db2833` Mentoring-institutes help: administrators registering an
+  institute, attaching districts, staff link/create/remove (grants kept or
+  lapsed, account deactivation rules), Non-PII and view-only data manager, and
+  no self-placement; contextual entry corrected. Files:
+  `app/templates/help/pages/mentoring-institutes.html`,
+  `app/services/contextual_help_service.py`. Help tests: 18 passed.
+- `0494c7fb0` Changelog and handoff for the mentoring, Filters and
+  regression-fix landings.
+
 Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
 
 - `4d3f8f86d` One Filters button on every list, Sort dropped (`digitva-3fyc`).

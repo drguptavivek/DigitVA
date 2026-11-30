@@ -15,22 +15,32 @@ Working sessions never commit, push, stash or deploy themselves.
 
 ## Start here
 
-Staging runs `6999aa3fd` (2026-11-30, no migrations, at `a4d7e2c9b1f6`;
-rollback: `sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 19fc01be4b6b4a5c6f62849daa6a3cd4f1004739`).
-The demo stack runs `eeb8e4815` (`digitva-demo-app:eeb8e4815`, env backup
-`/data/digitva-demo.env.pre-eeb8e4815`); its image carries 0.3.33
-(`android-v0.3.33`, `collect-plus-v0.3.33-plus.1`, web `expo-web-v2026.11.27.3`;
-0.3.32 never pinned). Phones are offered 0.3.33 since 2026-11-27 (0.3.31 kept in
-`private/android-hosted`). Play AAB 0.3.33 is run 46014411448 (expires about
-2026-12-11). No device check of 0.3.31 or 0.3.33.
+Staging runs `504f9a0f0` (0.3.34 code, deployed 2026-12-01 on the owner's go;
+old-APK audit safe; migrations at head), but its image still carries the
+0.3.33 APKs and `expo-web-v2026.11.27.3`: the server image must be built after
+the web export and APKs. Plan: verify APK 46485803412 and Collect Plus
+46485809625, pin `android-v0.3.34`, `collect-plus-v0.3.34-plus.1`,
+`expo-web-v2026.12.01.1`, push with `040db2833`, rebuild the image at the pin
+sha, snapshot, redeploy. Rollback:
+`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 6999aa3fd48631e3ac7fbf596696a1460766efdd`.
+Pre-deploy: dump `db-backups/minerva/pg_dump_minerva_20261130T184413Z.dump`,
+EBS snapshots `snap-0645054959b2f76e2` and `snap-0121805e734d71bc3` (tag
+`release=504f9a0f0`). Phones are still offered 0.3.33 and nothing is pinned:
+offering 0.3.34 to phones (android-hosted) is a separate owner go (server image
+run 46485820701 is the old build; web `expo-web-v2026.12.01.1` built). Signed-in
+staging pages are unchecked. `0494c7fb0` (docs) and `040db2833` (help) are not
+on staging yet.
+The demo stack runs `eeb8e4815` (env backup `/data/digitva-demo.env.pre-eeb8e4815`)
+with 0.3.33 (`android-v0.3.33`, `collect-plus-v0.3.33-plus.1`, web
+`expo-web-v2026.11.27.3`; 0.3.32 never pinned). Phones are offered 0.3.33 since
+2026-11-27 (0.3.31 in `private/android-hosted`). Play AAB 0.3.33 is run
+46014411448 (expires about 2026-12-11). No device check of 0.3.31 or 0.3.33.
 
-Pushed 2026-11-30 and gated green at `75b93bc40` (full backend -n 4, 8662
-passed): `bca12c604` (help drift fixes), `b1ee163a9` (the 0.3.34 Collect
-batch; `qspx`, `2mww`, `ztsa`, `rbcm` closed), `4d3f8f86d` (`digitva-3fyc`:
-one "Filters" button on every list, Sort dropped), `e1681dc2f` (mentoring
-rework `mbv4`, `yg9j`, plus `rneg`) and `75b93bc40` (two push-gate fixes).
-Version is still 0.3.33. Next: the 0.3.34 bump and CI builds (owner approved);
-the pin and the staging deploy wait for the owner's go.
+Pushed and gated green at `75b93bc40` (backend -n 4, 8662 passed): `bca12c604`
+help drift, `b1ee163a9` 0.3.34 Collect batch (`qspx`, `2mww`, `ztsa`, `rbcm`
+closed), `4d3f8f86d` (`3fyc` one Filters button), `e1681dc2f` (mentoring
+`mbv4`, `yg9j`, `rneg`), `75b93bc40`, then `504f9a0f0` (bump to 0.3.34). Builds
+are running; the pin waits for the owner's go.
 - `digitva-xokm` (P1) stays open: native resume adopts the current form for
   a pinless draft; the check moves to a field phone after 0.3.34 ships (the
   0.3.33 repro is closed). `9cll.15` and `9cll.22.5` are fixed in code, a
@@ -47,7 +57,7 @@ the pin and the staging deploy wait for the owner's go.
   the owner's go and native review.
 
 Owner decisions waiting:
-- Each its own go: 0.3.34 pin and staging deploy; upgrade the demo; upload the
+- Each its own go: the 0.3.34 pin; upgrade the demo; upload the
   Play AAB; issue the first ICD-11 client token.
 - Homepage KPIs: tick "Included in homepage KPIs" for ICMR01, UNSW01, KEM001,
   TELE01 (only HMR001 counts now).

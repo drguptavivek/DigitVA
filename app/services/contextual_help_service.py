@@ -712,8 +712,25 @@ CONTEXTUAL_HELP_PAGES: dict[str, dict] = {
             "Intake & registration rules: Choose whether deaths must be registered before an interview or if interviewers can start directly.",
             "Coding workflow rules: Enable or disable Medical Officer self-coding (MO as Coder) and choose random vs pick allocation.",
             "Hierarchy levels: Define the administrative/facility levels (e.g., District → Block → PHC → Sub-Centre) used for Within Area access.",
+            "People & Grants: Click Edit on a person's row to open their Edit user drawer and change their profile, placement, coding languages, roles and phones; the grid also shows a Status filter and, for admins, a bulk Set Coding Languages action.",
         ],
         "sections": [
+            {
+                "heading": "People & Grants",
+                "items": [
+                    "Click Edit on a person's row to open the Edit user drawer: profile, placement, project-wide and unit roles (Remove), past grants (Reactivate), phones (Sign out or Revoke) and activity.",
+                    "On a person's row, next to Generate code, accounts whose roles are all interviewer, death reporter or coder have a Sign-in QR button: a one-scan sign-in for the DigitVA app, shown once and valid for a limited time.",
+                    "Placing someone who is already placed returns their existing worker instead of creating a second one.",
+                ],
+            },
+            {
+                "heading": "Devices",
+                "items": [
+                    "Devices (admins): phones enrol when each person signs in with their own sign-in code or QR, so a shared phone keeps one profile per person.",
+                    "The Devices list shows each enrolled phone; use Revoke for a lost or retired phone (Retired, or Lost or stolen).",
+                    "Station (advanced): create an enrolment code (one use by default; you can allow 1 to 200 uses) for a station or kiosk set up without a person's sign-in, or register an offline station from its enrolment file.",
+                ],
+            },
             {
                 "heading": "Intake & Coding Modes",
                 "items": [
@@ -983,8 +1000,8 @@ CONTEXTUAL_HELP_PAGES: dict[str, dict] = {
                 ],
             },
         ],
-        "help_slug": "/help/users",
-        "help_label": "Users Guide",
+        "help_slug": "/help/user-roles",
+        "help_label": "User Roles Guide",
     },
     "admin_languages": {
         "page_key": "admin_languages",
@@ -1041,8 +1058,8 @@ CONTEXTUAL_HELP_PAGES: dict[str, dict] = {
                 ],
             },
         ],
-        "help_slug": "/help/odk-sync",
-        "help_label": "ODK Sync Guide",
+        "help_slug": "/help/sync-behavior",
+        "help_label": "Sync Behavior Guide",
     },
     "admin_field-mapping": {
         "page_key": "admin_field-mapping",
@@ -1070,7 +1087,7 @@ CONTEXTUAL_HELP_PAGES: dict[str, dict] = {
                 ],
             },
         ],
-        "help_slug": "/help/field-mapping",
+        "help_slug": "/help/docs/field-mapping",
         "help_label": "Field Mapping Guide",
     },
     "admin_cod-buckets": {
@@ -1302,8 +1319,8 @@ CONTEXTUAL_HELP_PAGES: dict[str, dict] = {
                 ],
             },
         ],
-        "help_slug": "/help/odk-sync",
-        "help_label": "ODK Sync Guide",
+        "help_slug": "/help/sync-behavior",
+        "help_label": "Sync Behavior Guide",
     },
     "admin_attachments": {
         "page_key": "admin_attachments",
@@ -1389,8 +1406,8 @@ CONTEXTUAL_HELP_PAGES: dict[str, dict] = {
                 ],
             },
         ],
-        "help_slug": "/help/system-health",
-        "help_label": "System Health Guide",
+        "help_slug": "/help/admin-overview",
+        "help_label": "Admin Overview Guide",
     },
 }
 

@@ -30,8 +30,14 @@ and the single Filters button. Collect (run 46485803412), Collect Plus (run
 46485815028) were built on CI from `504f9a0f0`. Release certificate
 `6d94718a…6d361767`, versionCode 3342 (arm64), staging API origin, checked
 with `scripts/verify-android-release.sh`; checksums verified after download
-against each release's `.sha256`. No Play bundle was built. Not yet offered to
-phones (`private/android-hosted` still serves 0.3.33) and not device-checked.
+against each release's `.sha256`. No Play bundle was built. Offered from
+`private/android-hosted` on 2026-12-01 (owner go): `digitva-collect-0.3.34-arm64-v8a.apk`
+(70,159,360 bytes, sha `7725b031…1bfb`) and `digitva-collect-plus-0.3.34-arm64-v8a.apk`
+(151,098,192 bytes, sha `51154994…8d95`), confirmed through
+`/api/v1/app/android/latest` (with and without `?variant=plus`) and the
+`/download/android` downloads. Not device-checked. Rollback: rename the two
+0.3.34 files on the host to `.off`. Phones already on 0.3.34 cannot downgrade
+without an uninstall, and an uninstall loses unsent work.
 
 | Variant | Public release | Bytes | SHA-256 |
 | --- | --- | ---: | --- |

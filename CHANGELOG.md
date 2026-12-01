@@ -5,6 +5,13 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-01
 
+- Staging phones are offered 0.3.34 (owner go): the two 0.3.34 APKs are in
+  `private/android-hosted` (Collect 70,159,360 bytes, sha `7725b031…1bfb`;
+  Collect Plus 151,098,192 bytes, sha `51154994…8d95`), confirmed through
+  `/api/v1/app/android/latest` (with and without `?variant=plus`) and
+  `/download/android`. Rollback: rename them to `.off`; phones already on
+  0.3.34 cannot downgrade without an uninstall (loses unsent work). Docs:
+  `docs/current-state/android-release-builds.md`.
 - Staging deployed `6325e28d9` (0.3.34 live; owner go; `DEPLOY_STAGING_OK`,
   build_revision `6325e28d9`; safe for old APKs, the diff since `504f9a0f0` is
   help text and pins). Pushed `681637b78..6325e28d9`: `9f2b2f8cb` (dev DB gets

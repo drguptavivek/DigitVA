@@ -3,6 +3,34 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-03
+
+- Staging deployed `d4fc40bb96ce0fc50ba589577c1b9e4e2e8f9e27` with Expo web
+  `expo-web-v2026.12.03.1`. `DEPLOY_STAGING_OK` confirmed migrations at head,
+  healthy app and DORIS, maintenance off, and unchanged hosted APK checksums.
+  Public checks confirmed the exact build revision, API compatibility 1,
+  live Expo JavaScript and English dictionary matching the release archive,
+  and HTTP 200 for both hosted 0.3.34 APK downloads.
+  Fresh S3 backup `pg_dump_minerva_20261202T200657Z.dump` (39,731,225 bytes).
+  Rollback target `6325e28d9a907851ee7784588ddda165bcdb040f`.
+- `8c70d9ce9` Collect 0.3.35 preserves drafts when starting death reports and
+  interviews offline, across consent changes and lock, and when an offline
+  death registration reaches the server. Code and Review queues show language
+  names and accept up to 50 language selections. Five draft UI translations
+  remain available in the debug Android emulator. The web release ships the
+  English and Hindi baseline UI dictionaries and the vendor form labels.
+  The backend characterization fixture now derives analytics months from
+  the test clock, fixing two month-boundary failures. Verification included
+  6,837 mobile tests, TypeScript and the production web export, plus 40
+  focused backend and 161 migration tests. Reviewer gave LAND.
+- GitHub Actions built both Collect APK architectures (46954579147), the
+  Collect Plus APK (46954580674), the Play AAB (46949332543), and the Expo
+  web export (46949332534). Artifacts and checksums are recorded in the
+  [Android release runbook](docs/current-state/android-release-builds.md#digitva-035-artifacts-2026-12-03).
+- `d4fc40bb9` pins the verified arm64 APKs and Expo web export. The server
+  image from that commit passed GitHub Actions run 46958872108. The Play AAB
+  is available as an artifact and 0.3.34 remains the hosted phone offer.
+
 ## 2026-12-01
 
 - Staging phones are offered 0.3.34 (owner go): the two 0.3.34 APKs are in

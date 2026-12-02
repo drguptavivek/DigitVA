@@ -3,7 +3,7 @@ title: Android Release Builds
 doc_type: runbook
 status: active
 owner: engineering
-last_updated: 2026-12-01
+last_updated: 2026-12-03
 ---
 
 # Android release builds
@@ -18,6 +18,48 @@ Version 0.3.13 introduces the manual Settings server compatibility/build check
 (`digitva-hs7e.18`); the server contract and deployed commit are distinct values.
 
 Release order: build the Android APKs (Collect and Collect Plus) and the Expo web export first, pin their tags in docker-compose.yml, and build the server image last, at the pin sha, so the image carries those APKs and that web export. A server image built before the pin still carries the previous release's APKs and web bundle; deploying it does not ship the new release to phones, and offering a release to phones is a separate owner go.
+
+## DigitVA 0.3.35 artifacts (2026-12-03)
+
+GitHub Actions built 0.3.35 from `8c70d9ce9`. It preserves offline drafts
+across consent, lock and registration sync, clarifies queue language filters
+and names, and keeps the five draft UI translations in the debug emulator.
+Artifact creation and verification are complete. Staging runs the pinned
+0.3.35 image. Phones continue to receive 0.3.34 from
+`private/android-hosted`. The Play bundle is an Actions artifact for onward
+upload by the owner.
+
+| Build | Artifact | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Collect arm64, versionCode 3352 ([run 46954579147](https://github.com/drguptavivek/DigitVA/actions/runs/46954579147)) | [`digitva-collect-0.3.35-arm64-v8a.apk`](https://github.com/drguptavivek/DigitVA/releases/tag/android-v0.3.35) | 70,171,328 | `e02482d7d464ed3c5d6112169671a1ddf352b8b050af997078e8f2c995dff867` |
+| Collect ARM 32-bit, versionCode 3351 ([run 46954579147](https://github.com/drguptavivek/DigitVA/actions/runs/46954579147)) | [`digitva-collect-0.3.35-armeabi-v7a.apk`](https://github.com/drguptavivek/DigitVA/releases/tag/android-v0.3.35) | 59,586,286 | `60b1f13e2ee0baa1a4555410e9f5f7bf89c678c8c25ab311b5dab7b6fd5249bb` |
+| Collect Plus arm64, versionCode 3352 ([run 46954580674](https://github.com/drguptavivek/DigitVA/actions/runs/46954580674)) | [`digitva-collect-plus-0.3.35-arm64-v8a.apk`](https://github.com/drguptavivek/DigitVA/releases/tag/collect-plus-v0.3.35-plus.1) (prerelease) | 151,110,164 | `b445dcaa612efea156a435d403f5eba598821fe0b3a2b6f613517d3eb6ea68dc` |
+| Expo web ([run 46949332534](https://github.com/drguptavivek/DigitVA/actions/runs/46949332534)) | [`expo-web-v2026.12.03.1`](https://github.com/drguptavivek/DigitVA/releases/tag/expo-web-v2026.12.03.1) | 1,625,811 | `1019a516c2c1b6b15be02bec59933703779a73f14956c13d004c890c198976e6` |
+| Play AAB, versionCode 3353 ([run 46949332543](https://github.com/drguptavivek/DigitVA/actions/runs/46949332543)) | [`digitva-collect-0.3.35-play.aab`](https://github.com/drguptavivek/DigitVA/actions/runs/46949332543/artifacts/15644132869) | 114,874,388 | `0421c1237fc93b7c40d77a1098fee3014564c5106ef615a356610c4d190e23b8` |
+
+The release APK verifier confirmed the packages, version codes, staging API
+origin `https://digitvav3.causeofdeathindia.com`, and release certificate
+`6d94718a0878710b8ca7f284116d13671cf39e4dd5f6eb8bb0fba7ef6d361767` for
+all three APKs. The AAB signature, certificate, and manifest version were
+also verified.
+
+Compose pins the arm64 APKs and web export at `d4fc40bb9`. The server image
+from that commit passed [run 46958872108](https://github.com/drguptavivek/DigitVA/actions/runs/46958872108).
+Its verified `linux/arm64` GHCR digest is
+`sha256:cd477b6d2917cd1a7e40907434d2558ce8682889b84a0a411cc992eff3f4d444`.
+
+Staging deployment of `d4fc40bb96ce0fc50ba589577c1b9e4e2e8f9e27` returned
+`DEPLOY_STAGING_OK` (SSM command `e0d3a4a3-a945-4987-9dfd-aafdf91cc958`).
+The wrapper verified fresh S3 backup `pg_dump_minerva_20261202T200657Z.dump`
+(39,731,225 bytes), migrations at head, healthy app and DORIS, maintenance off,
+and unchanged hosted APK checksums. Rollback target is
+`6325e28d9a907851ee7784588ddda165bcdb040f`.
+Public checks confirmed health, the exact build revision and API
+compatibility version 1. The live `/app/` entry JavaScript and English UI
+dictionary matched the Expo archive byte for byte. Both hosted APK download
+endpoints returned HTTP 200 for 0.3.34 with the previous hashes. The Plus
+latest API reports a null release tag when the baked pin is newer than the
+hosted override.
 
 ## Public 0.3.34 APKs (2026-12-01)
 

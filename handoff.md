@@ -15,17 +15,15 @@ Working sessions never commit, push, stash or deploy themselves.
 
 ## Start here
 
-Staging runs `6325e28d9` (deployed 2026-12-01, owner go; safe for old APKs).
-Phones are offered 0.3.34 since 2026-12-01 (owner go): Collect
-`android-v0.3.34` (versionCode 3342), Collect Plus `collect-plus-v0.3.34-plus.1`,
-web `expo-web-v2026.12.01.1`. Files, checksums and the `.off` rollback:
-`docs/current-state/android-release-builds.md`. Phones already on 0.3.34
-cannot downgrade without an uninstall (loses unsent work). Server rollback to
-`504f9a0f0`:
-`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 504f9a0f06207623cd86e4a382fc2f1b4bc94cf4`.
-Pre-deploy: dump `pg_dump_minerva_20261130T190209Z.dump`, EBS snapshots
-`snap-0d0399e2acbe54240` and `snap-0131b8024b1da372f`. No Play AAB 0.3.34.
-Signed-in staging pages and a 0.3.34 device test are unchecked.
+Staging runs `d4fc40bb9` (deployed 2026-12-03, owner go) with verified web
+`expo-web-v2026.12.03.1`. Migrations are at head and app and DORIS are healthy.
+The image carries the 0.3.35 APKs. Phones are still offered 0.3.34 from
+`private/android-hosted`, with checksums unchanged. The 0.3.35 Play AAB is
+an artifact of run 46949332543. Release files and checksums are in
+`docs/current-state/android-release-builds.md`. Fresh S3 backup
+`pg_dump_minerva_20261202T200657Z.dump`. Server rollback to `6325e28d9`:
+`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 6325e28d9a907851ee7784588ddda165bcdb040f`.
+Signed-in staging pages and a physical-device check are pending.
 Release order: APKs and web export first, pin, then the server image.
 The demo stack runs `eeb8e4815` (env backup
 `/data/digitva-demo.env.pre-eeb8e4815`) with 0.3.33 (web

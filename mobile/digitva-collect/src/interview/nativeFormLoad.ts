@@ -4,7 +4,7 @@
  * load effect with its steps, their order and their staleness checks unchanged; the effect keeps the reset, the
  * database open and the error handling. Native only (the encrypted SQLite store).
  */
-import { createWhoVa2022Instrument } from "@drguptavivek/who-2022-va";
+import { createWhoVa2022Instrument, WHO_VA_FORM_VERSION } from "@drguptavivek/who-2022-va";
 import type { useRouter } from "expo-router";
 
 import type { Account } from "../auth";
@@ -19,7 +19,7 @@ import {
   type Prefill,
 } from "../cases";
 import { canStartDeathInterview } from "../deathWorkflow";
-import { getDraftRow, getMeta, setMeta, type Db } from "../drafts";
+import { createDraftStore, getDraftRow, getMeta, setMeta, type Db } from "../drafts";
 import { reconcileCaseDraft } from "../draftSync";
 import { createNativeDefinitionCache } from "../formDefinitionCache";
 import {
@@ -30,6 +30,7 @@ import {
 import { isLocaleCode, questionnaireDefault, t } from "../i18n";
 import { RECALL_META_KEY, type InterviewerRecall } from "../interviewerRecall";
 import { getOfflineProfile, profileInterviewerAnswers, standaloneProfileMissing, standalonePrefill } from "../offlineProfile";
+import { isFetchFailure } from "../network";
 import { standaloneProfileMissingText } from "../offlineProfileForm";
 import { isSmartVaOptionsSnapshot, projectSmartVaSnapshot, standaloneSmartVaSnapshot, type SmartVaOptionsSnapshot, type SmartVaTarget } from "../smartva/options";
 import { STANDALONE_DEFAULT_EXTENSIONS } from "../standalone/config";
@@ -243,7 +244,11 @@ export async function loadStandaloneDraft(context: FormLoadContext): Promise<voi
     : { projectId, locale: "en", enabledExtensions: [...STANDALONE_DEFAULT_EXTENSIONS], instrumentCode: "WHO_2022_VA" };
   const definition = standaloneDefinition(config.enabledExtensions);
   const needsSmartVaSnapshot = !Object.prototype.hasOwnProperty.call(config, "smartva");
-  const profile = !row || needsSmartVaSnapshot ? await getOfflineProfile().catch(() => null) : null;
+  const stored = row ? await readStandaloneDraftRow(db, draftId) : null;
+  if (row && !stored) throw new Error("draft_missing");
+  const storedEnvelope = stored ? JSON.parse(stored.envelope) as { data?: Record<string, unknown>; beforeQuestionnaire?: boolean } : undefined;
+  let beforeQuestionnaire = storedEnvelope?.beforeQuestionnaire === true;
+  const profile = !row || needsSmartVaSnapshot || beforeQuestionnaire ? await getOfflineProfile().catch(() => null) : null;
   // A new interview starts only from a complete profile, which it prefills and locks (digitva-0vz7);
   // nothing is written for it. A draft with a row opens as before, with the prefill it started from.
   let prefill: Prefill | undefined;
@@ -263,16 +268,15 @@ export async function loadStandaloneDraft(context: FormLoadContext): Promise<voi
     };
   }
   if (row) {
-    const stored = await readStandaloneDraftRow(db, draftId);
-    if (!stored) throw new Error("draft_missing");
-    const envelope = JSON.parse(stored.envelope) as { data?: Record<string, unknown> };
+    const envelope = storedEnvelope!;
     config = withEnvelopeLocale(config, envelope);
-    prefill = stored.prefill ? (JSON.parse(stored.prefill) as Prefill) : undefined;
+    prefill = stored!.prefill ? (JSON.parse(stored!.prefill) as Prefill) :
+      beforeQuestionnaire && profile ? standalonePrefill(profile) : undefined;
     if (standaloneDraftMismatch(envelope, definition)) {
       if (!context.isCurrent()) return;
       context.setLoaded({
         db, project: standaloneProject(projectId), config, definition, accessVersion: lockVersion,
-        hasStartedSection: true, recall, accountName: account.name, standalone: true, projectId,
+        hasStartedSection: !beforeQuestionnaire, recall, accountName: account.name, standalone: true, projectId,
         siteId: STANDALONE_SITE_ID, binding: { projectId }, readOnlyData: envelope.data ?? {},
       });
       return;
@@ -280,13 +284,35 @@ export async function loadStandaloneDraft(context: FormLoadContext): Promise<voi
   }
   if (!row || needsSmartVaSnapshot) await setMeta(db, draftConfigKey(draftId), config);
   if (!context.isCurrent()) return;
+  if (!row) {
+    const store = createDraftStore(db, { projectId, siteId: STANDALONE_SITE_ID, locale: config.locale });
+    const now = new Date().toISOString();
+    const inserted = await store.createBeforeQuestionnaire({
+      schemaVersion: 1,
+      formVersion: WHO_VA_FORM_VERSION,
+      id: draftId,
+      instrumentId: definition.instrument.id,
+      instrumentVersion: definition.instrument.version,
+      currentSection: definition.instrument.sections[0].name,
+      createdAt: now,
+      updatedAt: now,
+      data: {},
+    });
+    if (!context.isCurrent()) return;
+    if (!inserted) {
+      context.block(t("referenceDataUnavailable"));
+      return;
+    }
+    beforeQuestionnaire = true;
+  }
+  if (!context.isCurrent()) return;
   context.setLoaded({
     db,
     project: standaloneProject(projectId),
     config,
     definition,
     accessVersion: lockVersion,
-    hasStartedSection: Boolean(row),
+    hasStartedSection: Boolean(row) && !beforeQuestionnaire,
     recall,
     accountName: account.name,
     standalone: true,
@@ -324,6 +350,7 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
   ]);
   let existingDraft = localDraft;
   let caseDetail = foundCase;
+  let registrationDetail = registration;
   let draftConflict = false;
   let importedDraft = false;
   const hostProjectId =
@@ -336,6 +363,9 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
     context.block(t("referenceDataUnavailable"));
     return;
   }
+  if (!caseDetail && existingDraft?.death_id) caseDetail = await getCase(db, existingDraft.death_id);
+  if (!registrationDetail && existingDraft?.client_death_id) registrationDetail = await getRegistration(db, existingDraft.client_death_id);
+  if (!context.isCurrent()) return;
   if (params.deathId) {
     try {
       caseDetail = await fetchCaseDetail(account.user_id, db, params.deathId, {
@@ -364,8 +394,10 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
         return;
       }
     } catch (error) {
-      // A saved interview can still be opened when only the network is unavailable.
-      if (!(error instanceof TypeError) || !existingDraft) throw error;
+      // Offline starts may use only the exact, locally cached case that was authorized for this project.
+      const cachedStartableCase = foundCase && foundCase.death_id === params.deathId &&
+        foundCase.project_id === hostProjectId && foundCase.prefill && canStartDeathInterview(foundCase.state);
+      if (!isFetchFailure(error) || (!existingDraft && !cachedStartableCase)) throw error;
       caseDetail = foundCase;
     }
     if (!context.isCurrent()) return;
@@ -385,8 +417,8 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
   }
   if (
     !existingDraft &&
-    params.clientDeathId &&
-    (!registration || registration.state !== "pending")
+    (params.clientDeathId || registrationDetail) &&
+    (!registrationDetail || registrationDetail.project_id !== hostProjectId || registrationDetail.state !== "pending")
   ) {
     router.back();
     return;
@@ -399,8 +431,8 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
     ({ project: candidate }) => candidate.project_id === hostProjectId,
   )?.project;
   if (
-    params.clientDeathId &&
-    registration &&
+    registrationDetail &&
+    registrationDetail.project_id === hostProjectId &&
     referenceData?.bootstrap.user
   ) {
     const interviewer = {
@@ -409,10 +441,13 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
     };
     const prefill = mergeProjectPrefill(
       project,
-      registration.org_unit_id,
-      prefillFromRegistration(registration.fields, interviewer),
+      registrationDetail.org_unit_id,
+      prefillFromRegistration(registrationDetail.fields, interviewer),
     );
     host = { ...host, prefill, binding: { ...host.binding, prefill } };
+  }
+  if (!host.prefill && caseDetail && caseDetail.project_id === hostProjectId && caseDetail.prefill) {
+    host = { ...host, prefill: caseDetail.prefill, binding: { ...host.binding, prefill: caseDetail.prefill } };
   }
   if (!project) {
     context.block(t("referenceDataUnavailable"));
@@ -480,6 +515,30 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
   } else if (existingDraft) {
     envelope = await readLocalEnvelope(db, draftId);
     config = withEnvelopeLocale(config, envelope);
+  }
+  if (existingDraft && envelope?.beforeQuestionnaire === true) {
+    if (existingDraft.death_id && (!caseDetail || caseDetail.death_id !== existingDraft.death_id ||
+        caseDetail.project_id !== hostProjectId || !caseDetail.prefill || !canStartDeathInterview(caseDetail.state))) {
+      router.back();
+      return;
+    }
+    // Acknowledgement keeps the client ID after removing the temporary registration.
+    if (!existingDraft.death_id && existingDraft.client_death_id && (!registrationDetail ||
+        registrationDetail.client_death_id !== existingDraft.client_death_id ||
+        registrationDetail.project_id !== hostProjectId || registrationDetail.state !== "pending" || !host.prefill)) {
+      router.back();
+      return;
+    }
+    if (!existingDraft.death_id && !existingDraft.client_death_id) {
+      const shellDraft = existingDraft;
+      const authorizedDirectTarget = projectPack && startsDirectly(projectPack.project, shellDraft.site_id) &&
+        targetsFrom(projectPack.project, projectPack.units).some((target) =>
+          target.siteId === shellDraft.site_id && (target.orgUnitId ?? undefined) === (shellDraft.org_unit_id ?? undefined));
+      if (!authorizedDirectTarget) {
+        context.block(t("referenceDataUnavailable"));
+        return;
+      }
+    }
   }
   const options = project.form_options as ProjectSettings["form_options"] & {
     narration_languages?: Array<{ code: string; label: string }>;
@@ -559,21 +618,57 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
     await setMeta(db, draftConfigKey(draftId), config);
   }
   if (!context.isCurrent()) return;
-  if (
-    project &&
-    !host.prefill &&
-    (!params.deathId || !caseDetail) &&
-    params.siteId
-  ) {
+  if (project && !host.prefill && (!existingDraft || envelope?.beforeQuestionnaire === true) &&
+      !host.binding.deathId && !host.binding.clientDeathId && host.siteId) {
     host = {
       ...host,
-      prefill: mergeProjectPrefill(project, params.orgUnitId, undefined),
+      prefill: mergeProjectPrefill(project, host.orgUnitId, undefined),
     };
   }
   const recall = await getMeta<InterviewerRecall>(db, RECALL_META_KEY);
   const profileAnswers = profileInterviewerAnswers(await getOfflineProfile().catch(() => null));
   if (!context.isCurrent()) return;
-  const hasStartedSection = Boolean(existingDraft && (!envelope || envelope.currentSection));
+  let beforeQuestionnaire = envelope?.beforeQuestionnaire === true;
+  if (!existingDraft) {
+    const store = createDraftStore(db, {
+      projectId: hostProjectId,
+      siteId: host.siteId,
+      orgUnitId: host.orgUnitId,
+      binding: host.binding,
+      locale: config.locale,
+      translationVersion: config.translationVersion,
+      definitionPin: definition.pin,
+    });
+    const now = new Date().toISOString();
+    const inserted = await store.createBeforeQuestionnaire({
+      schemaVersion: 1,
+      formVersion: WHO_VA_FORM_VERSION,
+      id: draftId,
+      instrumentId: definition.instrument.id,
+      instrumentVersion: definition.instrument.version,
+      currentSection: definition.instrument.sections[0].name,
+      createdAt: now,
+      updatedAt: now,
+      data: {},
+    });
+    if (!context.isCurrent()) return;
+    if (inserted) {
+      beforeQuestionnaire = true;
+    } else {
+      existingDraft = await getDraftRow(db, draftId);
+      if (!context.isCurrent()) return;
+      if (!existingDraft) throw new Error("draft_missing");
+      if (existingDraft.project_id !== hostProjectId || existingDraft.site_id !== host.siteId ||
+          existingDraft.death_id !== (host.binding.deathId ?? null) ||
+          existingDraft.client_death_id !== (host.binding.clientDeathId ?? null)) {
+        throw new Error("project_mismatch");
+      }
+      envelope = await readLocalEnvelope(db, draftId);
+      if (!context.isCurrent()) return;
+      beforeQuestionnaire = envelope?.beforeQuestionnaire === true;
+    }
+  }
+  const hasStartedSection = Boolean(existingDraft && !beforeQuestionnaire && (!envelope || envelope.currentSection));
   context.setLoaded({
     db,
     project: project!,

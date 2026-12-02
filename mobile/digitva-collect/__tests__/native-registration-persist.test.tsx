@@ -14,6 +14,7 @@ import { getMeta, migrate, type Db } from "../src/drafts";
 const mockRouter = { back: jest.fn(), replace: jest.fn() };
 const mockAccount = { user_id: "u1", name: "U", collection_access: true };
 let mockDb: Db;
+let mockHasRegistrationProject = true;
 
 function memoryDb(): Db {
   const db = new DatabaseSync(":memory:");
@@ -70,7 +71,7 @@ jest.mock("../src/sync", () => {
   const project = { project_id: "P1", project_name: "P1", web_intake_mode: "both", sites: [{ project_id: "P1", site_id: "S1", web_intake_mode: "both" }] };
   const target = { key: "P1:S1", label: "S1", projectId: "P1", siteId: "S1" };
   return {
-    getCachedReferenceData: async () => ({ bootstrap: {}, projects: [{ project, units: null }] }),
+    getCachedReferenceData: async () => ({ bootstrap: {}, projects: mockHasRegistrationProject ? [{ project, units: null }] : [] }),
     getCachedIdentifierTypes: async () => [],
     refreshIdentifierTypes: async () => [],
     registersDeaths: () => true,
@@ -114,6 +115,7 @@ const appState = async (state: AppStateStatus) => {
 const savedCopy = () => getMeta<{ clientDeathId: string; fields: Record<string, string> }>(mockDb, "registration-in-progress");
 
 beforeEach(async () => {
+  mockHasRegistrationProject = true;
   Object.defineProperty(AppState, "currentState", { configurable: true, value: "active" });
   jest.spyOn(AppState, "addEventListener").mockImplementation((_event, listener) => {
     appStateListener = listener as (state: AppStateStatus) => void;
@@ -154,6 +156,51 @@ it("keeps typed values through the app being hidden and saves them once under th
   expect(mockRouter.back).toHaveBeenCalled();
 });
 
+it("saves a blank report locally on lock and resumes it before consent or fields", async () => {
+  await settle();
+  const copy = await savedCopy();
+  expect(copy).toMatchObject({
+    clientDeathId: expect.any(String),
+    projectId: "P1",
+    siteId: "S1",
+    fields: { deceased_name: "", deceased_sex: "", date_of_death: "" },
+  });
+  expect(await mockDb.getAllAsync("SELECT * FROM registrations", [])).toEqual([]);
+
+  await appState("background");
+  await appState("active");
+  expect(field("deceased_name").props["data-value"]).toBe("");
+  expect((await savedCopy())?.clientDeathId).toBe(copy?.clientDeathId);
+});
+
+it("does not create a local report when there are no permitted registration projects", async () => {
+  await act(async () => tree.unmount());
+  await settle();
+  await mockDb.closeAsync();
+  mockDb = memoryDb();
+  await migrate(mockDb);
+  mockHasRegistrationProject = false;
+  await act(async () => { tree = create(<Register />); });
+  await settle();
+
+  expect(await savedCopy()).toBeUndefined();
+});
+
+it("lets the interviewer discard a blank local report without recreating it", async () => {
+  await appState("background");
+  expect(await savedCopy()).toBeDefined();
+  await appState("active");
+
+  await press("discard");
+  const buttons = alert.mock.calls[0][2] as Array<{ text: string; style?: string; onPress?: () => void }>;
+  await act(async () => buttons.find((button) => button.style === "destructive")?.onPress?.());
+  await settle();
+
+  expect(await savedCopy()).toBeUndefined();
+  await appState("background");
+  expect(await savedCopy()).toBeUndefined();
+});
+
 it("restores the copy when the screen is opened again after the app was closed", async () => {
   await type("deceased_name", "Ravi");
   await appState("background");
@@ -163,7 +210,12 @@ it("restores the copy when the screen is opened again after the app was closed",
   await act(async () => { tree = create(<Register />); });
   await settle();
   expect(field("deceased_name").props["data-value"]).toBe("Ravi");
-  expect((await savedCopy())?.clientDeathId).toBe(copy?.clientDeathId);
+  expect(await savedCopy()).toMatchObject({
+    clientDeathId: copy?.clientDeathId,
+    projectId: "P1",
+    siteId: "S1",
+    fields: { deceased_name: "Ravi" },
+  });
 });
 
 it("removes the copy only after a confirmed discard", async () => {

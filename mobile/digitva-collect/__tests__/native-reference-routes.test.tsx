@@ -215,6 +215,7 @@ jest.mock("../src/auth", () => ({
   SignInRequiredError: class SignInRequiredError extends Error {},
 }));
 jest.mock("../src/drafts", () => ({
+  consentPendingKey: jest.requireActual("../src/drafts").consentPendingKey,
   listDraftsNamed: jest.fn(async () => []),
   listActions: jest.fn(async () => []),
   listCases: jest.fn(async () => []),
@@ -227,6 +228,9 @@ jest.mock("../src/drafts", () => ({
     save: jest.fn(),
     load: jest.fn(),
     remove: jest.fn(),
+    createIfAbsent: jest.fn(),
+    createBeforeQuestionnaire: jest.fn(async () => true),
+    savePendingConsent: jest.fn(),
   })),
   markCompleted: jest.fn(),
   stripDraftCovered: jest.fn(async () => undefined),
@@ -542,7 +546,10 @@ beforeEach(() => {
   mockAccount.standalone = false;
   mockOfflineProfile = null;
   mockDb.getFirstAsync.mockReset().mockResolvedValue(null);
+  mockDb.runAsync.mockReset().mockResolvedValue({ changes: 0 });
   (jest.requireMock("../src/drafts").getDraftRow as jest.Mock).mockReset().mockResolvedValue(null);
+  (getMeta as jest.Mock).mockReset().mockResolvedValue(undefined);
+  (setMeta as jest.Mock).mockReset().mockResolvedValue(undefined);
   mockParams = { userId: "u1", view: "interviews" };
   mockReference = pack();
   mockCachedReference = mockReference;
@@ -552,6 +559,7 @@ beforeEach(() => {
   mockLockVersion = 0;
   mockObservedLockVersion = 0;
   mockFormProps = {};
+  mockConsentProps = undefined;
   mockDefinitionResponse = undefined;
   mockDefinitionCache.get.mockReset().mockResolvedValue(undefined);
   mockDefinitionCache.put.mockReset().mockResolvedValue(undefined);
@@ -2263,7 +2271,7 @@ describe("immersive interview form", () => {
     const tree = await open();
     await act(async () => { (mockFormProps.onDraftError as () => void)(); });
     expect(tree.root.findAll((n) => n.props.accessibilityLabel === "saveStateUnsaved").length).toBeGreaterThan(0);
-    expect(mockToast).toHaveBeenCalledWith({ kind: "error", text: "errGeneric" });
+    expect(mockToast).toHaveBeenCalledWith({ kind: "error", text: "draftNotSaved" });
     await act(async () => { (mockFormProps.onDraftSaved as () => void)(); });
     expect(tree.root.findAll((n) => n.props.accessibilityLabel === "saveStateSaved").length).toBeGreaterThan(0);
     expect(jest.requireMock("../src/draftSync").recordDraftMilestones).toHaveBeenCalledWith(
@@ -2323,6 +2331,29 @@ describe("a save the vendored form reports through onDraftError (it resolves, ne
     await act(async () => { (mockFormProps.onComplete as (r: unknown) => void)(answers); });
     await settle();
     expect(jest.requireMock("../src/drafts").markCompleted).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  it("does not leave when the durable completion write fails", async () => {
+    const tree = await open();
+    await mount(jest.fn(async () => undefined));
+    jest.requireMock("../src/drafts").markCompleted.mockRejectedValueOnce(new Error("disk_full"));
+    await act(async () => { (mockFormProps.onComplete as (r: unknown) => void)(answers); });
+    await settle();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockDb.runAsync).not.toHaveBeenCalledWith("DELETE FROM meta WHERE key = ?", expect.arrayContaining([expect.stringContaining("senderr:")]));
+    await act(async () => tree.unmount());
+  });
+
+  it("leaves after durable completion even if clearing an old send error fails", async () => {
+    const tree = await open();
+    await mount(jest.fn(async () => undefined));
+    mockDb.runAsync.mockRejectedValueOnce(new Error("disk_full"));
+    await act(async () => { (mockFormProps.onComplete as (r: unknown) => void)(answers); });
+    await settle();
+    expect(jest.requireMock("../src/drafts").markCompleted).toHaveBeenCalledTimes(1);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockDb.runAsync).toHaveBeenCalledWith("DELETE FROM meta WHERE key = ?", expect.any(Array));
     await act(async () => tree.unmount());
   });
 });
@@ -2664,6 +2695,7 @@ describe("respondent consent in the interview form", () => {
       expect(mockToast).toHaveBeenCalledWith({ kind: "success", text: "consentChangedAgreed" });
       await act(async () => tree.unmount());
     });
+
   });
 
   describe("delete draft", () => {

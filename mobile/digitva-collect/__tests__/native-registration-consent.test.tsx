@@ -267,9 +267,15 @@ it("a registration-only user cannot create a registration after refusal", async 
   (getDeathRegistrationAccess as jest.Mock).mockResolvedValue(undefined);
   expect(postNativeDeathRegistration).not.toHaveBeenCalled();
   expect(fields()).toHaveLength(0);
+  await setMeta(mockDb, "registration-in-progress", {
+    clientDeathId: "refusal-cleanup-test", fields: {}, birthMode: "exact",
+    ageConfirmationPending: false, ageConfirmationStartAfter: false,
+  });
+  expect(await getMeta(mockDb, "registration-in-progress")).toBeDefined();
   await press("Save refusal");
   await settle();
   const [row] = await queued();
   expect(JSON.parse(row.fields)).toEqual({ refusal_only: true });
   expect(await getMeta(mockDb, `consent:reg:${row.client_death_id}`)).toMatchObject({ envelope: { decision: "refused" } });
+  expect(await getMeta(mockDb, "registration-in-progress")).toBeUndefined();
 });

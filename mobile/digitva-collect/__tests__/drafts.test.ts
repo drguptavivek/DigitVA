@@ -146,6 +146,49 @@ describe("draft store", () => {
     expect((await store.load!("skel"))!.data).toEqual({ Id10007: "answer" });
   });
 
+  it("keeps the pre-questionnaire shell empty and hidden from form restore until the first real save", async () => {
+    const prefill = { answers: { Id10007: "Covered name" }, lockedQuestionNames: ["Id10007"] };
+    const store = createDraftStore(db, {
+      projectId: "PROJECT1", siteId: "SITE1", binding: { projectId: "PROJECT1", uniqueId: "CASE-1", prefill },
+    });
+    expect(await store.createBeforeQuestionnaire(draft("early-shell", "2026-09-30T01:00:00Z", {}))).toBe(true);
+    const shell = await db.getFirstAsync<{ envelope: string; prefill: string | null }>(
+      "SELECT envelope, prefill FROM drafts WHERE id = ?", ["early-shell"]);
+    expect(JSON.parse(shell!.envelope)).toMatchObject({ beforeQuestionnaire: true, data: {} });
+    expect(shell!.prefill).toBeNull();
+    expect(await store.load!("early-shell")).toBeUndefined();
+    expect(await draftIds(db, "PROJECT1")).toEqual(["early-shell"]);
+    expect(await countDrafts(db, "PROJECT1")).toBe(1);
+
+    await store.save(draft("early-shell", "2026-09-30T02:00:00Z", { Id10013: "yes", Id10007: "Covered name" }));
+    const saved = await db.getFirstAsync<{ envelope: string; prefill: string | null }>(
+      "SELECT envelope, prefill FROM drafts WHERE id = ?", ["early-shell"]);
+    expect(JSON.parse(saved!.envelope)).not.toHaveProperty("beforeQuestionnaire");
+    expect(JSON.parse(saved!.envelope).data).toEqual({ Id10013: "yes", Id10007: "Covered name" });
+    expect(JSON.parse(saved!.prefill!)).toEqual(prefill);
+    expect((await store.load!("early-shell"))!.data).toEqual({ Id10013: "yes", Id10007: "Covered name" });
+  });
+
+  it("commits the pending marker with its draft and leaves existing answers intact", async () => {
+    const store = createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" });
+    const selection = { identity: true };
+    expect(await store.savePendingConsent(draft("pending", "2026-09-30T01:00:00Z", { Id10010: "Interviewer" }), "consent:pending:pending", selection)).toBe(true);
+    expect(await getMeta(db, "consent:pending:pending")).toEqual(selection);
+    await store.save(draft("pending", "2026-09-30T02:00:00Z", { Id10007: "saved answer" }));
+    expect(await store.savePendingConsent(draft("pending", "2026-09-30T03:00:00Z", { Id10010: "Interviewer" }), "consent:pending:pending", { identity: true, health: true })).toBe(false);
+    expect((await store.load!("pending"))!.data).toEqual({ Id10007: "saved answer" });
+    expect(await getMeta(db, "consent:pending:pending")).toEqual({ identity: true, health: true });
+  });
+
+  it("rolls back the pending marker when creating its draft fails", async () => {
+    const store = createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" });
+    await db.execAsync("CREATE TRIGGER fail_pending_draft BEFORE INSERT ON drafts BEGIN SELECT RAISE(ABORT, 'injected draft insert failure'); END");
+    await expect(store.savePendingConsent(draft("failed-pending", "2026-09-30T01:00:00Z"), "consent:pending:failed-pending", { identity: true }))
+      .rejects.toThrow("injected draft insert failure");
+    expect(await getMeta(db, "consent:pending:failed-pending")).toBeUndefined();
+    expect(await getDraftRow(db, "failed-pending")).toBeNull();
+  });
+
   it("a skeleton that lands while a first save is between its read and insert loses to the save's answers", async () => {
     const racing = raceAfterRead(async () => {
       expect(await createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" }).createIfAbsent(draft("both", "2026-09-30T01:00:00Z", { Id10010: "Interviewer" }))).toBe(true);
@@ -390,6 +433,27 @@ describe("draft store", () => {
     expect(ready[0].draft.data).toEqual({ Id10007: "z" });
     expect(ready[0].completion).toEqual({ valid: false, issues });
     expect(await draftIds(db)).toEqual(["a", "b"]);
+  });
+
+  it("keeps completion and answers durable when attachment pruning fails", async () => {
+    const store = createDraftStore(db, { projectId: "PROJECT1", siteId: "SITE1" });
+    await store.save(draft("cleanup-fails", "2026-09-30T01:00:00Z", { Id10007: "saved answer" }));
+    await saveAttachment(db, {
+      id: "11111111-1111-4111-8111-111111111111", draftId: "cleanup-fails", projectId: "PROJECT1",
+      question: "Id10476", kind: "audio", mimeType: "audio/mp4", ext: "m4a", bytes: new Uint8Array([1]),
+    });
+    await db.execAsync("CREATE TRIGGER fail_attachment_cleanup BEFORE DELETE ON attachments BEGIN SELECT RAISE(FAIL, 'injected cleanup failure'); END");
+
+    await expect(markCompleted(db, "cleanup-fails", { valid: true, issues: [] })).resolves.toBeUndefined();
+
+    expect(await getDraftRow(db, "cleanup-fails")).toMatchObject({ completed: 1 });
+    expect((await store.load!("cleanup-fails"))!.data).toEqual({ Id10007: "saved answer" });
+    expect(await db.getFirstAsync<{ id: string }>("SELECT id FROM attachments WHERE draft_id = ?", ["cleanup-fails"]))
+      .toEqual({ id: "11111111-1111-4111-8111-111111111111" });
+  });
+
+  it("fails specifically when asked to complete a missing draft", async () => {
+    await expect(markCompleted(db, "missing", { valid: true, issues: [] })).rejects.toThrow("draft_not_found");
   });
 
   it("reduces the national ID of a completed draft saved before the reduction existed", async () => {

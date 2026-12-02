@@ -128,6 +128,11 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 const mockRemoveListeners: Array<(event: { data: { action: { type: string } }; preventDefault: () => void }) => void> = [];
+const mockBeforeLockHandlers: Array<() => Promise<void>> = [];
+const mockOnBeforeLock = (handler: () => Promise<void>) => {
+  mockBeforeLockHandlers.push(handler);
+  return () => { mockBeforeLockHandlers.splice(mockBeforeLockHandlers.indexOf(handler), 1); };
+};
 const mockNavigation = {
   addListener: (_name: string, callback: (typeof mockRemoveListeners)[number]) => {
     mockRemoveListeners.push(callback);
@@ -160,7 +165,7 @@ jest.mock("../src/AppState", () => ({
       reload: mockReload,
       lockNow: jest.fn(),
       activity: jest.fn(),
-      onBeforeLock: jest.fn(() => jest.fn()),
+      onBeforeLock: mockOnBeforeLock,
       chooseUiLocale: mockChooseUiLocale,
       lockVersion: mockLockVersion,
       syncAccount: async (
@@ -219,6 +224,7 @@ jest.mock("../src/auth", () => ({
   SignInRequiredError: class SignInRequiredError extends Error {},
 }));
 jest.mock("../src/drafts", () => ({
+  consentPendingKey: jest.requireActual("../src/drafts").consentPendingKey,
   listDraftsNamed: jest.fn(async () => []),
   listActions: jest.fn(async () => []),
   listCases: jest.fn(async () => []),
@@ -231,6 +237,9 @@ jest.mock("../src/drafts", () => ({
     save: jest.fn(),
     load: jest.fn(),
     remove: jest.fn(),
+    createIfAbsent: jest.fn(),
+    createBeforeQuestionnaire: jest.fn(async () => true),
+    savePendingConsent: jest.fn(),
   })),
   markCompleted: jest.fn(),
   stripDraftCovered: jest.fn(async () => undefined),
@@ -538,7 +547,7 @@ const draftSql = () => [
   .sort((a, b) => a.order - b.order)
   .map(({ call }) => call);
 
-let store: { save: jest.Mock; createIfAbsent: jest.Mock; load: jest.Mock; remove: jest.Mock };
+let store: { save: jest.Mock; createIfAbsent: jest.Mock; createBeforeQuestionnaire: jest.Mock; savePendingConsent: jest.Mock; load: jest.Mock; remove: jest.Mock };
 let storedEnvelope: string | null;
 
 /**
@@ -583,6 +592,7 @@ const inOrder = (order: number[]) => order.every((value, index) => index === 0 |
 // native-reference-routes.test.tsx's own reset, for the mocks this file uses.
 beforeEach(() => {
   jest.clearAllMocks();
+  mockBeforeLockHandlers.length = 0;
   mockAccount.user_id = "u1";
   mockAccount.standalone = false;
   mockOfflineProfile = null;
@@ -602,7 +612,7 @@ beforeEach(() => {
 });
 
 beforeEach(() => {
-  store = { save: jest.fn(async () => undefined), createIfAbsent: jest.fn(async () => true), load: jest.fn(async () => undefined), remove: jest.fn() };
+  store = { save: jest.fn(async () => undefined), createIfAbsent: jest.fn(async () => true), createBeforeQuestionnaire: jest.fn(async () => true), savePendingConsent: jest.fn(async () => true), load: jest.fn(async () => undefined), remove: jest.fn() };
   drafts().createDraftStore.mockImplementation(() => store);
   drafts().markCompleted.mockReset().mockResolvedValue(undefined);
   drafts().setMeta.mockReset().mockResolvedValue(undefined);
@@ -848,6 +858,28 @@ describe("draft row at consent (digitva-2mww)", () => {
     await act(async () => tree.unmount());
   });
 
+  it("keeps typed answers on the form when Change consent's save fails", async () => {
+    withConsentSettings();
+    const tree = await open();
+    await decide("granted");
+    const saveDraft = jest.fn(async () => {
+      (mockFormProps.onDraftError as (error: Error) => void)(new Error("disk_full"));
+    });
+    await act(async () => {
+      (mockFormProps.onDraftController as (controller: unknown) => void)({ saveDraft });
+    });
+    mockToast.mockClear();
+    const chip = tree.root.findAll((node) => node.props.testID === "consent-chip" && typeof node.type !== "string")[0]!;
+    await act(async () => { chip.props.onPress(); });
+    await settle();
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    expect(mockFormProps.instrument).toBeTruthy();
+    expect(tree.root.findAllByProps({ "data-consent-panel": true })).toHaveLength(0);
+    expect(tree.root.findAll((node) => node.props.accessibilityLabel === "saveStateUnsaved").length).toBeGreaterThan(0);
+    expect(mockToast).toHaveBeenCalledWith({ kind: "error", text: "draftNotSaved" });
+    await act(async () => tree.unmount());
+  });
+
   it("writes nothing for a refusal", async () => {
     withConsentSettings();
     const tree = await open();
@@ -884,10 +916,11 @@ describe("ticks on the consent screen survive a lock (digitva-ztsa)", () => {
     expect(mockConsentProps!.initialSelection).toBeUndefined();
     expect(store.createIfAbsent).not.toHaveBeenCalled();
     await tick({ a: true });
-    expect(store.createIfAbsent).toHaveBeenCalledTimes(1);
-    expect(store.createIfAbsent.mock.calls[0][0]).toMatchObject({ id: FORM_ID, currentSection: "served", data: { Id10010: "Interviewer" } });
+    expect(store.savePendingConsent).toHaveBeenCalledTimes(1);
+    expect(store.savePendingConsent.mock.calls[0][0]).toMatchObject({ id: FORM_ID, currentSection: "served", data: { Id10010: "Interviewer" } });
+    expect(store.savePendingConsent.mock.calls[0].slice(1)).toEqual([PENDING, { a: true }]);
     expect(store.save).not.toHaveBeenCalled();
-    expect(drafts().setMeta).toHaveBeenCalledWith(mockDb, PENDING, { a: true });
+    expect(drafts().setMeta).not.toHaveBeenCalledWith(mockDb, PENDING, { a: true });
     await act(async () => tree.unmount());
   });
 
@@ -896,7 +929,7 @@ describe("ticks on the consent screen survive a lock (digitva-ztsa)", () => {
     const tree = await open();
     expect(store.save).not.toHaveBeenCalled();
     await tick({});
-    expect(store.createIfAbsent).not.toHaveBeenCalled();
+    expect(store.savePendingConsent).not.toHaveBeenCalled();
     expect(drafts().setMeta).not.toHaveBeenCalledWith(mockDb, PENDING, expect.anything());
     await act(async () => tree.unmount());
   });
@@ -934,12 +967,58 @@ describe("ticks on the consent screen survive a lock (digitva-ztsa)", () => {
     const { StoreLockedError } = jest.requireActual("../src/interviewerDb");
     const { recordError } = jest.requireMock("../src/errorLog");
     withPending();
-    store.createIfAbsent.mockRejectedValueOnce(new StoreLockedError());
+    store.savePendingConsent.mockRejectedValueOnce(new StoreLockedError());
     const tree = await open();
     mockToast.mockClear();
     await tick({ a: true });
     expect(recordError).toHaveBeenCalledWith(expect.stringContaining("store locking"));
     expect(mockToast).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+
+  it("retries the latest failed tick once before lock and still completes the lock callback", async () => {
+    withPending();
+    store.savePendingConsent.mockRejectedValueOnce(new Error("disk_full"));
+    const tree = await open();
+    await tick({ a: true });
+    expect(mockBeforeLockHandlers).toHaveLength(1);
+    await act(async () => { await mockBeforeLockHandlers[0]!(); });
+    expect(store.savePendingConsent).toHaveBeenCalledTimes(2);
+    expect(store.savePendingConsent.mock.calls.map((call) => call[2])).toEqual([{ a: true }, { a: true }]);
+    await act(async () => tree.unmount());
+  });
+
+  it.each([false, true])("drains a newer tick queued during the lock wait (retry: %s)", async (retrying) => {
+    withPending();
+    let releaseFirst!: () => void;
+    let releaseLatest!: () => void;
+    const first = new Promise<void>((resolve) => { releaseFirst = resolve; });
+    const latest = new Promise<void>((resolve) => { releaseLatest = resolve; });
+    if (retrying) store.savePendingConsent.mockRejectedValueOnce(new Error("disk_full"));
+    store.savePendingConsent.mockReturnValueOnce(first).mockReturnValueOnce(latest);
+    const tree = await open();
+    await tick({ a: true });
+    let drained = false;
+    const locking = mockBeforeLockHandlers[0]!().then(() => { drained = true; });
+    await settle();
+    await tick({ a: false });
+    await act(async () => { releaseFirst(); });
+    await settle();
+    expect(store.savePendingConsent.mock.lastCall?.[2]).toEqual({ a: false });
+    expect(drained).toBe(false);
+    await act(async () => { releaseLatest(); await locking; });
+    expect(drained).toBe(true);
+    await act(async () => tree.unmount());
+  });
+
+  it("keeps persistent tick failures visible while allowing the lock callback to finish", async () => {
+    withPending();
+    store.savePendingConsent.mockRejectedValue(new Error("disk_full"));
+    const tree = await open();
+    await tick({ a: true });
+    await expect(mockBeforeLockHandlers[0]!()).resolves.toBeUndefined();
+    expect(store.savePendingConsent).toHaveBeenCalledTimes(2);
+    expect(mockToast).toHaveBeenCalledWith({ kind: "error", text: "draftNotSaved" });
     await act(async () => tree.unmount());
   });
 });

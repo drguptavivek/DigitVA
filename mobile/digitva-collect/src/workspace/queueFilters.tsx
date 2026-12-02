@@ -278,7 +278,7 @@ export function QueueFilterPanel({ open, onClose, value, place, projectId, proje
         </Section>
       ) : languages ? (
         <Section title={t("queueSectionLanguage")}>
-          <MultiChips section={t("queueSectionLanguage")} all={t(phone ? "queueAllMine" : "queueAllMyLanguages")}
+          <MultiChips section={t("queueSectionLanguage")} all={t("queueAnyLanguage")}
             options={languages.map((code) => ({ key: code, label: languageLabel(code) }))} values={draft.language} onChange={(language) => set({ language })} />
         </Section>
       ) : null}

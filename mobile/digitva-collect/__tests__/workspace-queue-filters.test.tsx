@@ -8,10 +8,12 @@ import { AppState, Platform } from "react-native";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 
 import type { AccessProject } from "../src/api";
+import { setUiLocale, t } from "../src/i18n";
 import { ProjectSelect } from "../src/ui/ProjectSelect";
 import { Select } from "../src/ui/Select";
 import { clearScreenCache, readCached, screenKey } from "../src/web/screenCache";
 import { createWorkspaceApi, type QueuePageOptions, type WorkspaceApi } from "../src/workspace/api";
+import { languageLabel } from "../src/workspace/codingLanguages";
 import { DateField } from "../src/workspace/doris/DateField";
 import { QueueScreen } from "../src/workspace/QueueScreen";
 
@@ -103,6 +105,7 @@ function web() {
 
 afterEach(() => {
   if (originalPlatform) Object.defineProperty(Platform, "OS", originalPlatform);
+  setUiLocale("en");
   clearScreenCache();
 });
 
@@ -249,6 +252,7 @@ describe("queue Sort and filter panel", () => {
     const api = makeApi();
     const projects = [...access(true), { ...access(true)[0], project_id: "P2", project_name: "Project Two", sites: [{ site_id: "S7", site_name: "Site Seven", roles: [] }] }] as AccessProject[];
     const renderer = await mount(<QueueScreen api={api} mode="coding" onOpen={jest.fn()} accessProjects={projects} />);
+    expect(filtersButton(renderer).props.accessibilityLabel).toBe("Filters");
     await openPanel(renderer);
     const panelProject = () => renderer.root.findAllByType(ProjectSelect).at(-1)!;
     await act(async () => { panelProject().props.onChange(["P1"]); });
@@ -259,7 +263,7 @@ describe("queue Sort and filter panel", () => {
     await show(renderer);
     expect(lastCall(api.getCodingAvailable)).toEqual({ projectId: "P1", siteId: "S1", sex: "female", limit: 50, offset: 0 });
     // Two filters on (place, sex); the project is neither a chip nor a count.
-    expect(filtersButton(renderer).props.accessibilityLabel).toBe("Sort and filter, 2 active");
+    expect(filtersButton(renderer).props.accessibilityLabel).toBe("Filters · 2");
     expect(text(renderer)).toContain("Filters · 2");
     expect(pressable(renderer.root, "Remove filter: Site One")).toBeDefined();
     expect(renderer.root.findAll((n) => String(n.props.accessibilityLabel).startsWith("Remove filter: Project"))).toHaveLength(0);
@@ -333,7 +337,7 @@ describe("queue Sort and filter panel", () => {
     await press(renderer, "Neonate");
     await press(renderer, "Female");
     expect(lastCall(api.getCodingAvailable)).toEqual({ projectId: undefined, ageGroup: ["adult"], limit: 50, offset: 0 });
-    expect(filtersButton(renderer).props.accessibilityLabel).toBe("Sort and filter, 1 active");
+    expect(filtersButton(renderer).props.accessibilityLabel).toBe("Filters · 1");
     expect(text(renderer)).toContain("3 of 14 cases");
     await act(async () => { renderer.unmount(); });
   });
@@ -363,11 +367,14 @@ describe("queue Sort and filter panel", () => {
     expect(text(renderer)).toContain("My languages");
     expect(renderer.root.findAll((n) => n.props.testID === "no-languages")).toHaveLength(0);
     await openPanel(renderer);
-    // The phone labels it "All mine" (the web "All my languages").
-    expect(pressable(renderer.root, "Language: All mine")).toBeDefined();
+    expect(pressable(renderer.root, "Language: Any language")).toBeDefined();
     await press(renderer, "Language: Hindi");
     await show(renderer);
     expect(lastCall(api.getCodingAvailable)).toEqual({ projectId: undefined, language: ["hindi"], limit: 50, offset: 0 });
+    await openPanel(renderer);
+    await press(renderer, "Language: Any language");
+    await show(renderer);
+    expect(lastCall(api.getCodingAvailable)).toEqual({ projectId: undefined, limit: 50, offset: 0 });
     await act(async () => { renderer.unmount(); });
 
     const edit = jest.fn();
@@ -379,7 +386,7 @@ describe("queue Sort and filter panel", () => {
     expect(edit).toHaveBeenCalledTimes(1);
     await openPanel(bare);
     expect(headers(bare)).toContain("Language");
-    expect(pressable(bare.root, "Language: All mine")).toBeUndefined();
+    expect(pressable(bare.root, "Language: Any language")).toBeUndefined();
     await press(bare, "Choose languages");
     expect(edit).toHaveBeenCalledTimes(2);
     for (const [options] of (none.getCodingAvailable as jest.Mock).mock.calls) expect(options).not.toHaveProperty("language");
@@ -407,6 +414,33 @@ describe("queue Sort and filter panel", () => {
     await settle();
     expect(lastCall(api.getCodingAvailable)).toEqual({ projectId: undefined, limit: 50, offset: 0 });
     await act(async () => { renderer.unmount(); });
+  });
+
+  test.each(["coding", "reviewing"] as const)("%s localizes language options and chips while keeping the original code", async (mode) => {
+    web();
+    setUiLocale("hi");
+    const api = makeApi({}, ["kn"]);
+    const renderer = await mount(<QueueScreen api={api} mode={mode} onOpen={jest.fn()} />);
+    const name = "कन्नड़";
+    const list = mode === "coding" ? api.getCodingAvailable : api.getReviewerAvailable;
+    expect(text(renderer)).toContain(t("queueYourLanguages", { languages: name }));
+    const badge = renderer.root.findAll((n) => n.props.testID === "queue-case-language-sid-1")[0];
+    expect(badge.findAll((n) => (n.type as unknown) === "Text").map((n) => n.children.join(""))).toContain("अंग्रेज़ी");
+    await openPanel(renderer);
+    await press(renderer, t("queueChoiceLabel", { section: t("queueSectionLanguage"), label: name }));
+    await press(renderer, t("queueShowCasesUnknown"));
+    expect(lastCall(list)).toEqual({ projectId: undefined, language: ["kn"], limit: 50, offset: 0 });
+    await press(renderer, t("removeFilter", { label: name }));
+    expect(lastCall(list)).toEqual({ projectId: undefined, limit: 50, offset: 0 });
+    await act(async () => { renderer.unmount(); });
+  });
+
+  test("legacy narration aliases get the registry's name and unknown codes stay readable", () => {
+    expect(languageLabel("oriya")).toBe("Odia");
+    expect(languageLabel("BEN")).toBe("Bangla");
+    expect(languageLabel("unrecorded")).toBe("Unrecorded");
+    expect(languageLabel("local_variety")).toBe("local_variety");
+    expect(languageLabel("constructor")).toBe("constructor");
   });
 });
 

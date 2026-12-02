@@ -7,6 +7,7 @@
  * be reviewed by a native Hindi speaker before field use (same process as
  * digitva-fb5 for the questionnaire translations).
  */
+import { emulatorLocalePacks } from "./emulatorLocalePacks";
 import baseEn from "./strings/en.json";
 import baseHi from "./strings/hi.json";
 // The Petrol theme screens' strings live in their own files (merged here) so the main dictionaries stay one owner's.
@@ -22,7 +23,9 @@ export type StringKey = keyof typeof baseEn;
 export type ThemeStringKey = keyof typeof themeEn;
 type AnyKey = StringKey | ThemeStringKey;
 
-const DICTIONARIES: Record<string, Partial<Record<AnyKey, string>>> = { en, hi };
+const DICTIONARIES: Record<string, Partial<Record<AnyKey, string>>> = {
+  en, hi, ...Object.fromEntries(Object.entries(emulatorLocalePacks).map(([code, pack]) => [code, pack.strings])),
+};
 /**
  * The bundled languages, for screens that predate the list. `language`: the BCP 47 tag each name is
  * written in, so a screen reader pronounces "हिन्दी" on an English screen. New code reads
@@ -56,6 +59,9 @@ const BUNDLED_LANGUAGES: UiLanguage[] = [
   // English formats dates the Indian way ("6 Nov 2026"), as the screens always have.
   { code: "en", label: "English", language: "en-IN", direction: "ltr", reviewed: 1, bundled: true },
   { code: "hi", label: "हिन्दी", language: "hi-IN", direction: "ltr", bundled: true },
+  ...Object.entries(emulatorLocalePacks).map(([code, pack]): UiLanguage => ({
+    code, label: pack.label, language: pack.language, direction: "ltr", reviewed: 0, bundled: true,
+  })),
 ];
 
 let current = "en";

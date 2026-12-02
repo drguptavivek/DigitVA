@@ -3,10 +3,17 @@ title: Field Data Collection Policy (paths, device data, encryption)
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-12-01
 ---
 
 # Field Data Collection Policy
+
+On the phone, opening an authorised new death report creates or resumes an
+encrypted form draft even before a value is entered. This draft stays local
+until the registration is explicitly saved. A failed answer save keeps the
+questionnaire open and shows a save-specific error. Finish succeeds once the
+current answers and completion are durable. Attachment cleanup and clearing an
+old send error can be retried separately if they fail after completion.
 
 ## Purpose
 

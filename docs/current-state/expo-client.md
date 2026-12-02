@@ -3,7 +3,7 @@ title: Expo Client Hosting And Access
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-30
+last_updated: 2026-12-02
 ---
 
 # Expo Client Hosting And Access
@@ -286,10 +286,11 @@ when the export is present (`VaUsers.landing_url()`, policy
   Sort by, Project (the global picker itself; a change clears Site and unit),
   Site and unit, Workflow state (only My coded cases and Available to review;
   a state the shown tab does not accept is dropped on a tab change), Sex, Age
-  group, Language (the user's `languages.mine`; a user with none sees "No
+  group, Language (the user's `languages.mine`, up to 50 selections; "Any
+  language" clears the extra filter so the list uses its usual rules). A user with none sees "No
   languages configured" and "Choose languages", which opens
   `onEditLanguages`, as the languages line does, and `language` is never
-  sent), Interviewed between, and Interviewer (web only, projects with
+  sent. The remaining sections are Interviewed between and Interviewer (web only, projects with
   `pii_visible`). Edits are a draft until "Show N cases" (N: the draft's
   `total` from a one-row request 300 ms after the last edit); chips and Clear
   all apply at once, and Clear all keeps the project. Every choice is a server
@@ -297,8 +298,8 @@ when the export is present (`VaUsers.landing_url()`, policy
   `state`, `sex`, repeated `age_group` and `language`, `interviewed_from`,
   `interviewed_to`, `interviewer`, `q`; the search 300 ms after typing); none
   filters loaded rows, and any change returns to page one. With filters on, a
-  one-row unfiltered request gives the "of 14". The badge counts the chips;
-  project and sort never count. The web screen cache's page key
+  one-row unfiltered request gives the "of 14". The badge counts the chips
+  and an applied sort. The project does not count. The web screen cache's page key
   (`screenKey`, `src/web/screenCache.ts`) holds the place and the canonical
   filter string with every other part, so a revisit never seeds another
   filter's rows; a refused or failed refetch still drops its entry. A filtered
@@ -804,6 +805,10 @@ and the admin page are in `docs/policy/ui-strings.md`.
   share. `normalizeLocale`, `uiLanguageTag()` (date and number formatting)
   and `translate(locale, key)` read it; `t()` is the server pack, then the
   bundled text, then English, per key.
+- Android emulator debug builds also offer draft Kannada, Tamil, Malayalam,
+  Odia and Bengali app, theme and questionnaire-control labels for native
+  review (`digitva-0l6o.1`). Projects retain control of the WHO questions and
+  available questionnaire translations.
 - `src/uiPacks.ts` fetches the list and the current language's pack (start,
   language switch, after a phone sync), checks each key, stores the last copy
   (`src/uiPackStore.ts` / `.native.ts`) and exposes `useUiLanguages()` and
@@ -1065,8 +1070,18 @@ its README). Screens use these components instead of their own styles.
   `src/nativeRoutes/form.tsx` keeps a `saveFailedRef` (set there, cleared by
   `onDraftSaved`) and `flushDraft` throws after a save that set it, so Back
   asks "Not saved" before leaving, Save now does not say "saved", language
-  switch stays, and Finish stays on the form with "draftNotSaved" instead of
-  completing the older stored copy.
+  switch and Change consent keep the questionnaire open, and Finish keeps
+  the form open when the latest answers did not save. Once Finish commits the
+  completion row, attachment and send-error cleanup failures are logged and
+  the interview closes as completed.
+- Phone draft start (digitva-tvvj) saves an encrypted interview shell before
+  opening consent, welcome or the questionnaire. The shell preserves the form
+  and case binding and holds draft content from sync until the first
+  questionnaire save. It contains no answers or consent-covered prefill.
+  Checking consent purposes saves the local selection and holds draft sync.
+  A failed selection gets one retry before lock. Opening Report a death
+  saves or resumes the phone's local registration form, including a blank
+  form. Save queues the report.
 
 ## Document photos: scanner, blur check, photo viewer (digitva-lq5m)
 

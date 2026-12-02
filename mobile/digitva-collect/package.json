@@ -1,6 +1,6 @@
 {
   "name": "digitva-collect",
-  "version": "0.3.34",
+  "version": "0.3.35",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -15,7 +15,7 @@
     "build:debug": "expo prebuild --platform android && cd android && ./gradlew assembleDebug",
     "android:plus:dev": "APP_VARIANT=plus expo prebuild --platform android --clean --no-install && APP_VARIANT=plus expo run:android --variant debug",
     "android:plus:release": "APP_VARIANT=plus expo prebuild --platform android --clean --no-install && cd android && APP_VARIANT=plus ./gradlew assembleRelease",
-    "export:web": "expo export --platform web && mkdir -p dist/ui-strings && cp src/strings/*.json dist/ui-strings/ && node scripts/export-form-ui-strings.mjs dist/ui-strings",
+    "export:web": "expo export --platform web && mkdir -p dist/ui-strings && cp src/strings/en.json src/strings/hi.json src/strings/theme-en.json src/strings/theme-hi.json dist/ui-strings/ && node scripts/export-form-ui-strings.mjs dist/ui-strings",
     "typecheck": "tsc --noEmit",
     "test": "jest"
   },

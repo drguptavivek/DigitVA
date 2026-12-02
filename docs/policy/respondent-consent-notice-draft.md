@@ -3,7 +3,7 @@ title: Respondent Consent Notice, Draft Text
 doc_type: policy
 status: proposed
 owner: Vivek Gupta
-last_updated: 2026-11-13
+last_updated: 2026-12-01
 ---
 
 # Respondent Consent Notice, Draft Text
@@ -392,6 +392,16 @@ record informant details on the phone.
   once for that interview and the server keeps the newest decision. The
   decision is stored with the interview and sent as `consent` naming the
   interview's `client_draft_id` with `POST /intake/submissions`.
+- **Before a decision.** On a phone, starting an interview creates an
+  encrypted local draft before the consent screen opens. This applies to
+  direct starts and to interviews started from a registered death. The
+  questionnaire remains behind the consent gate. An untouched draft and any
+  checked purposes can be resumed. The app holds the draft content from sync
+  until the consent gate and the first questionnaire save permit it. The
+  normal device report of unsent work still includes the draft identifiers.
+  If a selection fails to save, the phone reports the failure and retries
+  the latest pending selection once before locking. A failed retry does not
+  prevent the phone from locking.
 - **Refusal.** The covered fields (the version's `covered_fields`, for example
   the respondent's name `Id10007`) are locked empty in the questionnaire and
   removed from what is sent (the answers and the stored copy of the draft),
@@ -431,7 +441,8 @@ status chip: "Consent: agreed", "Consent: refused" or "Consent: not recorded"
 alone; theme tokens). It is absent when the project does not require consent.
 
 - Tapping the chip, or "Change consent decision" in the ⋮ menu, saves what is
-  typed and opens the same respondent consent screen; the new decision
+  typed before opening the same respondent consent screen. If the save fails,
+  the questionnaire stays open with the typed answers. The new decision
   replaces the one on file for this interview (`saveDraftConsent`).
 - **Agreed to refused** strips the covered answers and their files from the
   stored draft exactly as a first refusal does, and keeps the covered

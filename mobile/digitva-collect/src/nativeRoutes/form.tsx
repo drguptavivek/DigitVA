@@ -49,6 +49,7 @@ import {
 import {
   createDraftStore,
   clearRefusedDraft,
+  consentPendingKey,
   deleteUnsentDraft,
   getDraftRow,
   getMeta,
@@ -60,6 +61,7 @@ import {
   type Db,
 } from "../drafts";
 import { SessionRevokedError, SignInRequiredError } from "../auth";
+import { emulatorLocalePacks } from "../emulatorLocalePacks";
 import { questionnaireLocales, t } from "../i18n";
 import { isUnlocked, openInterviewerDb, StoreLockedError } from "../interviewerDb";
 import { PinnedDefinitionError } from "../formDefinitionRuntime";
@@ -200,15 +202,16 @@ async function storeResumedPrefill(db: Db, loaded: Loaded, draftId: string, pref
   await restoreResumedPrefill(db, draftId, prefill, withConsentAgreed(withoutCovered(initial, covered), decision) as Record<string, unknown>);
 }
 
-const consentPendingKey = (draftId: string) => `consent:pending:${draftId}`;
 
 export default function Form() {
   const styles = useUiStyles();
   const whoTheme = useWhoFormTheme();
   const router = useRouter();
   const params = useLocalSearchParams<FormRouteParams>();
-  const { accounts, activity, onBeforeLock, chooseUiLocale, reload, lockVersion, holdRefresh } =
+  const { accounts, activity, onBeforeLock, chooseUiLocale, reload, lockVersion, holdRefresh, uiLocale: appUiLocale } =
     useAppState();
+  const appUiLocaleRef = useRef(appUiLocale);
+  appUiLocaleRef.current = appUiLocale;
   useEffect(() => holdRefresh?.(), [holdRefresh]);
   const lockVersionRef = useRef(lockVersion);
   lockVersionRef.current = lockVersion;
@@ -218,7 +221,12 @@ export default function Form() {
   const [locale, setLocale] = useState("en");
   // Server form-label packs (digitva-s028): the revision re-renders when a pack arrives.
   useFormPackRevision();
-  const uiTranslations = formUiTranslations(WHO_VA_BUILT_IN_UI_TRANSLATIONS, ENGLISH_UI_MESSAGE_TEMPLATES);
+  const bundledUiTranslations = formUiTranslations(WHO_VA_BUILT_IN_UI_TRANSLATIONS, ENGLISH_UI_MESSAGE_TEMPLATES);
+  const uiTranslations = useMemo(() => {
+    // The review locale changes the form's chrome while the project's questionnaire keeps its own language.
+    const preview = Object.hasOwn(emulatorLocalePacks, appUiLocale) ? bundledUiTranslations[appUiLocale] : undefined;
+    return preview ? { ...bundledUiTranslations, [locale]: preview } : bundledUiTranslations;
+  }, [appUiLocale, bundledUiTranslations, locale]);
   const [instrument, setInstrument] = useState<
     InstrumentDefinition | undefined
   >();
@@ -246,6 +254,10 @@ export default function Form() {
   const [pendingSelection, setPendingSelection] = useState<Record<string, boolean> | undefined>();
   const pendingWrite = useRef<Promise<void>>(Promise.resolve());
   const pendingTouched = useRef(false);
+  const pendingSelectionGeneration = useRef(0);
+  const failedPendingSelection = useRef<{ selection: Record<string, boolean>; generation: number } | undefined>(undefined);
+  const retryPendingSelection = useRef<(() => Promise<void>) | undefined>(undefined);
+  const consentDecisionInProgress = useRef(false);
   // The WHO No, the refusal profile, the confirm before a WHO No is withdrawn, and `changingConsent`: the consent
   // screen opened from the top bar to change the decision on file (the form is closed meanwhile).
   const {
@@ -484,7 +496,7 @@ export default function Form() {
               loaded.project.form_options.translation_versions?.[locale],
             );
         if (!active) return;
-        await chooseUiLocale(locale);
+        if (!Object.hasOwn(emulatorLocalePacks, appUiLocaleRef.current)) await chooseUiLocale(locale);
         setTranslationFallback(standalonePack?.partial ?? (locale !== "en" && !translations));
         setInstrument(applyTranslations(baseInstrument, translations ?? null, locale));
         setMessage("");
@@ -498,7 +510,7 @@ export default function Form() {
           return;
         }
         if (active) {
-          await chooseUiLocale(locale);
+          if (!Object.hasOwn(emulatorLocalePacks, appUiLocaleRef.current)) await chooseUiLocale(locale);
           setInstrument(undefined);
           setMessage(errorText(error));
         }
@@ -528,22 +540,37 @@ export default function Form() {
 
   // Locking saves the open draft before the database closes.
   useEffect(
-    () =>
-      onBeforeLock(async () => {
+    () => {
+      const drainPendingWrites = async () => {
+        let write: Promise<void>;
+        do {
+          write = pendingWrite.current;
+          await write;
+        } while (write !== pendingWrite.current);
+      };
+      return onBeforeLock(async () => {
         await controller.current?.saveDraft();
-        await pendingWrite.current; // a consent tick still being written
-      }),
+        await drainPendingWrites();
+        await retryPendingSelection.current?.();
+        await drainPendingWrites();
+      });
+    },
     [onBeforeLock],
   );
 
   // Autosaves count as activity, so typing a long answer never trips the idle lock.
   const draftStore = useMemo(() => {
     if (!loaded || loaded.accessVersion !== lockVersion || !draftId) return undefined;
+    // A normal questionnaire save may replace the early shell, but its first-save prefill column must not
+    // reintroduce respondent details when no usable grant is available.
+    const binding = consentView.kind === "ready" && (!consentView.required || consentView.decision === "granted")
+      ? loaded.binding
+      : { ...loaded.binding, prefill: undefined };
     const store = createDraftStore(loaded.db, {
       projectId: loaded.projectId,
       siteId: loaded.siteId,
       orgUnitId: loaded.orgUnitId,
-      binding: loaded.binding,
+      binding,
       locale: loaded.config.locale,
       translationVersion: loaded.config.translationVersion,
       definitionPin: loaded.definition.pin,
@@ -577,7 +604,7 @@ export default function Form() {
         return writeLatest(draft);
       },
     };
-  }, [loaded, draftId, activity, lockVersion]);
+  }, [loaded, draftId, activity, lockVersion, consentView]);
 
   // A stored draft replaces these on mount (the form's restore), so they only fill a new one.
   const covered = consentView.kind === "ready" ? consentView.covered : [];
@@ -597,19 +624,27 @@ export default function Form() {
   // "Before you begin" dialog has no form controller to save, so without a row the interview would be lost.
   // `initialData` (prefill, recall, consent) is the body: a stored draft replaces it on the form's restore.
   // Insert-only and outside the coalescing autosave writer, so it never replaces answers already saved or queued.
-  const writeSkeleton = async () => {
+  const writeSkeleton = async (pendingSelection?: Record<string, boolean>) => {
     if (deleted.current || !loaded || !draftId || !draftStore || !instrument || !initialData) return;
     if (loaded.accessVersion !== lockVersionRef.current) throw new Error("interview_access_changed");
     const now = new Date().toISOString();
-    await draftStore.createIfAbsent({
-      schemaVersion: 1, formVersion: WHO_VA_FORM_VERSION, id: draftId, instrumentId: instrument.id,
+    const skeleton = {
+      schemaVersion: 1 as const, formVersion: WHO_VA_FORM_VERSION, id: draftId, instrumentId: instrument.id,
       instrumentVersion: instrument.version, currentSection: instrument.sections[0].name, createdAt: now, updatedAt: now,
       data: initialData,
-    });
+    };
+    if (pendingSelection) {
+      await draftStore.savePendingConsent(skeleton, consentPendingKey(draftId), pendingSelection);
+    } else {
+      await draftStore.createIfAbsent(skeleton);
+    }
   };
   const reportSkeletonError = (error: unknown) => {
     if (error instanceof StoreLockedError) recordError("draft row at consent skipped: store locking");
-    else setMessage(errorText(error));
+    else {
+      recordError(`consent draft save ${describeError(error)}`);
+      toast.show({ kind: "error", text: t("draftNotSaved") });
+    }
   };
   const skeletonWritten = useRef(false);
   useEffect(() => {
@@ -623,16 +658,38 @@ export default function Form() {
   // The first tick on the consent screen is work worth keeping (digitva-ztsa): the ticks go to meta and the
   // draft row exists, so a lock before "Respondent agrees" resumes on this screen. An untouched screen writes nothing.
   const savePendingSelection = (selection: Record<string, boolean>) => {
-    if (!loaded || !draftId) return;
+    if (!loaded || !draftId || consentDecisionInProgress.current) return;
     if (!pendingTouched.current && !Object.values(selection).some(Boolean)) return;
     pendingTouched.current = true;
+    const generation = ++pendingSelectionGeneration.current;
     pendingWrite.current = pendingWrite.current
       .then(async () => {
         if (deleted.current) return;
-        await writeSkeleton();
-        await setMeta(loaded.db, consentPendingKey(draftId), selection);
+        await writeSkeleton(selection);
+        if (pendingSelectionGeneration.current === generation) failedPendingSelection.current = undefined;
       })
-      .catch(reportSkeletonError);
+      .catch((error: unknown) => {
+        if (pendingSelectionGeneration.current === generation) failedPendingSelection.current = { selection, generation };
+        reportSkeletonError(error);
+      });
+  };
+  retryPendingSelection.current = async () => {
+    const failed = failedPendingSelection.current;
+    if (!failed || deleted.current || !pendingTouched.current || consentDecisionInProgress.current) return;
+    const { generation, selection } = failed;
+    // Put the one retry on the same serialized queue as checkbox writes. If a newer tick or decision
+    // arrives while waiting, the generation and pendingTouched checks make this retry a no-op.
+    pendingWrite.current = pendingWrite.current.then(async () => {
+      if (deleted.current || consentDecisionInProgress.current || !pendingTouched.current || pendingSelectionGeneration.current !== generation ||
+          failedPendingSelection.current?.generation !== generation) return;
+      try {
+        await writeSkeleton(selection);
+        if (pendingSelectionGeneration.current === generation) failedPendingSelection.current = undefined;
+      } catch (error) {
+        reportSkeletonError(error);
+      }
+    });
+    await pendingWrite.current;
   };
 
   // Audio, photographs and documents (docs/policy/phone-attachments.md). Files go up ahead of the interview;
@@ -715,6 +772,7 @@ export default function Form() {
     const config = askConfig;
     const changing = consentView.kind === "ready";
     const recordConsent = async (envelope: ConsentRecordEnvelope) => {
+      consentDecisionInProgress.current = true;
       try {
         const record = storedConsent(envelope, config, account!.user_id);
         // Replaces the decision on file: only this record travels with the interview (the server keeps the newest).
@@ -722,6 +780,8 @@ export default function Form() {
         await pendingWrite.current;
         await loaded!.db.runAsync("DELETE FROM meta WHERE key = ?", [consentPendingKey(draftId!)]);
         pendingTouched.current = false;
+        pendingSelectionGeneration.current += 1;
+        failedPendingSelection.current = undefined;
         if (envelope.decision === "granted" && (serverRefused || (changing && consentView.kind === "ready" && consentView.decision === "refused"))) {
           await setMeta(loaded!.db, `consent:resume-who:${draftId}`, true);
           const prefill = await rebuiltPrefill(loaded!);
@@ -754,6 +814,8 @@ export default function Form() {
         });
       } catch (error) {
         toast.show({ kind: "error", text: errorText(error) });
+      } finally {
+        consentDecisionInProgress.current = false;
       }
     };
     return (
@@ -840,9 +902,10 @@ export default function Form() {
   /** Save what is typed, then close the questionnaire for the consent screen (its answers come back from the stored draft). */
   async function changeConsent() {
     try {
-      await controller.current?.saveDraft();
-    } catch (error) {
-      setMessage(errorText(error));
+      await flushDraft();
+    } catch {
+      setSaveState("unsaved");
+      setMessage(t("draftNotSaved"));
       return;
     }
     controller.current = undefined;
@@ -965,15 +1028,21 @@ export default function Form() {
       if (autoRunSmartVa && completion.valid && !isRefused(result.data, consentView.kind === "ready" ? consentView.decision : undefined)) {
         void ensureLocalSmartVa({ db: loaded.db, userId: account!.user_id, draftId }).catch(() => undefined);
       }
-      await clearSendError(loaded.db, draftId);
     } catch (error) {
       // Stay on the form with the answers intact; say what went wrong (digitva-jish).
       setMessage(
         error instanceof Error && error.message === "draft_conflict" ? t("formDraftConflict")
-          : error instanceof Error && error.message === "draft_save_failed" ? t("draftNotSaved")
+          : error instanceof Error && ["draft_save_failed", "draft_not_found"].includes(error.message) ? t("draftNotSaved")
           : errorText(error),
       );
       return;
+    }
+    // Completion is durable at this point. A stale send-error marker must not keep a completed
+    // interview open or make Finish appear to have failed.
+    try {
+      await clearSendError(loaded.db, draftId);
+    } catch (error) {
+      recordError(`completed draft cleanup ${describeError(error)}`);
     }
     leaveGuard.release();
     router.back();
@@ -1128,7 +1197,7 @@ export default function Form() {
             recordError(locking ? "draft save failed: store locking" : `draft ${describeError(error)}`);
             saveFailedRef.current = true;
             setSaveState("unsaved");
-            if (!locking) setMessage(t("errGeneric"));
+            if (!locking) setMessage(t("draftNotSaved"));
           }}
           onDraftSaved={() => {
             saveFailedRef.current = false;

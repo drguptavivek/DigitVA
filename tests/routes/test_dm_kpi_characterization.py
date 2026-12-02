@@ -7,7 +7,7 @@ nothing. Expected values live in ``golden/dm_kpi_characterization.json``; set
 ``REGEN_KPI_GOLDEN=1`` to rewrite it, and only for a reviewed behaviour change.
 
 Determinism: the project clock is frozen, seeded timestamps are explicit, and
-dates, UUIDs and floats are normalised (see ``_norm``).
+dates, trend months, UUIDs and floats are normalised before comparison.
 """
 
 import contextlib
@@ -50,6 +50,8 @@ from app.services.submission_analytics_mv import (
 from tests.base import BaseTestCase
 
 GOLDEN = Path(__file__).parent / "golden" / "dm_kpi_characterization.json"
+# The approved language distribution golden was captured in November 2026.
+_GOLDEN_MONTH = 2026 * 12 + (11 - 1)
 
 ENDPOINTS = [
     "grid/", "grid/?days=3",
@@ -98,6 +100,14 @@ def _norm(value, anchor_day: date):
             offset = (anchor_day - date.fromisoformat(m.group(1))).days
             return f"T-{offset}" + (" <time>" if m.group(2) else "")
     return value
+
+
+def _golden_month(value: str, anchor_day: date) -> str:
+    """Express a trend month in the golden capture's calendar."""
+    month = date.fromisoformat(f"{value}-01")
+    offset = (month.year - anchor_day.year) * 12 + month.month - anchor_day.month
+    year, month_index = divmod(_GOLDEN_MONTH + offset, 12)
+    return f"{year:04d}-{month_index + 1:02d}"
 
 
 def _write_golden(key, value):
@@ -238,8 +248,11 @@ class DmKpiCharacterizationTests(BaseTestCase):
         with mock.patch("app.services.project_clock._now", return_value=frozen):
             for path in ENDPOINTS:
                 response = self.client.get(f"/api/v1/analytics/dm-kpi/{path}")
-                body = response.get_json(silent=True)
-                out[path] = {"status": response.status_code, "json": _norm(body, self.anchor.date())}
+                body = _norm(response.get_json(silent=True), self.anchor.date())
+                if path == "language/distribution" and response.status_code == 200:
+                    for row in body["monthly"]:
+                        row["month"] = _golden_month(row["month"], self.anchor.date())
+                out[path] = {"status": response.status_code, "json": body}
         return out
 
     def _compare(self, who, snapshot):

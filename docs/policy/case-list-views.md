@@ -3,7 +3,7 @@ title: Case List Views Policy
 doc_type: policy
 status: proposed
 owner: Vivek Gupta
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 ---
 
 # Case List Views Policy
@@ -508,7 +508,7 @@ Language, Interviewed between, Interviewer.
 | `recodeable` | `1` (My coded cases only; 400 elsewhere) | "Recodeable only": a server filter that uses the same rule as the Recode button and the row's `recodeable` flag (`recodeable_sids_select`). It ANDs with `state`, and drops Not codeable and demo rows. Absent: no filter |
 | `sex` | `female`, `male` | `va_deceased_gender` |
 | `age_group` | repeatable: `neonate` (under 28 days), `child` (28 days to 11 years), `adult` (12 years and over) | from the normalized age; unknown age matches none |
-| `language` | repeatable language codes | narration language, intersected with the caller's coding languages; one outside them matches nothing |
+| `language` | up to 50 repeated language codes | narration language, intersected with the caller's coding languages; one outside them matches nothing. “Any language” removes this filter and shows the languages already allowed by the list's own rules |
 | `interviewed_from`, `interviewed_to` | ISO dates, inclusive | interview date, in the caller's time zone |
 | `interviewer` | text | part of the interviewer name, case-insensitive, **only in projects where the caller sees personal data** |
 | `q` | text | search: part of the case id for everyone; the interviewer only where visible (below). Not the deceased's name (owner decision, below) |

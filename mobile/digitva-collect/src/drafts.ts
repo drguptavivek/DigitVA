@@ -95,6 +95,8 @@ export interface DraftSyncItem extends DraftRow {
   base_updated_at: string | null;
   draft_sync_dirty: number;
   draft_sync_blocked: number;
+  consent_pending: number;
+  before_questionnaire: number;
 }
 
 /** The case a new draft belongs to, written on its first save. */
@@ -108,6 +110,12 @@ export interface DraftBinding {
 }
 
 const ROW_COLUMNS = "id, project_id, site_id, org_unit_id, completed, updated_at, death_id, unique_id, client_death_id, upload_issue, upload_issue_unique_id, server_draft_id, base_updated_at, draft_sync_dirty, draft_sync_blocked";
+const CONSENT_PENDING_PREFIX = "consent:pending:";
+export const consentPendingKey = (id: string) => `${CONSENT_PENDING_PREFIX}${id}`;
+// Capture the marker with the row. A read on this handle can see both before a transaction rolls back.
+export const DRAFT_SYNC_COLUMNS = `${ROW_COLUMNS}, envelope,
+  EXISTS (SELECT 1 FROM meta WHERE key = '${CONSENT_PENDING_PREFIX}' || drafts.id) AS consent_pending,
+  COALESCE(json_extract(envelope, '$.beforeQuestionnaire'), 0) AS before_questionnaire`;
 const LOCALE_RE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const projectStoreGenerations = new WeakMap<Db, Map<string, number>>();
 const projectStoreWrites = new WeakMap<Db, Map<string, Set<Promise<unknown>>>>();
@@ -474,7 +482,11 @@ async function onlyTimelineMoved(db: Db, id: string, read: { envelope: string; u
 }
 
 /** The vendored store plus the insert-only write the form uses for its consent-time skeleton. */
-export type DraftStore = WhoVaDraftStore & { createIfAbsent(draft: WhoVaDraft): Promise<boolean> };
+export type DraftStore = WhoVaDraftStore & {
+  createIfAbsent(draft: WhoVaDraft): Promise<boolean>;
+  createBeforeQuestionnaire(draft: WhoVaDraft): Promise<boolean>;
+  savePendingConsent(draft: WhoVaDraft, key: string, selection: Record<string, boolean>): Promise<boolean>;
+};
 
 /**
  * The form's draft store for one interview. `host` supplies the site, unit
@@ -493,27 +505,31 @@ export function createDraftStore(
    * One write of `rawDraft`. `insertOnly` (createIfAbsent) never touches an existing row: it resolves false when
    * the row already exists or appears meanwhile, true when it inserted.
    */
-  const write = async (rawDraft: WhoVaDraft, insertOnly: boolean): Promise<boolean> => {
+  const write = async (rawDraft: WhoVaDraft, insertOnly: boolean, pendingConsent?: { key: string; selection: Record<string, boolean> }, persistPrefill = true): Promise<boolean> => {
     // The full national ID never persists on the device (the form already
     // reduces it; this covers a host that hands over an unreduced draft).
     const draft = { ...rawDraft, data: reduceNationalIdData(rawDraft.data) };
-    const attemptSave = async (canRetry: boolean): Promise<boolean> => {
+    const attemptSave = async (storeDb: Db, canRetry: boolean): Promise<boolean> => {
       guard.assertCurrent();
-      const existing = await db.getFirstAsync<{ project_id: string | null; envelope: string; updated_at: string; death_id: string | null; client_death_id: string | null; completed: number }>(
+      const existing = await storeDb.getFirstAsync<{ project_id: string | null; envelope: string; updated_at: string; death_id: string | null; client_death_id: string | null; completed: number }>(
         "SELECT project_id, envelope, updated_at, death_id, client_death_id, completed FROM drafts WHERE id = ?",
         [draft.id]
       );
       guard.assertCurrent();
-      if (existing && insertOnly) return false;
       if (existing && existing.project_id !== host.projectId) throw new Error("project_mismatch");
-      const own = await getMeta<{ envelope?: { decision?: string } }>(db, `consent:draft:${draft.id}`);
+      if (existing && insertOnly) return false;
+      const own = await getMeta<{ envelope?: { decision?: string } }>(storeDb, `consent:draft:${draft.id}`);
       const regId = existing?.client_death_id ?? binding.clientDeathId;
       const deathId = existing?.death_id ?? binding.deathId;
-      const inherited = !own && (regId ? await getMeta<{ envelope?: { decision?: string } }>(db, `consent:reg:${regId}`) : undefined)
-        || (!own && deathId ? await getMeta<{ envelope?: { decision?: string } }>(db, `consent:death:${deathId}`) : undefined);
+      const inherited = !own && (regId ? await getMeta<{ envelope?: { decision?: string } }>(storeDb, `consent:reg:${regId}`) : undefined)
+        || (!own && deathId ? await getMeta<{ envelope?: { decision?: string } }>(storeDb, `consent:death:${deathId}`) : undefined);
       const previous = existing ? (JSON.parse(existing.envelope) as { data?: Record<string, unknown> }).data : undefined;
-      const serverRefused = await getMeta<boolean>(db, `consent:server-refused:${draft.id}`) === true;
+      const wasBeforeQuestionnaire = existing && (JSON.parse(existing.envelope) as { beforeQuestionnaire?: boolean }).beforeQuestionnaire === true;
+      const serverRefused = await getMeta<boolean>(storeDb, `consent:server-refused:${draft.id}`) === true;
       const refused = serverRefused || isRefused(draft.data, own?.envelope?.decision ?? inherited?.envelope?.decision) || previous?.Id10013 === "no";
+      const shellPrefill = wasBeforeQuestionnaire && !refused && persistPrefill && binding.prefill !== undefined
+        ? JSON.stringify(binding.prefill)
+        : null;
       if (refused) draft.data = refusalAnswers(previous?.Id10013 === "no" ? { ...draft.data, Id10013: "no" } : draft.data) as typeof draft.data;
       const consentGuard = `NOT EXISTS (SELECT 1 FROM meta WHERE key = ? AND value = 'true') AND NOT EXISTS (SELECT 1 FROM meta WHERE key = ? AND json_extract(value, '$.envelope.decision') = 'refused') AND
         (EXISTS (SELECT 1 FROM meta WHERE key = ?) OR NOT EXISTS (SELECT 1 FROM meta WHERE key IN (?, ?) AND json_extract(value, '$.envelope.decision') = 'refused'))`;
@@ -529,18 +545,18 @@ export function createDraftStore(
         binding.deathId ?? null,
         binding.uniqueId ?? null,
         binding.clientDeathId ?? null,
-        refused || binding.prefill === undefined ? null : JSON.stringify(binding.prefill)
+        refused || !persistPrefill || binding.prefill === undefined ? null : JSON.stringify(binding.prefill)
       ];
       guard.assertCurrent();
       const result = existing
-        ? await db.runAsync(
-          `UPDATE drafts SET envelope = ?, updated_at = ?, draft_sync_dirty = 1,
+        ? await storeDb.runAsync(
+          `UPDATE drafts SET envelope = ?, updated_at = ?, prefill = COALESCE(?, prefill), draft_sync_dirty = 1,
              upload_issue = CASE WHEN upload_issue IN ('answers_hash_invalid', 'attachment_missing') THEN NULL ELSE upload_issue END,
              upload_issue_unique_id = CASE WHEN upload_issue IN ('answers_hash_invalid', 'attachment_missing') THEN NULL ELSE upload_issue_unique_id END
            WHERE id = ? AND envelope = ? AND updated_at = ?${refused ? "" : ` AND ${consentGuard}`}`,
-          [envelope, draft.updatedAt, draft.id, existing.envelope, existing.updated_at, ...(refused ? [] : guardParams)]
+          [envelope, draft.updatedAt, shellPrefill, draft.id, existing.envelope, existing.updated_at, ...(refused ? [] : guardParams)]
         )
-        : await db.runAsync(
+        : await storeDb.runAsync(
           `INSERT INTO drafts (id, project_id, site_id, org_unit_id, updated_at, envelope, death_id, unique_id, client_death_id, prefill)
            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${refused ? "1" : consentGuard}
            ON CONFLICT(id) DO NOTHING`,
@@ -551,25 +567,36 @@ export function createDraftStore(
         if (insertOnly) return false;
         // The row appeared between this save's read and its insert (createIfAbsent writing the consent-time
         // skeleton): redo the save once as an update, so the answers land on that row (digitva-2mww).
-        if (canRetry && !existing && await db.getFirstAsync("SELECT 1 FROM drafts WHERE id = ?", [draft.id])) return attemptSave(false);
+        if (canRetry && !existing && await storeDb.getFirstAsync("SELECT 1 FROM drafts WHERE id = ?", [draft.id])) return attemptSave(storeDb, false);
         // A timeline milestone (recordDraftTimeline, outside this write path) may have landed between our read and
         // update. It changes neither answers nor updated_at, so redo the save once from the fresh row; any other
         // difference is a real conflict and still fails.
-        if (canRetry && existing && await onlyTimelineMoved(db, draft.id, existing)) return attemptSave(false);
+        if (canRetry && existing && await onlyTimelineMoved(storeDb, draft.id, existing)) return attemptSave(storeDb, false);
         // Complete (markCompleted) landed between this save's read and write: the form's own autosave racing its
         // finish. Redo it once on the completed row, as a save after completion does, instead of reporting a
         // conflict on an interview that is already safe (digitva-ljx2).
-        if (canRetry && existing && Number(existing.completed) === 0 && await isCompleted(db, draft.id)) return attemptSave(false);
+        if (canRetry && existing && Number(existing.completed) === 0 && await isCompleted(storeDb, draft.id)) return attemptSave(storeDb, false);
         throw new Error("draft_conflict");
       }
-      if (refused) await clearRefusedDraft(db, draft.id);
+      if (refused) {
+        if (pendingConsent) await clearRefusedDraftInTransaction(storeDb, draft.id);
+        else await clearRefusedDraft(db, draft.id);
+      }
       return true;
     };
     // Detailed logging: short id, section, how many answers (never their values), outcome and time.
     const started = Date.now();
     const what = () => `draft ${insertOnly ? "create" : "save"} ${draft.id.slice(0, 8)} ${String(draft.currentSection ?? "-").slice(0, 40)} answers=${Object.keys(draft.data ?? {}).length}`;
     try {
-      const written = await guard.runWrite(() => attemptSave(true));
+      const written = await guard.runWrite(async () => {
+        if (!pendingConsent) return attemptSave(db, true);
+        let inserted = false;
+        await runInTransaction(db, async (tx) => {
+          await setMeta(tx, pendingConsent.key, pendingConsent.selection);
+          inserted = await attemptSave(tx, true);
+        });
+        return inserted;
+      });
       recordDebug(() => `${what()} ${written ? "ok" : "exists"} ${Date.now() - started}ms`);
       return written;
     } catch (error) {
@@ -586,11 +613,17 @@ export function createDraftStore(
      * answers, and does not go through the form's coalescing writer, so it cannot displace a queued newer save.
      */
     createIfAbsent: (rawDraft: WhoVaDraft) => write(rawDraft, true),
+    /** Persist an empty, resumable shell without storing consent-covered prefill. The first normal save stores it. */
+    createBeforeQuestionnaire: (rawDraft: WhoVaDraft) => write({ ...rawDraft, beforeQuestionnaire: true } as WhoVaDraft, true, undefined, false),
+    savePendingConsent: (rawDraft: WhoVaDraft, key: string, selection: Record<string, boolean>) =>
+      write(rawDraft, true, { key, selection }),
     async load(id) {
       guard.assertCurrent();
       const row = await db.getFirstAsync<{ envelope: string }>("SELECT envelope FROM drafts WHERE id = ?", [id]);
       guard.assertCurrent();
-      return row ? (JSON.parse(row.envelope) as WhoVaDraft) : undefined;
+      if (!row) return undefined;
+      const draft = JSON.parse(row.envelope) as WhoVaDraft & { beforeQuestionnaire?: boolean };
+      return draft.beforeQuestionnaire === true ? undefined : draft;
     },
     async remove(id) {
       await guard.runWrite(async () => {
@@ -644,7 +677,7 @@ export async function unfinishedDraftsForSync(
     pageSize
   ];
   const rows = await db.getAllAsync<Omit<DraftSyncItem, "draft">>(
-    `SELECT ${ROW_COLUMNS}, envelope FROM drafts
+    `SELECT ${DRAFT_SYNC_COLUMNS} FROM drafts
      WHERE ${filters.join(" AND ")} ORDER BY id LIMIT ?`,
     params
   );
@@ -735,7 +768,7 @@ export async function markCompleted(db: Db, id: string, completion: Completion):
     "SELECT envelope FROM drafts WHERE id = ?",
     [id]
   );
-  if (!current) return;
+  if (!current) throw new Error("draft_not_found");
   const draft = JSON.parse(current.envelope) as Record<string, unknown>;
   // A draft saved before the reduction existed still holds the full number.
   if (draft.data && typeof draft.data === "object") draft.data = reduceNationalIdData(draft.data as SubmissionData);
@@ -751,7 +784,13 @@ export async function markCompleted(db: Db, id: string, completion: Completion):
     current.envelope
   ]);
   if (result && typeof result === "object" && "changes" in result && Number(result.changes) > 0) {
-    await pruneUnreferencedAttachments(db, id, draft.data as Record<string, unknown> | undefined);
+    try {
+      await pruneUnreferencedAttachments(db, id, draft.data as Record<string, unknown> | undefined);
+    } catch (error) {
+      // Completion is already durable. Attachment cleanup can be retried without asking the interviewer to
+      // Finish again or suggesting that their answers were lost.
+      recordDebug(() => `completed draft attachment cleanup failed ${describeError(error)}`);
+    }
     return;
   }
   throw new Error("draft_conflict");

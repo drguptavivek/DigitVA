@@ -1125,7 +1125,7 @@ export function QueueScreen({
   function renderFilterControls() {
     const count = chips.length + (fittedFilters.sort ? 1 : 0);
     const filtersButton = (
-      <Pressable accessibilityRole="button" accessibilityLabel={t("queueFiltersButton", { n: count })} accessibilityState={{ expanded: panelOpen }}
+      <Pressable accessibilityRole="button" accessibilityLabel={t(count ? "queueFiltersCount" : "queueFilters", { n: count })} accessibilityState={{ expanded: panelOpen }}
         onPress={() => setPanelOpen(true)} style={[q.toolButton, phone && q.iconOnly]} testID="queue-filters">
         <Svg width={18} height={18} viewBox="0 0 24 24">
           <Path d="M4 6h16M7 12h10M10 18h4" stroke={colors.text} strokeWidth={2} fill="none" strokeLinecap="round" />

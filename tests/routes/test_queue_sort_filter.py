@@ -208,12 +208,14 @@ class _SortFilterBase(AuthzFixtureMixin, BaseTestCase):
                 self.assertEqual(self._body(self.PII, path)["total"], len(self._items(self._body(self.PII, path))))
 
     def _assert_malformed_are_400(self):
+        too_many_languages = [f"language{i}" for i in range(51)]
         bad = (
             {"sort": "newest"}, {"sex": "other"}, {"age_group": "elder"}, {"language": "no such!"},
             {"interviewed_from": "2026-13-01"}, {"interviewed_to": "yesterday"},
             {"interviewed_from": "2026-03-10", "interviewed_to": "2026-03-09"},
             {"state": "pending"}, {"interviewer": "x" * 129}, {"q": "x" * 129},
             {"age_group": ["adult"] * 21},
+            {"language": too_many_languages},
         )
         for path in (self.AVAILABLE, self.HISTORY):
             for params in bad:
@@ -221,6 +223,12 @@ class _SortFilterBase(AuthzFixtureMixin, BaseTestCase):
                     response = self._get(self.PII, path, **params)
                     self.assertEqual(response.status_code, 400)
                     self.assertEqual(response.get_json()["code"], "invalid_request")
+
+    def _assert_language_filter_accepts_the_profile_limit(self):
+        languages = ["english", *(f"language{i}" for i in range(49))]
+        for path, prefix, _ in self._lists():
+            with self.subTest(path=path):
+                self.assertEqual(self._mine(self.PII, path, prefix, language=languages), {"a", "b", "c"})
 
     def _assert_non_pii_caller_never_matches_interviewer_or_name(self):
         """A caller without personal-data access in the project finds a case by
@@ -391,6 +399,9 @@ class CodingSortFilterTests(_SortFilterBase):
     def test_malformed_values_are_400(self):
         self._assert_malformed_are_400()
 
+    def test_language_filter_accepts_the_profile_limit(self):
+        self._assert_language_filter_accepts_the_profile_limit()
+
     def test_available_offers_no_state(self):
         response = self._get(self.PII, self.AVAILABLE, state="coded")
         self.assertEqual(response.status_code, 400)
@@ -552,6 +563,9 @@ class ReviewingSortFilterTests(_SortFilterBase):
 
     def test_malformed_values_are_400(self):
         self._assert_malformed_are_400()
+
+    def test_language_filter_accepts_the_profile_limit(self):
+        self._assert_language_filter_accepts_the_profile_limit()
 
     def test_states_without_a_pill_are_refused(self):
         # Owner 2026-11-27: Reviewed by me offers no state (every row is Reviewed).

@@ -2,11 +2,11 @@
  * Register a death with the web form's validation. Interviewers may save it
  * offline and start its questionnaire; reporter-only targets post online.
  *
- * A new registration being typed is kept in the encrypted store (debounced,
- * and flushed when the app is hidden, the screen loses focus or the store
- * locks) with its client death id, so returning restores it and a later save
- * reuses the same id (no duplicate). The screen still clears the visible
- * fields while hidden. Only Save or Discard (confirmed) removes the copy.
+ * A new registration is kept in the encrypted store once its permitted
+ * project context resolves, then autosaved while typing and flushed when the
+ * app is hidden, the screen loses focus or the store locks. Returning restores
+ * it with the same client death id (no duplicate). Only Save or confirmed
+ * Discard removes the copy.
  * The browser registration keeps its wipe-on-hide rule (src/web).
  */
 import { ErrorCode } from "../errorCodes";
@@ -203,12 +203,6 @@ interface InProgressRegistration {
   birthMode: BirthMode;
   ageConfirmationPending: boolean;
   ageConfirmationStartAfter: boolean;
-}
-
-function hasContent(fields: RegistrationFields): boolean {
-  const { identifiers, ...rest } = fields;
-  return Object.values(rest).some((value) => typeof value === "string" && value.trim() !== "") ||
-    Object.values(identifiers ?? {}).some((value) => typeof value === "string" && value.trim() !== "");
 }
 
 export function requiredBirthField(
@@ -457,10 +451,12 @@ export default function Register() {
   const inProgressDb = useRef<Db | undefined>(undefined);
   const pendingCopy = useRef<InProgressRegistration | undefined>(undefined);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const keepInProgress = useRef(true);
+  const flushNextSnapshotImmediately = useRef(true);
 
   /**
-   * Write the latest typed values now (or drop the copy when the form is
-   * empty). Writes are chained, so a lock waits for one already in flight.
+   * Write the latest report now, even when it is still blank. Writes are
+   * chained, so a lock waits for one already in flight.
    */
   const flushing = useRef<Promise<void>>(Promise.resolve());
   const flushInProgress = useCallback(() => {
@@ -472,8 +468,7 @@ export default function Register() {
     if (!copy || !handle) return flushing.current;
     flushing.current = flushing.current.then(async () => {
       try {
-        if (hasContent(copy.fields)) await setMeta(handle, IN_PROGRESS_KEY, copy);
-        else await handle.runAsync("DELETE FROM meta WHERE key = ?", [IN_PROGRESS_KEY]);
+        if (keepInProgress.current) await setMeta(handle, IN_PROGRESS_KEY, copy);
       } catch (error) {
         console.warn(`registration copy not saved: ${error instanceof Error ? error.name : "error"}`);
       }
@@ -483,6 +478,7 @@ export default function Register() {
 
   /** Saved or discarded: forget the copy and give the next registration its own id. */
   const clearInProgress = useCallback(async (handle: Db) => {
+    keepInProgress.current = false;
     if (copyTimer.current) clearTimeout(copyTimer.current);
     copyTimer.current = undefined;
     pendingCopy.current = undefined;
@@ -495,6 +491,7 @@ export default function Register() {
   const hideFields = useCallback(() => {
     void flushInProgress();
     hydrated.current = false;
+    flushNextSnapshotImmediately.current = true;
     operationGeneration.current += 1;
     serverBase.current = undefined;
     serverUpdatedAt.current = undefined;
@@ -542,6 +539,7 @@ export default function Register() {
     locationEdited.current = false;
     setServerReadOnly(false);
     hydrated.current = false;
+    flushNextSnapshotImmediately.current = true;
     serverBase.current = undefined;
     serverUpdatedAt.current = undefined;
     void (async () => {
@@ -625,8 +623,9 @@ export default function Register() {
           setAgeConfirmationPending(restored.ageConfirmationPending === true);
           setAgeConfirmationStartAfter(restored.ageConfirmationStartAfter === true);
         }
-        if (persistable) hydrated.current = true;
-        setConsent(serverDeathId ? undefined : await getRegistrationConsent(handle, editing ?? registrationId.current));
+        const savedConsent = serverDeathId ? undefined : await getRegistrationConsent(handle, editing ?? registrationId.current);
+        if (!active || loadGeneration !== operationGeneration.current) return;
+        setConsent(savedConsent);
         // The worklist passes projectId="" when no project is picked yet, and a saved copy or an earlier pick may name a
         // project this account can no longer register in: neither may stand in for "no project chosen".
         const pickable = (id?: string) => (id && registerProjects.some((project) => project.project_id === id) ? id : undefined);
@@ -686,6 +685,7 @@ export default function Register() {
         } else if (!access && registrationOnly) {
           setMessage(t("registerLoadFailed"));
         }
+        if (persistable) hydrated.current = true;
       } catch (error) {
         if (active && loadGeneration === operationGeneration.current) {
           setMessage(error instanceof TypeError ? t("registerNeedsConnection") : t("registerLoadFailed"));
@@ -699,7 +699,7 @@ export default function Register() {
 
   // Keep the typed registration in the encrypted store, debounced.
   useEffect(() => {
-    if (!persistable || !db || !hydrated.current) return;
+    if (!persistable || !db || !hydrated.current || !keepInProgress.current || registerProjects.length === 0) return;
     pendingCopy.current = {
       clientDeathId: registrationId.current,
       ...(projectId ? { projectId } : {}),
@@ -711,8 +711,13 @@ export default function Register() {
       ageConfirmationStartAfter,
     };
     if (copyTimer.current) clearTimeout(copyTimer.current);
+    if (flushNextSnapshotImmediately.current) {
+      flushNextSnapshotImmediately.current = false;
+      void flushInProgress();
+      return;
+    }
     copyTimer.current = setTimeout(() => void flushInProgress(), 400);
-  }, [persistable, db, projectId, target, fields, location, birthMode, ageConfirmationPending, ageConfirmationStartAfter, flushInProgress]);
+  }, [persistable, db, projectId, target, registerProjects.length, fields, location, birthMode, ageConfirmationPending, ageConfirmationStartAfter, flushInProgress]);
 
   useEffect(() => () => {
     if (copyTimer.current) clearTimeout(copyTimer.current);
@@ -759,6 +764,7 @@ export default function Register() {
   }
 
   const set = (name: Field) => (value: string) => {
+    keepInProgress.current = true;
     dirty.current = true;
     setFields((current) => ({ ...current, [name]: value }));
     setAgeConfirmationPending(false);
@@ -766,6 +772,7 @@ export default function Register() {
   };
 
   const setIdentifier = (code: string, value: string) => {
+    keepInProgress.current = true;
     dirty.current = true;
     setFields((current) => ({ ...current, identifiers: { ...current.identifiers, [code]: value } }));
     setIdErrors((current) => (current[code] ? { ...current, [code]: "" } : current));
@@ -825,6 +832,7 @@ export default function Register() {
   };
 
   const chooseBirthMode = (next: BirthMode) => {
+    keepInProgress.current = true;
     dirty.current = true;
     setAgeConfirmationPending(false);
     setAgeConfirmationStartAfter(false);
@@ -1112,6 +1120,7 @@ export default function Register() {
       </Text>
     ) : null;
   const chooseProject = (nextProjectId: string) => {
+    keepInProgress.current = true;
     setProjectId(nextProjectId);
     setTarget(undefined);
     setTargets(allTargets.filter((choice) => choice.projectId === nextProjectId));
@@ -1126,6 +1135,10 @@ export default function Register() {
             fields: { refusal_only: true, ...(refusalAge ? { refusal_age_group: refusalAge } : {}), ...(refusalSex ? { refusal_sex: refusalSex } : {}) } as unknown as RegistrationFields });
           await setMeta(tx, `consent:reg:${refusalId.current}`, consent);
         });
+        if (persistable) {
+          await clearInProgress(db);
+          hydrated.current = false;
+        }
         router.back();
       } catch (error) { setMessage(errorText(error)); }
     };
@@ -1196,7 +1209,7 @@ export default function Register() {
   const noNoticeLine = consentGate.state === "unavailable" && !serverDeathId && !informantOpen;
   const closedNotice = !informantOpen && !consent && consentGate.state === "ask";
   const showInformant = Boolean(consentNode) || noNoticeLine || closedNotice || openInformantFields.length > 0 || (informantOpen && informantFields.length > 0);
-  const canDiscard = persistable && db && hasContent(fields);
+  const canDiscard = persistable && db;
 
   return (
     <Screen title={t("registerDeath")} footer={footer} scrollRef={scroller}>
@@ -1323,7 +1336,7 @@ export default function Register() {
           )}
         </View>
         {groupFields(PLACE_FIELDS).map(renderTextField)}
-        <NativeLocationCapture value={location} watching={screenFocused && appActive} disabled={busy || serverReadOnly} onChange={(fix) => { dirty.current = true; locationEdited.current = true; setLocation(fix); }} />
+        <NativeLocationCapture value={location} watching={screenFocused && appActive} disabled={busy || serverReadOnly} onChange={(fix) => { keepInProgress.current = true; dirty.current = true; locationEdited.current = true; setLocation(fix); }} />
       </Card>
       <SitePickerSheet
         visible={pickingSite}
@@ -1332,6 +1345,7 @@ export default function Register() {
         siteNote
         chainOf={chainOf}
         onPick={(choice) => {
+          keepInProgress.current = true;
           setTarget(choice);
           setPickingSite(false);
         }}

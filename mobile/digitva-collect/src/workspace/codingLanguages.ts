@@ -21,10 +21,31 @@ function isCount(value: unknown): value is Count {
   return Boolean(item) && Number.isInteger(item!.coded) && Number.isInteger(item!.total);
 }
 
-/** A language code as a name: "hindi" -> "Hindi"; the server's `unrecorded` bucket in the UI language. */
+// The language registry's seeded codes and their legacy narration aliases share labels. The server still receives
+// the original codes, and a project-specific code without a known label is displayed as supplied.
+const LANGUAGE_CODES = {
+  assamese: "assamese", as: "assamese", asm: "assamese",
+  bangla: "bangla", bengali: "bangla", bn: "bangla", ben: "bangla",
+  english: "english", en: "english", eng: "english",
+  gujarati: "gujarati", gu: "gujarati", guj: "gujarati",
+  hindi: "hindi", hi: "hindi", hin: "hindi",
+  kannada: "kannada", kn: "kannada", kan: "kannada",
+  khasi: "khasi", kha: "khasi",
+  malayalam: "malayalam", ml: "malayalam", mal: "malayalam",
+  marathi: "marathi", mr: "marathi", mar: "marathi",
+  odia: "odia", oriya: "odia", or: "odia", ori: "odia",
+  punjabi: "punjabi", pa: "punjabi", pan: "punjabi",
+  tamil: "tamil", ta: "tamil", tam: "tamil",
+  telugu: "telugu", te: "telugu", tel: "telugu",
+  urdu: "urdu", ur: "urdu", urd: "urdu",
+} as const;
+
+/** The display name of a queue language in the UI locale. */
 export function languageLabel(code: string): string {
-  if (code === "unrecorded") return t("languageUnrecorded");
-  return code ? code.charAt(0).toUpperCase() + code.slice(1) : code;
+  const normalized = code.trim().toLowerCase();
+  if (normalized === "unrecorded") return t("languageUnrecorded");
+  if (!Object.hasOwn(LANGUAGE_CODES, normalized)) return code;
+  return t(`queueLanguageName_${LANGUAGE_CODES[normalized as keyof typeof LANGUAGE_CODES]}`);
 }
 
 /**

@@ -14,6 +14,7 @@
 import { useSyncExternalStore } from "react";
 import type { WhoVaUiTranslations } from "@drguptavivek/who-2022-va";
 import { requestRaw } from "./api";
+import { emulatorLocalePacks } from "./emulatorLocalePacks";
 import { readStoredPack, writeStoredPack } from "./uiPackStore";
 import {
   dropUiPack,
@@ -178,7 +179,7 @@ let formCache: { base: WhoVaUiTranslations; reference: object; revision: number;
 
 /**
  * The WHO form's label packs for its `uiTranslations` prop: `base` (the vendor's built-ins, which
- * that prop replaces) with each server pack's form labels over it, each label checked against
+ * that prop replaces) with the emulator review labels and server packs over it, each label checked against
  * `englishTemplates` (the package's ENGLISH_UI_MESSAGE_TEMPLATES). Stable until a pack changes.
  */
 export function formUiTranslations(base: WhoVaUiTranslations, englishTemplates: object): WhoVaUiTranslations {
@@ -187,9 +188,12 @@ export function formUiTranslations(base: WhoVaUiTranslations, englishTemplates: 
   }
   const reference = englishTemplates as Record<string, string>;
   const value: WhoVaUiTranslations = { ...base };
+  for (const [code, pack] of Object.entries(emulatorLocalePacks)) {
+    value[code] = { ...base[code], ...validPackStrings(pack.form, reference) };
+  }
   for (const [code, raw] of Object.entries(formPacks)) {
     const labels = validPackStrings(raw, reference);
-    if (Object.keys(labels).length) value[code] = { ...base[code], ...labels };
+    if (Object.keys(labels).length) value[code] = { ...value[code], ...labels };
   }
   formCache = { base, reference: englishTemplates, revision: formRevision, value };
   return value;

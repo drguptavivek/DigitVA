@@ -538,6 +538,38 @@ describe("native draft sync", () => {
       expect(request).not.toHaveBeenCalled();
     });
 
+    it("does not sync an untouched pre-questionnaire shell even without a consent marker", async () => {
+      const store = createDraftStore(db, {
+        projectId: "PROJECT1", siteId: "SITE1", binding: { projectId: "PROJECT1", deathId: DEATH_ID },
+      });
+      expect(await store.createBeforeQuestionnaire(localDraft(LOCAL_ID, OLD_TIME, {}))).toBe(true);
+      const [item] = await unfinishedDraftsForSync(db, "PROJECT1");
+      expect(item.before_questionnaire).toBe(1);
+      await expect(syncDraftSnapshot("user-1", db, item)).resolves.toMatchObject({ reason: "pending_consent" });
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    it("does not send a pending snapshot read from the same handle before a failed commit", async () => {
+      let snapshot: DraftSyncItem | undefined;
+      const failingCommit: Db = {
+        ...db,
+        execAsync: async (sql) => {
+          if (sql !== "COMMIT") return db.execAsync(sql);
+          [snapshot] = await unfinishedDraftsForSync(db, "PROJECT1");
+          throw new Error("injected commit failure");
+        },
+      };
+      const store = createDraftStore(failingCommit, {
+        projectId: "PROJECT1", siteId: "SITE1", binding: { projectId: "PROJECT1", deathId: DEATH_ID },
+      });
+      await expect(store.savePendingConsent(localDraft(), `consent:pending:${LOCAL_ID}`, { a: true }))
+        .rejects.toThrow("injected commit failure");
+      expect(snapshot?.id).toBe(LOCAL_ID);
+      expect(await getDraftRow(db, LOCAL_ID)).toBeNull();
+      await expect(syncDraftSnapshot("user-1", db, snapshot!)).resolves.toMatchObject({ reason: "pending_consent" });
+      expect(request).not.toHaveBeenCalled();
+    });
+
     it("opening a case whose draft is still on the consent screen keeps the local draft, with no conflict message", async () => {
       const item = await saveLocal();
       await setMeta(db, `consent:pending:${LOCAL_ID}`, { a: true });

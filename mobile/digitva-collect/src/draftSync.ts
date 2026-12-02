@@ -11,7 +11,7 @@ import { canStartDeathInterview } from "./deathWorkflow";
 import { consentFor, loadConsents, withoutCovered } from "./consentStore";
 import { isRefused, refusalAnswers } from "./refusalBoundary";
 import { setServerAttachments } from "./attachmentStore";
-import { clearRefusedDraftInTransaction, draftForCase, getDraftPrefill, getDraftRow, getMeta, setMeta, localDateTimeWithOffset, type Db, type DeviceTimedDraft, type DraftRow, type DraftSyncItem } from "./drafts";
+import { clearRefusedDraftInTransaction, consentPendingKey, DRAFT_SYNC_COLUMNS, draftForCase, getDraftPrefill, getDraftRow, getMeta, setMeta, localDateTimeWithOffset, type Db, type DeviceTimedDraft, type DraftRow, type DraftSyncItem } from "./drafts";
 import { runInTransaction } from "./dbTransaction";
 import { PinnedDefinitionError, readDefinitionPin } from "./formDefinitionRuntime";
 import {
@@ -484,7 +484,12 @@ export async function syncDraftSnapshot(userId: string, db: Db, item: DraftSyncI
     return { applied: false, conflict: false, message: null, draftId: item.id };
   }
   // Still on the consent screen (ticks saved by a lock, digitva-ztsa): no decision exists yet, so nothing goes to the server.
-  if (await getMeta(db, `consent:pending:${item.id}`)) {
+  if (item.consent_pending || await getMeta(db, consentPendingKey(item.id))) {
+    return { applied: false, conflict: false, message: null, draftId: item.id, reason: "pending_consent" };
+  }
+  // The early phone shell exists only to make an untouched interview resumable; it has not crossed the
+  // questionnaire gate and must remain local even if a caller captured its snapshot before a real save.
+  if (item.before_questionnaire || (item.draft as DeviceTimedDraft & { beforeQuestionnaire?: boolean }).beforeQuestionnaire === true) {
     return { applied: false, conflict: false, message: null, draftId: item.id, reason: "pending_consent" };
   }
   if (item.draft_sync_blocked) return { applied: true, conflict: false, message: null, draftId: item.id };
@@ -614,10 +619,7 @@ export async function syncDraftSnapshot(userId: string, db: Db, item: DraftSyncI
 
 async function readSyncItem(db: Db, id: string): Promise<DraftSyncItem | null> {
   const row = await db.getFirstAsync<Omit<DraftSyncItem, "draft">>(
-    `SELECT id, project_id, site_id, org_unit_id, completed, updated_at, death_id, unique_id,
-            client_death_id, upload_issue, upload_issue_unique_id, server_draft_id, base_updated_at,
-            draft_sync_dirty, draft_sync_blocked, envelope
-       FROM drafts WHERE id = ?`,
+    `SELECT ${DRAFT_SYNC_COLUMNS} FROM drafts WHERE id = ?`,
     [id]
   );
   if (!row || !row.project_id || !row.death_id) return null;

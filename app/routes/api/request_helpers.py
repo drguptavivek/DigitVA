@@ -200,9 +200,9 @@ def _one_of(name: str, allowed) -> str | None:
     return value
 
 
-def _many_of(name: str, allowed=None, pattern=None) -> list[str]:
+def _many_of(name: str, allowed=None, pattern=None, max_repeats=_MAX_REPEATS) -> list[str]:
     values = [v.strip().lower() for v in request.args.getlist(name) if v.strip()]
-    if len(values) > _MAX_REPEATS:
+    if len(values) > max_repeats:
         raise BadQuery(f"{name} is given too many times.")
     for value in values:
         if (allowed is not None and value not in allowed) or (pattern is not None and not pattern.fullmatch(value)):
@@ -258,7 +258,7 @@ def queue_filter_args(list_kind: str) -> QueueFilters:
         raise BadQuery("recodeable is not offered on this list.")
     sex = _one_of("sex", _SEXES)
     age_groups = _many_of("age_group", _AGE_GROUPS)
-    languages = _many_of("language", pattern=_LANGUAGE)
+    languages = _many_of("language", pattern=_LANGUAGE, max_repeats=50)
     interviewed_from = _date_arg("interviewed_from")
     interviewed_to = _date_arg("interviewed_to")
     if interviewed_from and interviewed_to and interviewed_from > interviewed_to:

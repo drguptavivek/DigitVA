@@ -15,6 +15,7 @@ jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 jest.mock("../src/theme", () => ({ radius: {}, spacing: {}, typography: {}, useTheme: () => ({ ui: {}, typography: { caption: {}, subhead: {}, body: {}, headline: {}, title: {}, largeTitle: {} } }) }));
 jest.mock("../src/Icon", () => ({ Icon: () => null, icons: {} }));
 jest.mock("expo-constants", () => ({ __esModule: true, default: { deviceName: "Phone", expoConfig: { version: "1.0.0" } } }));
+jest.mock("expo-device", () => ({ isDevice: true }));
 jest.mock("expo-camera", () => ({ CameraView: "camera", useCameraPermissions: () => [{ granted: true }, jest.fn()] }));
 jest.mock("../src/AppState", () => ({ useAppState: () => ({ reload: jest.fn(), switchSlot: mockSwitchSlot }) }));
 jest.mock("../src/auth", () => ({ enrolDevice: jest.fn() }));

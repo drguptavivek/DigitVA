@@ -1,0 +1,9 @@
+[Unit]
+Description=Upload the noon UTC DigitVA v2 database backup each day
+
+[Timer]
+OnCalendar=*-*-* 12:25:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

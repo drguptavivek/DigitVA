@@ -3,7 +3,7 @@ title: Backup And Restore
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-12
+last_updated: 2026-12-03
 ---
 
 # Backup And Restore
@@ -27,6 +27,9 @@ A dump is the whole database — every payload, every narrative, every ODK
 credential ciphertext. It is PHI and more. A backup object is **never presigned
 and never served to a browser**; the only way back to one is an operator with
 bucket credentials.
+
+For the Hyderabad replicas, monthly archive retrieval, and deployed release
+recovery, see [Immutable Backup and Recovery](immutable-backup-recovery.md).
 
 Implementation:
 

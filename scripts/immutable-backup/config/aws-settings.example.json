@@ -1,0 +1,514 @@
+{
+  "s3": {
+    "destination": {
+      "CreateBucketConfiguration": {
+        "LocationConstraint": "ap-south-2"
+      },
+      "ObjectLockEnabledForBucket": true,
+      "OwnershipControls": {
+        "Rules": [
+          {
+            "ObjectOwnership": "BucketOwnerEnforced"
+          }
+        ]
+      },
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      },
+      "VersioningConfiguration": {
+        "Status": "Enabled"
+      },
+      "ServerSideEncryptionConfiguration": {
+        "Rules": [
+          {
+            "ApplyServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "AES256"
+            },
+            "BucketKeyEnabled": false,
+            "BlockedEncryptionTypes": {
+              "EncryptionType": [
+                "SSE-C"
+              ]
+            }
+          }
+        ]
+      },
+      "BucketPolicy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "DenyInsecureTransport",
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": [
+              "arn:aws:s3:::__DESTINATION_BUCKET__",
+              "arn:aws:s3:::__DESTINATION_BUCKET__/*"
+            ],
+            "Condition": {
+              "Bool": {
+                "aws:SecureTransport": "false"
+              }
+            }
+          }
+        ]
+      },
+      "ObjectLockConfiguration": {
+        "ObjectLockEnabled": "Enabled",
+        "Rule": {
+          "DefaultRetention": {
+            "Mode": "COMPLIANCE",
+            "Days": 30
+          }
+        }
+      },
+      "LifecycleConfiguration": {
+        "Rules": [
+          {
+            "Expiration": {
+              "Days": 31
+            },
+            "ID": "expire-daily-digitvav3",
+            "Filter": {
+              "Prefix": "digitvav3/db-backups/"
+            },
+            "Status": "Enabled",
+            "NoncurrentVersionExpiration": {
+              "NoncurrentDays": 1
+            }
+          },
+          {
+            "Expiration": {
+              "Days": 31
+            },
+            "ID": "expire-daily-demo",
+            "Filter": {
+              "Prefix": "demo/db-backups/"
+            },
+            "Status": "Enabled",
+            "NoncurrentVersionExpiration": {
+              "NoncurrentDays": 1
+            }
+          },
+          {
+            "Expiration": {
+              "Days": 31
+            },
+            "ID": "expire-daily-legacy-v2",
+            "Filter": {
+              "Prefix": "legacy-v2/db-backups/"
+            },
+            "Status": "Enabled",
+            "NoncurrentVersionExpiration": {
+              "NoncurrentDays": 1
+            }
+          },
+          {
+            "Expiration": {
+              "Days": 367
+            },
+            "ID": "archive-monthly",
+            "Filter": {
+              "Prefix": "monthly/"
+            },
+            "Status": "Enabled",
+            "Transitions": [
+              {
+                "Days": 30,
+                "StorageClass": "DEEP_ARCHIVE"
+              }
+            ],
+            "NoncurrentVersionExpiration": {
+              "NoncurrentDays": 1
+            }
+          }
+        ]
+      },
+      "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K"
+    },
+    "sourceReplication": {
+      "Role": "arn:aws:iam::__AWS_ACCOUNT_ID__:role/DigitVABackupS3Replication",
+      "Rules": [
+        {
+          "ID": "HyderabadStaging",
+          "Priority": 1,
+          "Filter": {
+            "Prefix": "digitvav3/db-backups/"
+          },
+          "Status": "Enabled",
+          "Destination": {
+            "Bucket": "arn:aws:s3:::__DESTINATION_BUCKET__",
+            "StorageClass": "STANDARD"
+          },
+          "DeleteMarkerReplication": {
+            "Status": "Disabled"
+          }
+        },
+        {
+          "ID": "HyderabadDemo",
+          "Priority": 2,
+          "Filter": {
+            "Prefix": "demo/db-backups/"
+          },
+          "Status": "Enabled",
+          "Destination": {
+            "Bucket": "arn:aws:s3:::__DESTINATION_BUCKET__",
+            "StorageClass": "STANDARD"
+          },
+          "DeleteMarkerReplication": {
+            "Status": "Disabled"
+          }
+        },
+        {
+          "ID": "HyderabadLegacyV2",
+          "Priority": 3,
+          "Filter": {
+            "Prefix": "legacy-v2/db-backups/"
+          },
+          "Status": "Enabled",
+          "Destination": {
+            "Bucket": "arn:aws:s3:::__DESTINATION_BUCKET__",
+            "StorageClass": "STANDARD"
+          },
+          "DeleteMarkerReplication": {
+            "Status": "Disabled"
+          }
+        }
+      ]
+    },
+    "sourceLifecycleAddition": {
+      "Expiration": {
+        "Days": 31
+      },
+      "ID": "expire-legacy-v2-db-dumps",
+      "Filter": {
+        "Prefix": "legacy-v2/db-backups/"
+      },
+      "Status": "Enabled",
+      "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 30
+      }
+    }
+  },
+  "iam": {
+    "DigitVABackupS3Replication": {
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "s3.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetReplicationConfiguration",
+              "s3:ListBucket"
+            ],
+            "Resource": "arn:aws:s3:::__SOURCE_BUCKET__"
+          },
+          {
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObjectVersionForReplication",
+              "s3:GetObjectVersionAcl",
+              "s3:GetObjectVersionTagging"
+            ],
+            "Resource": [
+              "arn:aws:s3:::__SOURCE_BUCKET__/digitvav3/db-backups/*",
+              "arn:aws:s3:::__SOURCE_BUCKET__/demo/db-backups/*",
+              "arn:aws:s3:::__SOURCE_BUCKET__/legacy-v2/db-backups/*"
+            ]
+          },
+          {
+            "Effect": "Allow",
+            "Action": [
+              "s3:ReplicateObject",
+              "s3:ReplicateTags"
+            ],
+            "Resource": [
+              "arn:aws:s3:::__DESTINATION_BUCKET__/digitvav3/db-backups/*",
+              "arn:aws:s3:::__DESTINATION_BUCKET__/demo/db-backups/*",
+              "arn:aws:s3:::__DESTINATION_BUCKET__/legacy-v2/db-backups/*"
+            ]
+          }
+        ]
+      }
+    },
+    "DigitVAHyderabadBackupMonitor": {
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "lambda.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:ListBucket",
+            "Resource": "arn:aws:s3:::__SOURCE_BUCKET__",
+            "Condition": {
+              "StringLike": {
+                "s3:prefix": [
+                  "digitvav3/db-backups/minerva/*",
+                  "demo/db-backups/minerva_demo/*",
+                  "legacy-v2/db-backups/minerva_v2/*"
+                ]
+              }
+            }
+          },
+          {
+            "Effect": "Allow",
+            "Action": "s3:ListBucket",
+            "Resource": "arn:aws:s3:::__DESTINATION_BUCKET__",
+            "Condition": {
+              "StringLike": {
+                "s3:prefix": [
+                  "monthly/*"
+                ]
+              }
+            }
+          },
+          {
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:GetObjectVersion"
+            ],
+            "Resource": [
+              "arn:aws:s3:::__SOURCE_BUCKET__/digitvav3/db-backups/minerva/*",
+              "arn:aws:s3:::__SOURCE_BUCKET__/demo/db-backups/minerva_demo/*",
+              "arn:aws:s3:::__SOURCE_BUCKET__/legacy-v2/db-backups/minerva_v2/*"
+            ]
+          },
+          {
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "s3:GetObjectRetention"
+            ],
+            "Resource": [
+              "arn:aws:s3:::__DESTINATION_BUCKET__/digitvav3/db-backups/minerva/*",
+              "arn:aws:s3:::__DESTINATION_BUCKET__/demo/db-backups/minerva_demo/*",
+              "arn:aws:s3:::__DESTINATION_BUCKET__/legacy-v2/db-backups/minerva_v2/*",
+              "arn:aws:s3:::__DESTINATION_BUCKET__/monthly/*"
+            ]
+          },
+          {
+            "Effect": "Allow",
+            "Action": [
+              "s3:PutObject",
+              "s3:PutObjectRetention"
+            ],
+            "Resource": "arn:aws:s3:::__DESTINATION_BUCKET__/monthly/*"
+          },
+          {
+            "Effect": "Allow",
+            "Action": [
+              "logs:CreateLogStream",
+              "logs:PutLogEvents"
+            ],
+            "Resource": "arn:aws:logs:ap-south-2:__AWS_ACCOUNT_ID__:log-group:/aws/lambda/digitva-hyderabad-backup:log-stream:*"
+          }
+        ]
+      }
+    },
+    "DigitVALegacyV2BackupWriter": {
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "ec2.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:PutObject",
+            "Resource": "arn:aws:s3:::__SOURCE_BUCKET__/legacy-v2/db-backups/minerva_v2/*"
+          }
+        ]
+      },
+      "AttachedPolicyArns": [
+        "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      ]
+    }
+  },
+  "lambda": {
+    "FunctionName": "digitva-hyderabad-backup",
+    "Runtime": "python3.12",
+    "Handler": "lambda_function.lambda_handler",
+    "Role": "arn:aws:iam::__AWS_ACCOUNT_ID__:role/DigitVAHyderabadBackupMonitor",
+    "Timeout": 300,
+    "MemorySize": 512,
+    "Environment": {
+      "Variables": {
+        "DESTINATION_BUCKET": "__DESTINATION_BUCKET__",
+        "SOURCE_BUCKET": "__SOURCE_BUCKET__",
+        "LEGACY_V2_PREFIX": "legacy-v2/db-backups/minerva_v2/"
+      }
+    },
+    "Architectures": [
+      "x86_64"
+    ],
+    "ReservedConcurrentExecutions": 1,
+    "LogsRetentionDays": 30,
+    "InvokePermissions": [
+      {
+        "Sid": "InvokeFromDigitVAHyderabadBackupDaily",
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "events.amazonaws.com"
+        },
+        "Action": "lambda:InvokeFunction",
+        "Resource": "arn:aws:lambda:ap-south-2:__AWS_ACCOUNT_ID__:function:digitva-hyderabad-backup",
+        "Condition": {
+          "ArnLike": {
+            "AWS:SourceArn": "arn:aws:events:ap-south-2:__AWS_ACCOUNT_ID__:rule/DigitVAHyderabadBackupDaily"
+          }
+        }
+      }
+    ]
+  },
+  "eventbridge": {
+    "rule": {
+      "Name": "DigitVAHyderabadBackupDaily",
+      "ScheduleExpression": "cron(15 14 * * ? *)",
+      "State": "DISABLED",
+      "Description": "Verify Hyderabad database backup copies and pin a monthly copy"
+    },
+    "targets": [
+      {
+        "Id": "VerifyAndPin",
+        "Arn": "arn:aws:lambda:ap-south-2:__AWS_ACCOUNT_ID__:function:digitva-hyderabad-backup",
+        "Input": "{}",
+        "RetryPolicy": {
+          "MaximumRetryAttempts": 2,
+          "MaximumEventAgeInSeconds": 3600
+        }
+      }
+    ]
+  },
+  "cloudwatchAlarms": [
+    {
+      "AlarmName": "DigitVA-Hyderabad-Backup-Errors",
+      "AlarmDescription": "Backup verification or monthly archive copy failed",
+      "ActionsEnabled": true,
+      "AlarmActions": [
+        "arn:aws:sns:ap-south-2:__AWS_ACCOUNT_ID__:digitva-hyderabad-backup-alerts"
+      ],
+      "MetricName": "Errors",
+      "Namespace": "AWS/Lambda",
+      "Statistic": "Sum",
+      "Dimensions": [
+        {
+          "Name": "FunctionName",
+          "Value": "digitva-hyderabad-backup"
+        }
+      ],
+      "Period": 300,
+      "EvaluationPeriods": 1,
+      "Threshold": 1.0,
+      "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+      "TreatMissingData": "notBreaching"
+    },
+    {
+      "AlarmName": "DigitVA-Hyderabad-Backup-MissedSchedule",
+      "AlarmDescription": "Hyderabad backup monitor did not run in the past day",
+      "ActionsEnabled": true,
+      "AlarmActions": [
+        "arn:aws:sns:ap-south-2:__AWS_ACCOUNT_ID__:digitva-hyderabad-backup-alerts"
+      ],
+      "MetricName": "Invocations",
+      "Namespace": "AWS/Lambda",
+      "Statistic": "Sum",
+      "Dimensions": [
+        {
+          "Name": "FunctionName",
+          "Value": "digitva-hyderabad-backup"
+        }
+      ],
+      "Period": 86400,
+      "EvaluationPeriods": 1,
+      "Threshold": 1.0,
+      "ComparisonOperator": "LessThanThreshold",
+      "TreatMissingData": "breaching"
+    }
+  ],
+  "snsTopicPolicy": {
+    "Version": "2008-10-17",
+    "Id": "__default_policy_ID",
+    "Statement": [
+      {
+        "Sid": "__default_statement_ID",
+        "Effect": "Allow",
+        "Principal": {
+          "AWS": "*"
+        },
+        "Action": [
+          "SNS:GetTopicAttributes",
+          "SNS:SetTopicAttributes",
+          "SNS:AddPermission",
+          "SNS:RemovePermission",
+          "SNS:DeleteTopic",
+          "SNS:Subscribe",
+          "SNS:ListSubscriptionsByTopic",
+          "SNS:Publish"
+        ],
+        "Resource": "arn:aws:sns:ap-south-2:__AWS_ACCOUNT_ID__:digitva-hyderabad-backup-alerts",
+        "Condition": {
+          "StringEquals": {
+            "AWS:SourceOwner": "__AWS_ACCOUNT_ID__"
+          }
+        }
+      },
+      {
+        "Sid": "AllowNamedCloudWatchAlarms",
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "cloudwatch.amazonaws.com"
+        },
+        "Action": "sns:Publish",
+        "Resource": "arn:aws:sns:ap-south-2:__AWS_ACCOUNT_ID__:digitva-hyderabad-backup-alerts",
+        "Condition": {
+          "StringEquals": {
+            "aws:SourceAccount": "__AWS_ACCOUNT_ID__"
+          },
+          "ArnEquals": {
+            "aws:SourceArn": [
+              "arn:aws:cloudwatch:ap-south-2:__AWS_ACCOUNT_ID__:alarm:DigitVA-Hyderabad-Backup-Errors",
+              "arn:aws:cloudwatch:ap-south-2:__AWS_ACCOUNT_ID__:alarm:DigitVA-Hyderabad-Backup-MissedSchedule"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

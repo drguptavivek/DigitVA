@@ -5,6 +5,11 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-03
 
+- Staging, demo, and legacy v2 PostgreSQL backups replicate from Mumbai to a
+  Compliance-locked Hyderabad bucket. At rollout, 91 daily dump and checksum
+  pairs, three monthly pins, and the deployed release recovery set were
+  verified. Isolated database restores passed for all three environments.
+  See [Immutable Backup and Recovery](docs/current-state/immutable-backup-recovery.md).
 - Staging deployed `d4fc40bb96ce0fc50ba589577c1b9e4e2e8f9e27` with Expo web
   `expo-web-v2026.12.03.1`. `DEPLOY_STAGING_OK` confirmed migrations at head,
   healthy app and DORIS, maintenance off, and unchanged hosted APK checksums.

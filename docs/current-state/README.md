@@ -3,7 +3,7 @@ title: Current State Index
 doc_type: index
 status: active
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-12-03
 ---
 
 # Current State Index
@@ -34,6 +34,8 @@ Read these documents in this order:
     - [Split Production TLS](split-production-tls.md): certificate paths, issuing and copying for the three-host deployment
     - [Split Production Deploy Runbook](split-production-deploy.md): preflight, backup, deploy, post-checks and rollback for the three-host deployment
     - [Release Process](release-process.md): how each deliverable is released (server image, web export, Collect and Collect Plus APKs, Play bundle, ICD-11 engine, staging deploy), their pins, order and recipes
+    - [Backup And Restore](backup.md): application dumps, retention and restore commands
+    - [Immutable Backup And Recovery](immutable-backup-recovery.md): regional replication, locked archives and release recovery
 11. [Data Manager Dashboard](data-manager-dashboard.md)
 12. [Submission Analytics Materialized View](submission-analytics.md)
     - [AI Analytics Questions](ai-analytics-questions.md): natural-language questions over the per-request `ai_cube`, built-in reports, question catalog, suggestions search and the Typesense container

@@ -1,0 +1,27 @@
+[Unit]
+Description=Upload the latest DigitVA v2 database dump to S3
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=3600
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+User=@BACKUP_SERVICE_USER@
+StateDirectory=digitva-v2-backup-upload
+StateDirectoryMode=0700
+UMask=0077
+Environment=AWS_SHARED_CREDENTIALS_FILE=/dev/null
+Environment=AWS_CONFIG_FILE=/dev/null
+Environment=SOURCE_BUCKET=@SOURCE_BUCKET@
+Environment="LEGACY_BACKUP_DIR=@LEGACY_BACKUP_DIR@"
+UnsetEnvironment=AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE AWS_DEFAULT_PROFILE
+ExecStart=/usr/bin/python3 /usr/local/libexec/digitva-upload-v2-backup.py
+TimeoutStartSec=5min
+Restart=on-failure
+RestartSec=5min
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true

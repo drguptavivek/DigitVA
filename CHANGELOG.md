@@ -5,7 +5,15 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-07
 
-- `digitva-wa14`, `digitva-hla5` (on main, not deployed; reviewed, security
+- Staging deploy of `0a457becf` from `d4fc40bb9` (owner go): migrations at
+  head (`c5e8a1d3f7b2`), `minerva_jobs_worker` on queue `jobs`, web
+  `expo-web-v2026.12.07.2`, `/health` 200, no log errors. The old-APK audit
+  was clear: new error codes appear only on the web-only export-job routes.
+  Backup `pg_dump_minerva_20261207T120310Z.dump`, snapshots
+  `snap-0824888046524be90` and `snap-07cd0b3a5db1aaf53`. This ships
+  `digitva-q9kt`, `wa14`, `hla5`, `15fa7a9ec`, `627c5a8e4` and the ICD-11
+  client tokens.
+- `digitva-wa14`, `digitva-hla5` (deployed 2026-12-07; reviewed, security
   clear): export and members-import jobs run on their own Celery queue `jobs`,
   consumed by a new `minerva_jobs_worker` (concurrency 1, prefork, 300 MB
   per-child cap, 768m limit; dev measured +160 MiB idle, ~290 MiB at an
@@ -14,7 +22,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   maintenance page left on. A finished export whose download would be refused
   now reports `failed` with `scope_changed` or `expired` and no download link,
   so the pages show a translated message instead of raw JSON.
-- `digitva-q9kt` (on main, not deployed; reviewed, security clear):
+- `digitva-q9kt` (deployed 2026-12-07; reviewed, security clear):
   data-management CSV exports and the project members import run as Celery
   jobs. Start returns 202 with a job id; the web clients poll and then
   download (exports) or render the result (import). Job state lives in

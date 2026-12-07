@@ -15,20 +15,19 @@ Working sessions never commit, push, stash or deploy themselves.
 
 ## Start here
 
-Staging runs `d4fc40bb9` (deployed 2026-12-03, owner go) with verified web
-`expo-web-v2026.12.03.1`. Migrations are at head and app and DORIS are healthy.
-Staging offers the Collect and Collect Plus 0.3.35 arm64 APKs from
+Staging runs `0a457becf` (deployed 2026-12-07, owner go) with verified web
+`expo-web-v2026.12.07.2`. Migrations are at head (`c5e8a1d3f7b2`), and
+`minerva_jobs_worker` consumes only `jobs` while the main worker consumes only
+`celery`. Staging offers the Collect and Collect Plus 0.3.35 arm64 APKs from
 `private/android-hosted` (owner go). The 0.3.35 Play AAB is
 an artifact of run 46949332543. Release files and checksums are in
 `docs/current-state/android-release-builds.md`. Fresh S3 backup
-`pg_dump_minerva_20261202T200657Z.dump`. Server rollback to `6325e28d9`:
-`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 6325e28d9a907851ee7784588ddda165bcdb040f`.
+`pg_dump_minerva_20261207T120310Z.dump`; EBS snapshots
+`snap-0824888046524be90` (OS) and `snap-07cd0b3a5db1aaf53` (data). Server
+rollback to `d4fc40bb9`:
+`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh d4fc40bb96ce0fc50ba589577c1b9e4e2e8f9e27`.
 Signed-in staging pages and a physical-device check are pending.
-Main is ahead of staging by `627c5a8e4` (slow endpoints, MV refresh skip)
-and `15fa7a9ec` (gunicorn memory recycling, slim beat, ICD GC); deploy needs
-the owner's go. Deploy caveat: a DM refresh queued before the worker restarts
-is dropped as unregistered; the hourly refresh catches up. Compose,
-`wait-for-celery-beat-db.sh` and `make_beat.py` ship together.
+On dev run `docker compose up -d minerva_jobs_worker` after pulling.
 Release order: APKs and web export first, pin, then the server image.
 The demo stack runs `eeb8e4815` (env backup
 `/data/digitva-demo.env.pre-eeb8e4815`) with 0.3.33 (web
@@ -78,32 +77,27 @@ Owner decisions waiting:
 
 ## Ranked next steps
 
-1. `digitva-q9kt` export/import jobs on main (migration `c5e8a1d3f7b2`):
-   the staging deploy on the owner's go. Ship the web export with it; the
-   members import UI and its server must deploy together.
-   The deploy also starts `minerva_jobs_worker` (`digitva-wa14`); on dev run
-   `docker compose up -d minerva_jobs_worker` after pulling.
-2. ICD-11 client tokens on main (`f09e6ec6f`, migration `a4d7e2c9b1f6`);
-   staging deploy and first live token need the owner's go. `digitva-zcmg`.
-3. Dropdowns `digitva-329t`, `jhc5` (in 0.3.34): `digitva-wlfr` is reachable
+1. ICD-11 client tokens (`f09e6ec6f`) are on staging since 2026-12-07; the
+   first live token needs the owner's go. `digitva-zcmg`.
+2. Dropdowns `digitva-329t`, `jhc5` (in 0.3.34): `digitva-wlfr` is reachable
    with the Standalone country Select. Collect Plus debug is enrolled on
    emulator-5588.
-4. Device-check 0.3.33/0.3.34: `5cqm`, `2b7d`, `znbm`, `aunm`, `1xof`, `dbcw`,
+3. Device-check 0.3.33/0.3.34: `5cqm`, `2b7d`, `znbm`, `aunm`, `1xof`, `dbcw`,
    `hftq`, `9m8o`, `9cll.5`, `9cll.22`, `tk7j`, `e2ju`.
-5. `digitva-povs` (SMTP limits and relay logs for 21 and 23 Nov; 86 staging
+4. `digitva-povs` (SMTP limits and relay logs for 21 and 23 Nov; 86 staging
    users need a resend if wanted); `hftq`, `flkc`.
-6. Training `digitva-9qer`, `q3iu` (owner supplies
+5. Training `digitva-9qer`, `q3iu` (owner supplies
    `app/services/training_corpus/english_v1.txt`).
-7. `dxg1` (not before 2027-01-20), `p6fs.36`, `088j`, `3vj8`.
-8. P1 owner action: `yacr`, `ddfx`, `77ti`, `zkgx`; partly done `yeg3.1`,
+6. `dxg1` (not before 2027-01-20), `p6fs.36`, `088j`, `3vj8`.
+7. P1 owner action: `yacr`, `ddfx`, `77ti`, `zkgx`; partly done `yeg3.1`,
    `9cll.22.3`, `r9lk`, `xjpk`, `xk41`, `rpqp`.
-9. Refactor epic `digitva-r8nh`: next slices in the beads' notes; not started
+8. Refactor epic `digitva-r8nh`: next slices in the beads' notes; not started
    `.6`, `.7`, `.10`, `.18`, `.19`, `.21`, `.27`-`.29` (ask the owner first);
    bd memory `refactor-behaviour-preservation`; one writer on
    `app/__init__.py`.
-10. `eizq`, `fthd`, `xxfz`, `xt9y`, `wawz` (CPU or edge model only); `f41g`:
+9. `eizq`, `fthd`, `xxfz`, `xt9y`, `wawz` (CPU or edge model only); `f41g`:
    owner "dont fix for now". Queue search has no index yet (`digitva-wqz7`).
-11. Approved 2026-11-27, not started (owner's build order, then a writer):
+10. Approved 2026-11-27, not started (owner's build order, then a writer):
     `digitva-8wct` mandatory passkey-or-TOTP for admin, PIs, In-charge and
     data managers (14-day grace, reverses `authentication-factors.md`);
     `digitva-vg9c` data manager Project Setup and export limits;

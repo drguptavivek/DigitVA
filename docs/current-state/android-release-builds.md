@@ -3,7 +3,7 @@ title: Android Release Builds
 doc_type: runbook
 status: active
 owner: engineering
-last_updated: 2026-12-03
+last_updated: 2026-12-07
 ---
 
 # Android release builds

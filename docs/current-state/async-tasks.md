@@ -320,7 +320,14 @@ generation. Queued by `queue_dm_dashboard_refresh()` after the action's commit,
 deduped by a short Redis key cleared when the task starts. Not recorded in
 `va_sync_runs`.
 
-**Default schedule:** every 1 hour via Celery Beat
+**Schedule:** none; queued only by `queue_dm_dashboard_refresh()`. The hourly
+`refresh_submission_analytics_mv_task` refresh still covers the views.
+
+**Deploy order:** a task queued while the worker still runs the old code is
+dropped as unregistered, and the 120 s dedupe key blocks re-queueing until it
+expires; the hourly refresh catches up (dashboard figures lag up to an hour, no
+data lost). The compose change and `scripts/wait-for-celery-beat-db.sh` ship
+together with `make_beat.py`: beat no longer seeds the schedules, the worker does.
 
 ---
 

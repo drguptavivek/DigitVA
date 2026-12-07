@@ -3,7 +3,7 @@ title: Data Manager Dashboard
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-25
+last_updated: 2026-12-07
 ---
 
 # Data Manager Dashboard
@@ -398,8 +398,10 @@ row count; the `dm_*_export_csv` string functions are thin wrappers for tests.
 cache for five minutes per user. Keys carry the user, the grant fingerprint
 or digest with the authz global version, and the dashboard generation
 (`app/services/dm_dashboard_cache.py`, one Redis key). A DM action that changes
-dashboard figures (`_refresh_dm_dashboard_analytics`, the collection-hold
-decision) calls `dm_dashboard_cache.bump()`: one write, no key scan, nothing
+dashboard figures bumps the generation with `dm_dashboard_cache.bump()`: the collection-hold
+decision calls it directly, and `_refresh_dm_dashboard_analytics` queues
+`refresh_dm_dashboard_analytics_task`, which bumps it in the worker after the
+view refresh. One write, no key scan, nothing
 else in the cache is cleared. The coder dashboard, area summary
 (`area_summary:`), Home KPI (`home_kpi_cache_key`) and public home figures
 (`public-home-stats:v2:`) keys carry it too; the public-demo dashboard

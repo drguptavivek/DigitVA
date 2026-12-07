@@ -27,7 +27,8 @@ Signed-in staging pages and a physical-device check are pending.
 Main is ahead of staging by `627c5a8e4` (slow endpoints, MV refresh skip)
 and `15fa7a9ec` (gunicorn memory recycling, slim beat, ICD GC); deploy needs
 the owner's go. Deploy caveat: a DM refresh queued before the worker restarts
-is dropped as unregistered; the hourly refresh catches up.
+is dropped as unregistered; the hourly refresh catches up. Compose,
+`wait-for-celery-beat-db.sh` and `make_beat.py` ship together.
 Release order: APKs and web export first, pin, then the server image.
 The demo stack runs `eeb8e4815` (env backup
 `/data/digitva-demo.env.pre-eeb8e4815`) with 0.3.33 (web

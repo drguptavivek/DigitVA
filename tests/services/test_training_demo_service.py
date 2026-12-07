@@ -570,7 +570,11 @@ class CoderSlotsTests(TrainingDemoTestBase):
         self.assertEqual(svc._source_order(20, 200), list(range(200)))  # the default is unchanged
 
     def test_more_slots_than_sources_copy_each_source_into_distinct_cases(self):
-        summary = self._wide_session(sources=25, coder_slots=7)
+        # The session id seeds the shuffle of sources onto _source_order's indices, and
+        # 7 slots over 25 sources use some indices once; pin the shuffle so src-001 (the
+        # source with a final COD and attachments) sits on index 0, used four times.
+        with mock.patch.object(svc, "_session_permutation", lambda _sid, n: list(range(n))):
+            summary = self._wide_session(sources=25, coder_slots=7)
         session_id = summary["training_session_id"]
         rows = db.session.execute(
             sa.select(MapTrainingCase.coder_slot, MapTrainingCase.source_va_sid, MapTrainingCase.va_sid,
@@ -589,7 +593,7 @@ class CoderSlotsTests(TrainingDemoTestBase):
             self.assertEqual(len(set(sources)), 10)  # no source twice in one slot
         self.assertEqual(len({frozenset(s) for s in by_slot.values()}), 7)
         repeated = [r for r in rows if r.source_va_sid == "src-001"]
-        self.assertGreater(len(repeated), 1)
+        self.assertEqual(len(repeated), 4)
         # Each copy of a repeated source is its own submission, payload and answer key.
         sids = [r.va_sid for r in repeated]
         self.assertEqual(len(db.session.scalars(sa.select(VaSubmissions.va_sid).where(

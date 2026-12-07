@@ -265,7 +265,8 @@ export default function DataScreen() {
     runDmExport(request, kind, exportApiParams(apiFilters), { navigate: (url) => window.location.assign(url), isCancelled: () => !alive.current })
       .then((outcome) => {
         if (!alive.current) return;
-        setExportMessage(outcome.state === "failed" ? outcome.error || t("dataExportFailed") : outcome.state === "timeout" ? t("dataExportTimeout") : "");
+        if (outcome.state === "failed") setExportMessage(outcome.errorCode === "scope_changed" ? t("dataExportScopeChanged") : outcome.errorCode === "expired" ? t("dataExportExpired") : outcome.error || t("dataExportFailed"));
+        else setExportMessage(outcome.state === "timeout" ? t("dataExportTimeout") : "");
       })
       .catch((caught) => alive.current && setExportMessage(browserErrorText(caught)))
       .finally(() => alive.current && setExporting(null));

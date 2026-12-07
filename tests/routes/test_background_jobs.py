@@ -166,6 +166,18 @@ class ExportJobTests(BaseTestCase):
             refused = self.client.get(url)
         self.assertEqual(refused.status_code, 409)
         self.assertEqual(refused.get_json()["error_code"], "scope_changed")
+        # The status poll says so first, so a page never navigates to the 409.
+        status_url = f"{DM}/export-jobs/{job_id}"
+        self.assertIn("download_url", self.client.get(status_url).get_json())
+        with patch("app.services.background_job_service._access_projection", return_value=["other"]):
+            body = self.client.get(status_url).get_json()
+        self.assertEqual((body["status"], body["error_code"]), ("failed", "scope_changed"))
+        self.assertNotIn("download_url", body)
+        # A member who may no longer export at all (begin_export refuses) too.
+        with patch("app.routes.api.data_management.begin_export", return_value=False):
+            body = self.client.get(status_url).get_json()
+        self.assertEqual((body["status"], body["error_code"]), ("failed", "scope_changed"))
+        self.assertNotIn("download_url", body)
 
     def test_a_grant_change_before_the_worker_runs_does_not_fail_the_job(self):
         response, job_id = self._start()
@@ -212,7 +224,10 @@ class ExportJobTests(BaseTestCase):
                 patch("app.services.background_job_service.datetime") as clock:
             clock.now.return_value = datetime.now(UTC) + timedelta(hours=2)
             gone = self.client.get(url)
+            status = self.client.get(f"{DM}/export-jobs/{job_id}").get_json()
         self.assertEqual(gone.status_code, 410)
+        self.assertEqual((status["status"], status["error_code"]), ("failed", "expired"))
+        self.assertNotIn("download_url", status)
 
     def test_a_failing_writer_fails_the_job_with_a_generic_message(self):
         response, job_id = self._start()

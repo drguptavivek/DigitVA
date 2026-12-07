@@ -195,7 +195,7 @@ export const startDmExport = (request: JsonRequester, kind: ExportKind, params: 
   request(`${DM_API}/submissions/export-jobs${dmQuery({ kind, ...params })}`, { method: "POST" }) as Promise<DmExportJob>;
 export const getDmExportJob = (request: JsonRequester, statusUrl: string) => request(statusUrl) as Promise<DmExportJob>;
 
-export type DmExportOutcome = { state: "done" | "timeout" | "cancelled" } | { state: "failed"; error?: string };
+export type DmExportOutcome = { state: "done" | "timeout" | "cancelled" } | { state: "failed"; error?: string; errorCode?: string };
 
 export interface DmExportHooks {
   /** Go to a download URL (the page navigates; never a fetch). */
@@ -222,7 +222,7 @@ export async function runDmExport(request: JsonRequester, kind: ExportKind, para
   let waited = 0;
   for (let polls = 0; ; polls += 1) {
     if (job.status === "done" && job.download_url) { hooks.navigate(job.download_url); return { state: "done" }; }
-    if (job.status === "failed") return { state: "failed", error: job.error };
+    if (job.status === "failed") return { state: "failed", error: job.error, errorCode: job.error_code };
     if (waited >= (hooks.maxMs ?? 600_000)) return { state: "timeout" };
     const delay = polls < 2 ? 1000 : 2000;
     await wait(delay);

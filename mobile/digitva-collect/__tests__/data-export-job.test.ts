@@ -39,7 +39,14 @@ describe("runDmExport", () => {
 
   it("reports a failed job and does not navigate", async () => {
     const t = setup([job("pending"), job("failed", { error: "boom" })]);
-    expect(await runDmExport(t.request, "data", {}, { navigate: t.navigate, wait: t.wait })).toEqual({ state: "failed", error: "boom" });
+    expect(await runDmExport(t.request, "data", {}, { navigate: t.navigate, wait: t.wait })).toEqual({ state: "failed", error: "boom", errorCode: undefined });
+    expect(t.navigate).not.toHaveBeenCalled();
+  });
+
+  it("passes a refused download's code on instead of navigating to it", async () => {
+    const t = setup([job("pending"), job("failed", { error_code: "expired", error: "This export has expired." })]);
+    expect(await runDmExport(t.request, "data", {}, { navigate: t.navigate, wait: t.wait }))
+      .toEqual({ state: "failed", error: "This export has expired.", errorCode: "expired" });
     expect(t.navigate).not.toHaveBeenCalled();
   });
 

@@ -68,7 +68,7 @@ from app.services.data_management_service import (
     write_dm_submissions_export_csv,
 )
 from app.services import collection_hold, smartva_service
-from app.services.authz import Action, AuthzError, can, require
+from app.services.authz import Action, AuthzError, begin_export, can, require
 from app.services import dm_dashboard_cache
 from app.utils import va_user_timezone_name
 from app.services import background_job_service as background_jobs
@@ -389,6 +389,22 @@ def _export_job_body(job) -> dict:
     }
 
 
+_SCOPE_CHANGED = ("scope_changed", "Your access changed since this export was made. Start a new export.", 409)
+_EXPIRED = ("expired", "This export has expired. Start a new export.", 410)
+
+
+def _download_refusal(job):
+    """Why the caller cannot download the done *job* now: ``_SCOPE_CHANGED``
+    when their own access differs from the one it was built under,
+    ``_EXPIRED`` once its file is gone; else None. Needs the request in
+    export mode (``begin_export``), as the download route is."""
+    if background_jobs.access_fingerprint(current_user) != job.params.get("access"):
+        return _SCOPE_CHANGED
+    if background_jobs.export_download_ref(job) is None:
+        return _EXPIRED
+    return None
+
+
 @bp.post("/submissions/export-jobs")
 @export_required()
 @role_required("data_manager", "admin")
@@ -449,7 +465,16 @@ def export_job_status(job_id: str):
     job = background_jobs.owned_job(job_id, current_user.user_id, JOB_KIND_DM_EXPORT)
     if job is None:
         return api_error("Export job not found.", status_code=404)
-    return jsonify(_export_job_body(job))
+    body = _export_job_body(job)
+    if job.status == JOB_DONE:
+        # Answer now what the download would refuse, so a page shows a
+        # readable message instead of navigating to a JSON error.
+        exporting = begin_export(current_user, ("data_manager", "admin"))
+        refusal = _download_refusal(job) if exporting else _SCOPE_CHANGED
+        if refusal is not None:
+            body.pop("download_url", None)
+            body.update(status="failed", error_code=refusal[0], error=refusal[1])
+    return jsonify(body)
 
 
 @bp.get("/export-jobs/<job_id>/download")
@@ -465,11 +490,12 @@ def export_job_download(job_id: str):
         return api_error("Export job not found.", status_code=404)
     if job.status != JOB_DONE:
         return api_error("The export is not ready.", status_code=409)
-    if background_jobs.access_fingerprint(current_user) != job.params.get("access"):
-        return api_error("Your access changed since this export was made. Start a new export.",
-                         code="scope_changed", status_code=409, error_code="scope_changed")
-    gone = api_error("This export has expired. Start a new export.",
-                     code="expired", status_code=410, error_code="expired")
+    refusal = _download_refusal(job)
+    if refusal is not None:
+        code, message, status = refusal
+        return api_error(message, code=code, status_code=status, error_code=code)
+    code, message, status = _EXPIRED
+    gone = api_error(message, code=code, status_code=status, error_code=code)
     ref = background_jobs.export_download_ref(job)
     if ref is None:
         return gone

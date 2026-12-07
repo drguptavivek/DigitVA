@@ -1814,6 +1814,8 @@
   "dataExportPreparing": "एक्सपोर्ट तैयार हो रहा है…",
   "dataExportFailed": "एक्सपोर्ट नहीं हो सका। फिर से कोशिश करें।",
   "dataExportTimeout": "एक्सपोर्ट में बहुत समय लग रहा है। बाद में फिर से कोशिश करें।",
+  "dataExportExpired": "इस एक्सपोर्ट की समय-सीमा खत्म हो गई है। नया एक्सपोर्ट शुरू करें।",
+  "dataExportScopeChanged": "यह एक्सपोर्ट बनने के बाद आपकी पहुँच बदल गई है। नया एक्सपोर्ट शुरू करें।",
   "dataFilterSearch": "खोज",
   "dataFilterProject": "परियोजना",
   "dataFilterSite": "साइट",

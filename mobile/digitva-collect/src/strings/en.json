@@ -1814,6 +1814,8 @@
   "dataExportPreparing": "Preparing export…",
   "dataExportFailed": "The export failed. Try again.",
   "dataExportTimeout": "The export is taking too long. Try again later.",
+  "dataExportExpired": "This export has expired. Start a new export.",
+  "dataExportScopeChanged": "Your access changed since this export was made. Start a new export.",
   "dataFilterSearch": "Search",
   "dataFilterProject": "Project",
   "dataFilterSite": "Site",

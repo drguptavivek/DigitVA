@@ -25,9 +25,8 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 from cryptography.fernet import Fernet
 from config import (
-    Config,
-    DevelopmentConfig,
-    TestConfig,
+    default_config_class,
+    demo_celery_settings,
     trusted_hosts_for,
     validate_attachment_store_config,
 )
@@ -129,15 +128,6 @@ def celery_init_app(app: Flask) -> Celery:
     app.extensions["celery"] = celery_app
     return celery_app
 
-def _default_config_class():
-    flask_env = os.environ.get("FLASK_ENV", "").lower().strip()
-    if flask_env == "development":
-        return DevelopmentConfig
-    if flask_env == "testing":
-        return TestConfig
-    return Config
-
-
 def _current_user_timezone():
     tz_name = getattr(current_user, "timezone", "Asia/Kolkata") or "Asia/Kolkata"
     try:
@@ -187,12 +177,7 @@ def _namespace_public_demo(app: Flask) -> None:
         NOTIFICATION_CACHE_PREFIX="digitva_demo_msg:last:",
         SWEEP_LOCK_KEY_PREFIX="demo:",
     )
-    celery_conf = dict(app.config.get("CELERY", {}))
-    keyprefix = {"global_keyprefix": "demo:"}
-    celery_conf["task_default_queue"] = "demo"
-    for option in ("broker_transport_options", "result_backend_transport_options"):
-        celery_conf[option] = {**celery_conf.get(option, {}), **keyprefix}
-    app.config["CELERY"] = celery_conf
+    app.config["CELERY"] = demo_celery_settings(app.config.get("CELERY", {}))
 
 
 def _require_same_site_cookies(config):
@@ -213,9 +198,9 @@ def _require_same_site_cookies(config):
 
 
 def create_app(config_class=None, register_routes=True):
-    """Celery beat passes register_routes=False: it only sends tasks by name."""
+    """Tests pass register_routes=False when they need no blueprints."""
     if config_class is None:
-        config_class = _default_config_class()
+        config_class = default_config_class()
     app = Flask(__name__)
     app.config.from_object(config_class)
     _require_same_site_cookies(app.config)

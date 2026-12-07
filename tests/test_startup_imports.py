@@ -66,3 +66,28 @@ class TaskModuleImportTests(TestCase):
                     timeout=180,
                 )
                 self.assertEqual(done.returncode, 0, done.stderr)
+
+
+class BeatEntryPointTests(TestCase):
+    """Beat starts from make_beat.py without the Flask app, with the same
+    Celery settings, and on a public demo with the demo's queue and prefix."""
+
+    CODE = (
+        "import json, sys, make_beat\n"
+        "c = make_beat.celery_app.conf\n"
+        "print(json.dumps([c.task_default_queue, c.broker_transport_options.get('global_keyprefix'),"
+        " c.beat_dburi is not None, 'app' in sys.modules, 'flask' in sys.modules]))\n"
+    )
+
+    def _run(self, demo):
+        env = {**os.environ, "PUBLIC_DEMO_ENABLED": "true" if demo else "false"}
+        done = subprocess.run([sys.executable, "-c", self.CODE], env=env, cwd=REPO_ROOT,
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout.strip().splitlines()[-1])
+
+    def test_main_beat_uses_default_queue_without_the_app(self):
+        self.assertEqual(self._run(demo=False), ["celery", None, True, False, False])
+
+    def test_demo_beat_uses_demo_queue_and_prefix(self):
+        self.assertEqual(self._run(demo=True), ["demo", "demo:", True, False, False])

@@ -11,10 +11,10 @@ from app.logging.va_logger import (
     va_detailed_formatter,
 )
 
-# Beat runs with DIGITVA_REGISTER_ROUTES=0 (scripts/wait-for-celery-beat-db.sh):
-# it never renders a page. The worker keeps the routes for the email
-# templates it renders.
-flask_app = create_app(register_routes=os.environ.get("DIGITVA_REGISTER_ROUTES") != "0")
+# The worker only: beat starts from make_beat.py and never builds the app.
+# The worker keeps the routes for the email templates it renders, and seeds
+# the beat schedule below on every start.
+flask_app = create_app()
 
 # Silence noisy SQLAlchemy INFO logging in Celery worker/beat output
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)

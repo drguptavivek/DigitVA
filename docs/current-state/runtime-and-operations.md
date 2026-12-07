@@ -3,7 +3,7 @@ title: Runtime And Operations
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-25
+last_updated: 2026-12-07
 ---
 
 # Runtime And Operations
@@ -205,11 +205,14 @@ Current behavior:
   SmartVA models. On a 6,932-case SmartVA backlog that was 216 s of a 599 s
   drain, and it ate most of the gain of running queued cases together
   ([SmartVA throughput](smartva-analysis.md#throughput), bead digitva-96ik)
-- celery beat boots the app without blueprints: `scripts/wait-for-celery-beat-db.sh`
-  exports `DIGITVA_REGISTER_ROUTES=0` and `make_celery.py` passes it to
-  `create_app(register_routes=...)`. Beat only sends tasks by name; schedule
-  seeding and `cleanup_stale_runs()` run as before. The worker keeps the
-  routes for the email templates it renders
+- celery beat never builds the Flask app: `scripts/wait-for-celery-beat-db.sh`
+  starts it from `make_beat.py`, a bare Celery app with the same `CELERY`
+  settings (and, on a public demo, the demo's queue and key prefix from
+  `config.demo_celery_settings`). Beat only sends due tasks by name. Schedule
+  seeding and `cleanup_stale_runs()` run on worker startup (`make_celery.py`);
+  the database scheduler picks up rows changed after beat started. This took
+  each beat from ~123 MB to ~59 MB of private memory (2026-12-07). Beat's log
+  lines go to the container log only, not `logs/celery_tasks.log`
 - all services run Python entrypoints directly (`flask`, `celery`, `gunicorn`) — no `uv run` wrapper needed
 
 Current health checks:
@@ -284,6 +287,18 @@ Current startup sequence:
 1. retry `flask db upgrade` until DB is reachable
 2. start Gunicorn on port `5000` with `--preload` and `GUNICORN_WORKERS`
    workers (default 1; the split production deploy sets 2 x 4 threads)
+   using `gunicorn_app.conf.py`. Workers are recycled on memory (RAM plus
+   swap), not on a request count: above 300 MB a worker restarts once it has
+   had no request in flight for 30 s (and is at least 10 minutes old, so a
+   worker that starts big cannot restart every quiet 30 s), above 450 MB right after the request
+   that took it there; 20,000 requests (+ up to 2,000 jitter) is a backstop.
+   A restart is a ~0.1 s fork of the preloaded master and waits up to 120 s
+   (`graceful_timeout`) for in-flight requests. Workers otherwise grew from
+   ~190 MB to ~450 MB over 4 days on staging, and a 1,000-request limit
+   would have restarted them every few minutes at a training-day peak (870
+   requests a minute). The master calls `gc.freeze()` before forking so
+   workers keep sharing the preloaded app's memory, and does not parse the
+   reference XLSForm (only the admin translation pages use it, on first use)
 
 Current implication:
 

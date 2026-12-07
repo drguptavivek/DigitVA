@@ -19,8 +19,8 @@ done
 
 echo "Celery beat database dependencies are ready."
 
-# Beat boots the app without blueprints (make_celery.py).
-export DIGITVA_REGISTER_ROUTES=0
-exec celery -A make_celery:celery_app beat \
+# Beat starts from make_beat.py, a bare Celery app: it only sends due tasks
+# by name. The worker seeds the schedule rows (make_celery.py).
+exec celery -A make_beat:celery_app beat \
   --loglevel=info \
   -S sqlalchemy_celery_beat.schedulers:DatabaseScheduler

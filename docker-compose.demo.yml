@@ -190,7 +190,8 @@ services:
     # Half the app's weight (256): nice alone cannot cross containers (bead g8iu).
     cpu_shares: 128
 
-  # Seeds the demo's allowlisted schedule (make_celery.py). Never given the
+  # Sends the demo's due tasks (make_beat.py); the demo worker seeds the
+  # allowlisted schedule (make_celery.py). Never given the
   # PII private key (owner decision 13, as in main), so no secret; the empty
   # tmpfs masks /app/private in case an image was ever built with a key.
   demo_celery_beat:

@@ -814,3 +814,26 @@ class DevelopmentConfig(Config):
     SESSION_COOKIE_SECURE = False
     REMEMBER_COOKIE_SECURE = False
     WTF_CSRF_SSL_STRICT = False
+
+
+def default_config_class():
+    """The config class for this process, from FLASK_ENV (production by default)."""
+    flask_env = os.environ.get("FLASK_ENV", "").lower().strip()
+    if flask_env == "development":
+        return DevelopmentConfig
+    if flask_env == "testing":
+        return TestConfig
+    return Config
+
+
+def demo_celery_settings(celery):
+    """A public demo's Celery settings: its own queue and Redis key prefix
+    (docs/policy/public-demo.md section 8a), so a demo pointed at the main
+    Redis by mistake can neither send to nor consume the main deployment's
+    tasks. Shared by the app factory and the beat entry point (make_beat.py)."""
+    settings = dict(celery)
+    keyprefix = {"global_keyprefix": "demo:"}
+    settings["task_default_queue"] = "demo"
+    for option in ("broker_transport_options", "result_backend_transport_options"):
+        settings[option] = {**settings.get(option, {}), **keyprefix}
+    return settings

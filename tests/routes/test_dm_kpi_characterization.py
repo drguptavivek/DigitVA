@@ -125,6 +125,14 @@ class DmKpiCharacterizationTests(BaseTestCase):
         super().setUpClass()
         cls.anchor = _anchor()
         cls._ensure_base_research_project_and_site()
+        # compute_review_rate compares seeded coder_finalized events (4-29 h old,
+        # depending on the hour) with NOW() - recode window. Widen the window to
+        # its 7-day maximum so the seeds are inside it at any hour of the day.
+        db.session.execute(
+            sa.update(VaProjectMaster)
+            .where(VaProjectMaster.project_id == cls.BASE_PROJECT_ID)
+            .values(recode_window_minutes=7 * 24 * 60)
+        )
         db.session.add(
             VaForms(
                 form_id=cls.FORM_ID,

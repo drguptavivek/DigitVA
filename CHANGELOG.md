@@ -5,7 +5,7 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-07
 
-- `digitva-q9kt` (branch `claude/dazzling-vaughan-875b02`, not deployed):
+- `digitva-q9kt` (on main, not deployed; reviewed, security clear):
   data-management CSV exports and the project members import run as Celery
   jobs. Start returns 202 with a job id; the web clients poll and then
   download (exports) or render the result (import). Job state lives in
@@ -28,8 +28,8 @@ What landed, newest first. Details live in the commits and the linked docs;
   Full backend suite before both: 8690 passed, 7 skipped.
 - Staging host has a 2 GB swapfile (`vm.swappiness=10`): both OOM kills
   (Nov 20, Dec 2) hit ICD-API ~30 s into a deploy with ~270 MB free.
-- The exports-as-jobs work is on branch `claude/dazzling-vaughan-875b02`
-  (`c937417d7`), not merged; follow-up `digitva-4mud`.
+- Exports-as-jobs follow-ups: `digitva-4mud` (retire the synchronous GET
+  exports), `digitva-bhsv` (import preview PII retention).
 
 ## 2026-12-06
 

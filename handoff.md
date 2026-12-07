@@ -68,8 +68,7 @@ Owner decisions waiting:
 - Policy `docs/policy/data-manager-project-setup-exports-and-2fa.md`: `8wct`,
   `vg9c`, `hwxy` wait only on the owner's build order (step 10).
 - Staging performance (`digitva-064i`): turn on `log_lock_waits` on the
-  staging DB to confirm draft-submit lock waits; merge the exports-as-jobs
-  branch `claude/dazzling-vaughan-875b02` (`c937417d7`).
+  staging DB to confirm draft-submit lock waits.
 - Staging memory (`digitva-hfxm`): moving the demo stack (~840 MB) off the
   app host is the next lever. ODK backup to S3 waits on the owner's S3 key.
 - Retire v2 EC2 on or after 2026-12-13 (`digitva-invz`).
@@ -79,8 +78,7 @@ Owner decisions waiting:
 
 ## Ranked next steps
 
-1. `digitva-q9kt` export/import jobs on branch `claude/dazzling-vaughan-875b02`
-   (migration `c5e8a1d3f7b2` chains on `a4d7e2c9b1f6`): review, land, then
+1. `digitva-q9kt` export/import jobs on main (migration `c5e8a1d3f7b2`):
    the staging deploy on the owner's go. Ship the web export with it; the
    members import UI and its server must deploy together.
 2. ICD-11 client tokens on main (`f09e6ec6f`, migration `a4d7e2c9b1f6`);

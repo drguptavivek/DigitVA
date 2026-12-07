@@ -239,7 +239,9 @@ def combined_status_case(register=VaDeathRegister.status):
     )
 
 
-def waiting(status, *, submission=CASE_SUBMISSION, registered: bool = True) -> SimpleNamespace:
+def waiting(
+    status, *, submission=CASE_SUBMISSION, registered: bool = True, project=None
+) -> SimpleNamespace:
     """``(interview, coding, days_waiting)`` as SQL for the overdue rules
     (module docstring) over the combined *status* CASE: the two overdue
     conditions and the whole days waited (NULL when the case waits for
@@ -248,10 +250,13 @@ def waiting(status, *, submission=CASE_SUBMISSION, registered: bool = True) -> S
     "Today" and the days counted are on the case's project clock
     (docs/policy/area-dashboard.md, "Overdue"). *registered* False: a
     submission with no register row, which never waits for an interview;
-    nothing then reads ``VaDeathRegister``, so it is not cross-joined in."""
+    nothing then reads ``VaDeathRegister``, so it is not cross-joined in.
+    *project* (an id or SQL expression) names the clock's project when the
+    caller already fixes it, saving the per-row form lookup."""
     form = aliased(VaForms)
-    project = (VaDeathRegister.project_id if registered else
-               sa.select(form.project_id).where(form.form_id == submission.va_form_id).correlate_except(form).scalar_subquery())
+    if project is None:
+        project = (VaDeathRegister.project_id if registered else
+                   sa.select(form.project_id).where(form.form_id == submission.va_form_id).correlate_except(form).scalar_subquery())
     tz = project_clock.tz_of(project)
     today = project_clock.sql_today(tz)
     coding_since = project_clock.sql_day(submission.va_submission_date, tz, naive_utc=True)
@@ -957,9 +962,24 @@ def _page_statement(user: VaUsers, preset: str, f: CaseFilters, cursor: str | No
         ]
     if mixed:
         columns.append(sa.cast(VaDeathRegister.death_id, sa.Text).label("row_key"))
+    # Filter, order and limit on the death ids first, joined only to what the
+    # conditions read; the names, units and other columns are then read for
+    # the page's rows alone. Same rows and order: (sort column, death_id) is
+    # unique, and every join below is on a unique key.
+    page = (
+        sa.select(VaDeathRegister.death_id)
+        .select_from(VaDeathRegister)
+        .outerjoin(VaSubmissionWorkflow, VaSubmissionWorkflow.va_sid == VaDeathRegister.va_sid)
+        .outerjoin(CASE_SUBMISSION, CASE_SUBMISSION.va_sid == VaDeathRegister.va_sid)
+        .where(*conditions)
+        .order_by(*_order(sort))
+        .limit(limit + 1)
+        .subquery("register_page")
+    )
     statement = (
         sa.select(*columns)
         .select_from(VaDeathRegister)
+        .join(page, page.c.death_id == VaDeathRegister.death_id)
         .outerjoin(MasOrgUnit, MasOrgUnit.org_unit_id == VaDeathRegister.org_unit_id)
         .outerjoin(VaSiteMaster, VaSiteMaster.site_id == VaDeathRegister.site_id)
         .outerjoin(registrant, registrant.user_id == VaDeathRegister.registered_by)
@@ -967,9 +987,7 @@ def _page_statement(user: VaUsers, preset: str, f: CaseFilters, cursor: str | No
         .outerjoin(VaSubmissionWorkflow, VaSubmissionWorkflow.va_sid == VaDeathRegister.va_sid)
         .outerjoin(CASE_SUBMISSION, CASE_SUBMISSION.va_sid == VaDeathRegister.va_sid)
         .outerjoin(_CASE_AUTHORITY, _CASE_AUTHORITY.va_sid == VaDeathRegister.va_sid)
-        .where(*conditions)
         .order_by(*_order(sort))
-        .limit(limit + 1)
     )
     if not mixed:
         return statement, sort
@@ -1067,7 +1085,7 @@ def _unregistered_filters(reach: _Reach, f: CaseFilters, status) -> list:
     conditions += _day_bounds(sub.va_submission_date, f.reported_from, f.reported_to)
     conditions += _day_bounds(sub.va_submission_date, f.submitted_from, f.submitted_to)
     if f.overdue:
-        conditions.append(getattr(waiting(status, submission=sub, registered=False), f.overdue))
+        conditions.append(getattr(waiting(status, submission=sub, registered=False, project=VaForms.project_id), f.overdue))
     if f.sex:
         conditions.append(sa.func.lower(sub.va_deceased_gender) == f.sex)
     if f.age_min is not None:
@@ -1086,7 +1104,7 @@ def _with_unregistered_rows(register, reach: _Reach, preset: str, f: CaseFilters
     ordered by ``(sort column, row_key)`` in "C" collation and limited."""
     sub = VaSubmissions
     status = unregistered_status_case()
-    wait = waiting(status, submission=sub, registered=False)
+    wait = waiting(status, submission=sub, registered=False, project=VaForms.project_id)
     conditions = [*_unregistered_conditions(reach, f, status), *_status_conditions(preset, f, status)]
     # Keyset and order on the raw naive column (its index); the row carries it as UTC.
     raw = sub.va_created_at if sort == "reported" else sub.va_updated_at
@@ -1131,17 +1149,28 @@ def _with_unregistered_rows(register, reach: _Reach, preset: str, f: CaseFilters
         for c in register.selected_columns
     ]
     direction = sa.asc if sort == "oldest" else sa.desc
+    order = (direction(raw), direction(sub.va_sid.collate("C")))
+    # As the register branch: the page's submission ids first, then their columns.
+    page = (
+        sa.select(sub.va_sid)
+        .select_from(sub)
+        .join(VaForms, VaForms.form_id == sub.va_form_id)
+        .outerjoin(VaSubmissionWorkflow, VaSubmissionWorkflow.va_sid == sub.va_sid)
+        .where(*conditions)
+        .order_by(*order)
+        .limit(limit + 1)
+        .subquery("submission_page")
+    )
     submissions = (
         sa.select(*columns)
         .select_from(sub)
+        .join(page, page.c.va_sid == sub.va_sid)
         .join(VaForms, VaForms.form_id == sub.va_form_id)
         .outerjoin(MasOrgUnit, MasOrgUnit.org_unit_id == sub.org_unit_id)
         .outerjoin(VaSiteMaster, VaSiteMaster.site_id == VaForms.site_id)
         .outerjoin(VaSubmissionWorkflow, VaSubmissionWorkflow.va_sid == sub.va_sid)
         .outerjoin(_CASE_AUTHORITY, _CASE_AUTHORITY.va_sid == sub.va_sid)
-        .where(*conditions)
-        .order_by(direction(raw), direction(sub.va_sid.collate("C")))
-        .limit(limit + 1)
+        .order_by(*order)
     )
     cases = sa.union_all(
         sa.select(register.subquery("register_rows")), sa.select(submissions.subquery("submission_rows")),

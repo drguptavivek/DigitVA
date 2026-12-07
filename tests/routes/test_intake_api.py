@@ -39,6 +39,7 @@ from app.models import (
 from app.services import organization_service as org
 from app.services.runtime_form_sync_service import _ensure_legacy_project_site_rows
 from tests.base import BaseTestCase
+from tests.query_counter import count_statements
 
 
 def _page_context(client):
@@ -557,26 +558,29 @@ class IntakeApiTests(BaseTestCase):
 
         db.session.get(VaProjectMaster, self.PROJECT_ID).project_country_iso3 = "BGD"
         db.session.commit()
-        submitted = self.client.post(
-            f"/api/v1/intake/drafts/{draft['draft_id']}/submit",
-            json={
-                "completion": {
-                    "valid": True,
-                    "issues": [],
-                    "data": {
-                        "Id10013": "yes",
-                        "Id10017": "Bina",
-                        "Id10018": "Sahu",
-                        "Id10019": "female",
-                        # The calculated date of death (Id10023_a / _b).
-                        "Id10023": (date.today() - timedelta(days=5)).isoformat(),
-                        "finalAgeInYears": "71",
-                        "narr_language": "english",
-                    },
-                }
-            },
-            headers=self._csrf_headers(),
-        )
+        with count_statements() as statements:
+            submitted = self.client.post(
+                f"/api/v1/intake/drafts/{draft['draft_id']}/submit",
+                json={
+                    "completion": {
+                        "valid": True,
+                        "issues": [],
+                        "data": {
+                            "Id10013": "yes",
+                            "Id10017": "Bina",
+                            "Id10018": "Sahu",
+                            "Id10019": "female",
+                            # The calculated date of death (Id10023_a / _b).
+                            "Id10023": (date.today() - timedelta(days=5)).isoformat(),
+                            "finalAgeInYears": "71",
+                            "narr_language": "english",
+                        },
+                    }
+                },
+                headers=self._csrf_headers(),
+            )
+        # Ceiling on the measured 72 (every read a PK or indexed lookup).
+        self.assertLessEqual(len(statements), 80)
         self.assertEqual(submitted.status_code, 201, submitted.get_json())
         va_sid = submitted.get_json()["va_sid"]
         self.assertIsNotNone(db.session.get(VaSubmissions, va_sid))

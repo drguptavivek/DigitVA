@@ -128,6 +128,7 @@ from app.services.user_search_service import (  # noqa: F401
     _mask_phone,
     _serialize_user,
     serialize_searched_users,
+    serialize_users,
     user_search_condition,
 )
 
@@ -2139,7 +2140,7 @@ def admin_users():
 
     users = db.session.scalars(stmt.order_by(VaUsers.email).limit(25 if not master else None)).all()
     if master:  # admin-only (checked above)
-        return jsonify({"users": [_serialize_user(u, include_profile=True) for u in users]})
+        return jsonify({"users": serialize_users(users, include_profile=True)})
     # A project PI searches the platform; contacts outside its reach are masked.
     return jsonify({"users": serialize_searched_users(users)})
 

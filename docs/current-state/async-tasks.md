@@ -3,7 +3,7 @@ title: Asynchronous Background Tasks
 doc_type: current-state
 status: active
 owner: maintainers
-last_updated: 2026-11-12
+last_updated: 2026-12-07
 ---
 
 # Asynchronous Background Tasks
@@ -39,9 +39,11 @@ CELERY = {
 
 ## Startup Sequence (`make_celery.py`)
 
-On worker/beat startup `make_celery.py`:
+Beat does not run this: it starts from `make_beat.py`, a bare Celery app that only sends due tasks by name (runtime-and-operations.md, "Process Memory").
 
-1. Creates the Flask app via `create_app()`; beat without blueprints (`DIGITVA_REGISTER_ROUTES=0`, set by `scripts/wait-for-celery-beat-db.sh`; runtime-and-operations.md, "Process Memory")
+On worker startup `make_celery.py`:
+
+1. Creates the Flask app via `create_app()`
 2. Retrieves `celery_app` from `flask_app.extensions["celery"]`
 3. Imports `app.tasks.sync_tasks` to register tasks with the worker
 4. Calls `cleanup_stale_runs()` — marks orphaned `running` sync rows (older than 45 minutes) as `error`
@@ -304,6 +306,19 @@ run_single_form_sync(form_id: str, triggered_by: str = "manual")
 2. Refreshes `va_submission_analytics_mv` using `REFRESH MATERIALIZED VIEW CONCURRENTLY`
 3. Records the refreshed row count in `records_updated`
 4. Marks the run `success` or `error`
+
+Before step 2 it compares the write counters of the tables the views read with
+those stored at the last successful refresh; unchanged means no refresh: the run
+is recorded `success` with a "Skipped" progress message and no row count
+(see `submission-analytics.md`).
+
+### `app.tasks.sync_tasks.refresh_dm_dashboard_analytics_task`
+
+**Purpose:** After a data-manager upstream-change or revision-request action,
+refresh the analytics views concurrently, then bump the dashboard cache
+generation. Queued by `queue_dm_dashboard_refresh()` after the action's commit,
+deduped by a short Redis key cleared when the task starts. Not recorded in
+`va_sync_runs`.
 
 **Default schedule:** every 1 hour via Celery Beat
 

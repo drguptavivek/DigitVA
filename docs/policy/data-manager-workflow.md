@@ -3,7 +3,7 @@ title: Data Manager Workflow Policy
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-25
+last_updated: 2026-12-07
 ---
 
 # Data Manager Workflow Policy
@@ -162,6 +162,10 @@ Export policy:
     cache, which also dropped unrelated entries (SmartVA run markers, captcha
     and passkey challenges).
     Anything that cannot be versioned (Redis down) is computed fresh.
+  - Those three actions queue the analytics refresh to the worker instead of
+    refreshing in the request; the bump follows the refresh, so figures update
+    a few seconds after the action. The hourly refresh skips when no input
+    table changed.
 - **Identifiers each DM export may carry** (owner decision 2026-11-25,
   digitva-r8nh.38). The payload `unique_id` (and `unique_id2`) is never
   exported; the code constants are `CSV_EXPORT_OMIT_PAYLOAD_FIELDS` and

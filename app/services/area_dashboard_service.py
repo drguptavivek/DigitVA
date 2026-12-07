@@ -479,7 +479,7 @@ def _unregistered_overdue(project_id: str):
             VaForms.project_id == project_id,
             submission_is_in_odk(VaSubmissions),
             ~sa.exists().where(VaDeathRegister.va_sid == VaSubmissions.va_sid),
-            waiting(status, submission=VaSubmissions, registered=False).coding,
+            waiting(status, submission=VaSubmissions, registered=False, project=project_id).coding,
         )
         .subquery("unregistered_overdue")
     )

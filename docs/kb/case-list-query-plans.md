@@ -3,7 +3,7 @@ title: Case list query plans
 doc_type: kb
 status: active
 owner: engineering
-last_updated: 2026-10-21
+last_updated: 2026-12-07
 ---
 
 # Case list query plans
@@ -77,3 +77,43 @@ statements under `SET LOCAL jit = off` and puts the caller's `jit` value back
 afterwards (703 to 247 ms for counts, 304 to 70 ms for tiles, no schema
 change). What would help next: cache the counts per scope (short TTL) if the table
 reaches the low hundreds of thousands of cases in one scope.
+
+## Keys first, display columns for the page (2026-12-07)
+
+Staging (9 129 submissions, 492 register rows) spent 215-245 ms in the
+`unregistered=1` page statement: both union branches joined user names, unit
+and site names and the final-COD authority to every candidate row before the
+sort and limit, and the register branch, misestimated (9-12 rows estimated,
+326 actual on staging), rescanned two `Materialize` copies of `va_users` per
+row (on dev the active project-site EXISTS is estimated at 1 row of 20 and
+drives a nested loop that repeats the whole branch 20 times). `_page_statement` and `_with_unregistered_rows` now
+order and limit the keys first (`register_page`: death ids joined to the
+workflow and the case submission only; `submission_page`: submission ids joined
+to `va_forms` and the workflow), then join the display tables for those rows.
+Same rows and order: the sort key is unique and every display join is on a
+unique key. `test_page_keys_are_limited_before_the_display_joins` pins the
+shape.
+
+Dev (8 673 submissions), SQL ms per first page (main statement), before -> after:
+testadmin 98 (73) -> 51 (26) for `interview`, 67 (43) -> 46 (23) for `deaths`,
+98 (73) -> 51 (27) for `coding`; test.coder.nc01 41 (33) -> 36 (28, mostly
+planning of the authz predicate); demo.interviewer (one unit-scope reviewer
+grant) 26-34 (23-32) -> 12 (10). Statement counts unchanged. Not re-measured:
+the 200 000-row register result above predates this shape (the script inserts
+and analyzes, which was out of scope for a read-only run).
+
+Still linear: the `submission_page` scan reads every in-scope submission
+(bitmap on `va_form_id`, workflow join, anti-join on the register, then a
+top-N sort; about 17 ms for 7 830 rows on dev). Walking
+`ix_va_submissions_va_updated_at` backwards and stopping at the limit takes
+under 1 ms for testadmin when the planner is forced to (`enable_bitmapscan`,
+`enable_seqscan`, `enable_sort` off), so no new index is needed. Observed: the
+planner estimates 20 matching rows instead of 7 863, and `va_forms` and
+`va_project_sites` have no `pg_stats` rows (tables this small rarely reach
+the autoanalyze threshold). Unverified: that `ANALYZE` on them would make
+it choose the walk, for any preset (the status `IN` over a `CASE` keeps a
+default selectivity). Forcing the walk with planner settings would hurt sparse
+scopes, such as a coder with a handful of rows, which would read the whole
+index. The counts statement's cost is the same scan, not the status `CASE`
+(about 4 of 21 ms in the aggregate), so it is unchanged.
+

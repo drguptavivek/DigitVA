@@ -1332,6 +1332,30 @@ class CaseListTests(BaseTestCase):
         self._login(str(self.admin.user_id))
         self.assertLess(self._statements(request(f"?preset=deaths&unregistered=1&limit=1&cursor={cursor}")), plain)
 
+    def test_page_keys_are_limited_before_the_display_joins(self):
+        """Each branch orders and limits its keys (``register_page``,
+        ``submission_page``) joined only to what the filters read; user names,
+        unit and site names and the final COD authority are joined for the
+        page's rows alone, so the cost follows the page, not the scope."""
+        display = {"va_users", "mas_org_unit", "va_site_master", "va_final_cod_authority"}
+        for preset in case_list.UNREGISTERED_PRESETS:
+            with self.app.test_request_context("/"):
+                statement, _ = case_list._page_statement(
+                    self.admin, preset, case_list.CaseFilters(unregistered=True), None, 5,
+                    reach=case_list._reach(self.admin))
+            pages = {
+                node.name: node for node in sa.sql.visitors.iterate(statement)
+                if isinstance(node, sa.sql.Subquery) and node.name in ("register_page", "submission_page")
+            }
+            self.assertEqual(set(pages), {"register_page", "submission_page"}, preset)
+            for name, page in pages.items():
+                keys = page.element
+                self.assertIsNotNone(keys._limit_clause, name)
+                joined = {table.name for from_ in keys.get_final_froms()
+                          for table in sa.sql.util.find_tables(from_, include_joins=False)}
+                self.assertIn("va_submission_workflow", joined, name)
+                self.assertFalse(joined & display, (preset, name, joined & display))
+
     def test_pii_is_decided_per_project_never_per_caller(self):
         """digitva-ssg7.3: a PII grant in one project never unblinds another.
         dora is a data manager at project scope in both projects: PII in the

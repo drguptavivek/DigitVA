@@ -133,10 +133,13 @@ class DmDashboardCacheTests(UnitScopeFixture, BaseTestCase):
     # -- (b) a data-manager action's cache invalidation --------------------
 
     def _run_dm_action(self):
-        from app.routes.api import data_management
+        from app.tasks import sync_tasks
 
-        with mock.patch.object(data_management, "refresh_submission_analytics_mv"):
-            data_management._refresh_dm_dashboard_analytics()
+        # The route queues this task; the task bumps once the refresh is done.
+        with mock.patch(
+            "app.services.submission_analytics_mv.refresh_submission_analytics_mv"
+        ):
+            sync_tasks.refresh_dm_dashboard_analytics_task.run()
 
     def test_dm_action_makes_every_dm_dashboard_fresh(self):
         from app.routes.api.dm_kpi import dm_kpi_scope

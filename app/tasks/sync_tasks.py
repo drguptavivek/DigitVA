@@ -34,6 +34,18 @@ from app.services.odk_repair_helpers import (
 # looks up in this module.
 from app.tasks.common import ANALYTICS_MV_TRIGGER, _lock_client
 
+ANALYTICS_MV_FINGERPRINT_KEY = "analytics_mv_input_fingerprint"
+ANALYTICS_MV_MAX_SKIP_SECONDS = 6 * 3600
+DM_REFRESH_PENDING_KEY = "analytics_mv_dm_refresh_pending"
+
+
+def _dm_refresh_pending_key() -> str:
+    """The pending key in this deployment's namespace (empty prefix on main,
+    the public demo's own prefix there), as the sweep locks are."""
+    from flask import current_app
+
+    return current_app.config.get("SWEEP_LOCK_KEY_PREFIX", "") + DM_REFRESH_PENDING_KEY
+
 log = get_task_logger(__name__)
 ENRICHMENT_SYNC_BATCH_SIZE = 5
 # Most attachment gaps are closed by the sync download above; this is the
@@ -2317,10 +2329,20 @@ def cleanup_stale_runs():
     time_limit=1800,
 )
 def refresh_submission_analytics_mv_task(self):
-    """Refresh the submission analytics materialized views and record the run."""
-    from app import db
+    """Refresh the submission analytics materialized views and record the run.
+
+    The hourly beat task skips when no input table was written since the last
+    successful refresh (fingerprint of the tables' write counters, kept in the
+    app cache; a missing value means refresh). A skip is recorded as a
+    ``success`` run with a progress message, so ``snapshot_refreshed_at`` keeps
+    meaning "the snapshot was current at".
+    """
+    from app import cache, db
     from app.models.va_sync_runs import VaSyncRun
-    from app.services.submission_analytics_mv import refresh_submission_analytics_mv
+    from app.services.submission_analytics_mv import (
+        analytics_mv_input_fingerprint,
+        refresh_submission_analytics_mv,
+    )
 
     run = VaSyncRun(
         triggered_by=ANALYTICS_MV_TRIGGER,
@@ -2332,8 +2354,32 @@ def refresh_submission_analytics_mv_task(self):
     run_id = run.sync_run_id
 
     try:
+        # Taken before the refresh: a write that lands during it changes the
+        # next fingerprint and is refreshed next hour.
+        fingerprint = analytics_mv_input_fingerprint()
+        try:
+            unchanged = fingerprint is not None and cache.get(ANALYTICS_MV_FINGERPRINT_KEY) == fingerprint
+        except Exception:  # noqa: BLE001 - no stored value means refresh
+            unchanged = False
+        if unchanged:
+            run.status = "success"
+            run.finished_at = datetime.now(timezone.utc)
+            db.session.commit()
+            _log_progress(
+                db, run_id,
+                "Skipped: no analytics input table was written since the last refresh.",
+            )
+            return
         _log_progress(db, run_id, "Refreshing submission analytics materialized views.")
         refresh_submission_analytics_mv(concurrently=True)
+        if fingerprint is not None:
+            try:
+                # Expiring after 6 h caps any run of skips: a write whose stats
+                # were flushed before it committed, or a COD bucket rebuild
+                # that failed to queue, still gets a full refresh within 6 h.
+                cache.set(ANALYTICS_MV_FINGERPRINT_KEY, fingerprint, timeout=ANALYTICS_MV_MAX_SKIP_SECONDS)
+            except Exception:  # noqa: BLE001 - the next run just refreshes
+                log.warning("Could not store the analytics MV fingerprint", exc_info=True)
         run = db.session.get(VaSyncRun, run_id)
         run.status = "success"
         run.finished_at = datetime.now(timezone.utc)
@@ -2364,6 +2410,55 @@ def refresh_submission_analytics_mv_task(self):
         except Exception:
             db.session.rollback()
         raise
+
+
+def queue_dm_dashboard_refresh() -> None:
+    """Queue one concurrent MV refresh for a DM action; call after the commit.
+
+    A short Redis key dedupes: while one is queued and not yet started, a later
+    action adds nothing, because that task will start after this commit and
+    see it. The task clears the key as it starts, so an action that commits
+    after that queues a new refresh: none is lost. A broker error is logged;
+    the hourly refresh sees the changed tables and covers it.
+    """
+    client = _lock_client()
+    key = _dm_refresh_pending_key()
+    try:
+        if client is not None and not client.set(key, "1", nx=True, ex=120):
+            return
+        refresh_dm_dashboard_analytics_task.delay()
+    except Exception:  # noqa: BLE001 - the action itself succeeded
+        log.warning("Could not queue the DM dashboard analytics refresh", exc_info=True)
+        try:
+            if client is not None:
+                client.delete(key)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+@shared_task(
+    name="app.tasks.sync_tasks.refresh_dm_dashboard_analytics_task",
+    bind=True,
+    soft_time_limit=900,
+    time_limit=1800,
+)
+def refresh_dm_dashboard_analytics_task(self):
+    """Concurrent MV refresh after a DM action, then bump the dashboard caches.
+
+    The bump follows the refresh so no cache is refilled from pre-refresh data.
+    On a failed refresh nothing is bumped and the error propagates.
+    """
+    from app.services import dm_dashboard_cache
+    from app.services.submission_analytics_mv import refresh_submission_analytics_mv
+
+    client = _lock_client()
+    if client is not None:
+        try:
+            client.delete(_dm_refresh_pending_key())
+        except Exception:  # noqa: BLE001 - expires on its own TTL
+            pass
+    refresh_submission_analytics_mv(concurrently=True)
+    dm_dashboard_cache.bump()
 
 
 @shared_task(

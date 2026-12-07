@@ -81,7 +81,6 @@ from app.services.submission_analytics_mv import (
     get_dm_kpi_from_mv,
     get_dm_org_unit_stats_from_mv,
     get_dm_project_site_stats_from_mv,
-    refresh_submission_analytics_mv,
 )
 from app.services.organization_service import list_levels as org_list_levels
 
@@ -158,9 +157,15 @@ def _cached(key: str, compute_fn, timeout: int = _CACHE_TTL):
 
 
 def _refresh_dm_dashboard_analytics() -> None:
-    """Refresh dashboard analytics after workflow-mutating DM actions."""
-    refresh_submission_analytics_mv(concurrently=False)
-    dm_dashboard_cache.bump()
+    """Queue the dashboard analytics refresh after a workflow-mutating DM action.
+
+    Call after the commit. The worker refreshes concurrently (readers are not
+    blocked) and bumps the dashboard cache once the refresh is done, so figures
+    follow the action a few seconds later.
+    """
+    from app.tasks.sync_tasks import queue_dm_dashboard_refresh
+
+    queue_dm_dashboard_refresh()
 
 
 # SmartVA reads these files directly; a BOM would corrupt its first header.

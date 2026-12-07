@@ -3,7 +3,7 @@ title: Submission Analytics Materialized View
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-08
+last_updated: 2026-12-07
 ---
 
 # Submission Analytics Materialized Views
@@ -193,6 +193,30 @@ The refresh helpers are implemented in
 Every refresh runs with `SET LOCAL jit = off` in its own transaction: JIT
 compilation costs more than it saves on these one-shot refreshes, and
 `SET LOCAL` ends with the transaction, so no pooled connection keeps it off.
+The same transaction sets `work_mem = '64MB'` (`_REFRESH_WORK_MEM`; the COD
+snapshot query ran 2.96 s at 4MB and 2.48 s at 64MB on staging).
+
+The hourly task skips when nothing it reads was written. It finds the base
+tables the four views depend on from the catalogs (`pg_rewrite` / `pg_depend`,
+recursing through views), digests their `n_tup_ins + n_tup_upd + n_tup_del`
+(`analytics_mv_input_fingerprint`), and compares it with the digest stored in
+the app cache (`analytics_mv_input_fingerprint`) by the last successful
+refresh. A missing or different value, or a stats reset, refreshes. The stored
+value expires after 6 hours (`ANALYTICS_MV_MAX_SKIP_SECONDS`), so at least one
+full refresh runs every 6 hours: that covers a write whose stats were flushed
+before its transaction committed, and re-queues the COD bucket rebuild that a
+refresh triggers if a previous queueing failed. A skip is a
+`success` run with a "Skipped" progress message, so `snapshot_refreshed_at`
+stays meaningful. No view definition reads the clock, so a day change alone
+never makes them stale; add a day component to the digest if one ever does.
+Every other caller always refreshes.
+
+The data-manager actions accept-upstream-change, reject-upstream-change and
+cancel-revision-request no longer refresh in the request. After their commit
+they queue `refresh_dm_dashboard_analytics_task` (a Redis key dedupes while one
+is queued and not yet started; the task clears it as it starts, so no change is
+lost), which refreshes concurrently and then bumps `dm_dashboard_cache`.
+Dashboard figures follow such an action a few seconds later.
 
 ## Indexes
 

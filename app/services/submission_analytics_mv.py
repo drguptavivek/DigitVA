@@ -26,6 +26,8 @@ same rule.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
@@ -1172,6 +1174,11 @@ def _build_refresh_sql(view_name: str, *, concurrently: bool = False) -> str:
     return f"REFRESH MATERIALIZED VIEW{concurrent_clause} {view_name}"
 
 
+# The cod snapshot refresh ran 2.96 s at work_mem 4MB and 2.48 s at 64MB on
+# staging (2026-12-07); SET LOCAL ends with the transaction, so nothing leaks.
+_REFRESH_WORK_MEM = "64MB"
+
+
 def _refresh_one(view_name: str, *, concurrently: bool = False) -> None:
     """Refresh a single materialized view."""
     exists = db.session.execute(
@@ -1185,14 +1192,68 @@ def _refresh_one(view_name: str, *, concurrently: bool = False) -> None:
     # (staging EXPLAIN: ~0.55 s of JIT on the snapshot refresh). SET LOCAL ends
     # with the transaction, so no pooled connection keeps jit off.
     jit_off = sa.text("SET LOCAL jit = off")
+    work_mem = sa.text(f"SET LOCAL work_mem = '{_REFRESH_WORK_MEM}'")
     if concurrently:
         with db.engine.begin() as conn:
             conn.execute(jit_off)
+            conn.execute(work_mem)
             conn.execute(sql)
         return
     db.session.execute(jit_off)
+    db.session.execute(work_mem)
     db.session.execute(sql)
     db.session.commit()
+
+
+_ANALYTICS_MV_NAMES = (CORE_MV_NAME, DEMOGRAPHICS_MV_NAME, COD_MV_NAME, COD_SNAPSHOT_MV_NAME)
+
+# Base tables the MVs read, found through the catalogs: the MVs' rewrite rules
+# name what they select from, recursing through views and other MVs. Only
+# plain tables count (relkind 'r'): an MV's own counters move on every refresh.
+_MV_INPUT_WRITES_SQL = """
+WITH RECURSIVE deps(oid) AS (
+    SELECT to_regclass(n)::oid FROM unnest(CAST(:names AS text[])) AS n
+    WHERE to_regclass(n) IS NOT NULL
+  UNION
+    SELECT d.refobjid
+    FROM deps
+    JOIN pg_rewrite r ON r.ev_class = deps.oid
+    JOIN pg_depend d ON d.classid = 'pg_rewrite'::regclass AND d.objid = r.oid
+        AND d.refclassid = 'pg_class'::regclass AND d.refobjid <> deps.oid
+)
+SELECT s.schemaname || '.' || s.relname AS name,
+       s.n_tup_ins + s.n_tup_upd + s.n_tup_del AS writes
+FROM deps
+JOIN pg_class c ON c.oid = deps.oid AND c.relkind = 'r'
+JOIN pg_stat_user_tables s ON s.relid = deps.oid
+ORDER BY 1
+"""
+
+
+def analytics_mv_input_fingerprint() -> str | None:
+    """Digest of the write counters of every base table the analytics MVs read.
+
+    Equal digests between two calls mean no input row was written in between,
+    so a refresh would produce the same rows. None when no table is found (MVs
+    absent): callers must then refresh. The counters reset on a stats reset or
+    server restart; that only changes the digest, which costs one refresh.
+
+    The MV definitions read no clock (no now(), current_date or age against
+    today; verified on the live definitions 2026-12-07), so a day change alone
+    never stales them. Project days come from ``va_project_master.timezone``,
+    a table this digest covers. Add a day component if a clock is ever added.
+
+    Reads on a fresh connection: statistics are snapshotted per transaction.
+    """
+    with db.engine.connect() as conn:
+        rows = conn.execute(
+            sa.text(_MV_INPUT_WRITES_SQL), {"names": list(_ANALYTICS_MV_NAMES)}
+        ).all()
+    if not rows:
+        return None
+    return hashlib.sha256(
+        json.dumps([[name, int(writes)] for name, writes in rows]).encode()
+    ).hexdigest()
 
 
 def refresh_submission_analytics_mv(*, concurrently: bool = False) -> None:

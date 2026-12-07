@@ -877,6 +877,28 @@ class AreaOverdueTests(AreaDashboardFixture):
         self.assertIn("row,AD1,Unit AD1,overdue_interview,1", text)
         self.assertIn("row,AD1,Unit AD1,overdue_coding,1", text)
 
+    def test_unregistered_overdue_takes_the_project_clock_as_a_constant(self):
+        """The project is fixed by the filter, so the clock must not be looked
+        up per submission through a correlated form subselect (it cost ~180 ms
+        on dev data, 366 ms on staging, 2026-12-07)."""
+        from app.services.case_list_service import unregistered_status_case, waiting
+
+        sql = str(area._unregistered_overdue(self.TREE))
+        self.assertIn("va_forms", sql)  # the subject is present
+        self.assertNotIn("va_forms_1", sql)
+        # The guard can see a regression: the per-row lookup is an aliased subselect.
+        per_row = waiting(unregistered_status_case(), submission=VaSubmissions, registered=False).coding
+        self.assertIn("va_forms_1", str(per_row))
+
+    def test_summary_statement_count_is_bounded(self):
+        """One level of the area is a fixed number of statements, none per row."""
+        from tests.query_counter import count_statements
+
+        with mock.patch.object(area, "cache", SimpleCache()), count_statements() as statements:
+            summary = area.area_summary(self.project_user, self.TREE)
+        self.assertTrue(summary["rows"])  # the subject is present
+        self.assertLessEqual(len(statements), 31)
+
     def test_unregistered_submissions_overdue_for_coding_count(self):
         """A submission with no register row counts in overdue_coding, as the
         case list's unregistered rows: uuid:area-pa2 (20 days, PHC A1) and

@@ -11,12 +11,50 @@ import sqlalchemy as sa
 from flask_login import current_user
 
 from app import db
-from app.models import VaStatuses, VaUserAccessGrants, VaUsers
+from app.models import (
+    VaAccessRoles,
+    VaAccessScopeTypes,
+    VaStatuses,
+    VaUserAccessGrants,
+    VaUsers,
+)
 
 
-def _serialize_user(user, *, include_profile=False):
+def _admin_user_ids(users):
+    """Of *users*, the ids holding an active global admin grant, in one query
+    (``VaUsers.is_admin`` costs one query per user). ``None`` on a device
+    bearer request, where ``is_admin`` must keep its credential-scoped answer."""
+    from flask import g
+
+    if g.get("bearer_auth"):
+        return None
+    ids = {u.user_id for u in users}
+    if not ids:
+        return set()
+    return set(db.session.scalars(sa.select(VaUserAccessGrants.user_id).where(
+        VaUserAccessGrants.user_id.in_(ids),
+        VaUserAccessGrants.role == VaAccessRoles.admin,
+        VaUserAccessGrants.scope_type == VaAccessScopeTypes.global_scope,
+        VaUserAccessGrants.grant_status == VaStatuses.active,
+    )))
+
+
+def serialize_users(users, *, include_profile=False):
+    """``_serialize_user`` for each of *users* with constant query count."""
+    admins = _admin_user_ids(users)
+    return [
+        _serialize_user(
+            u, include_profile=include_profile,
+            is_admin=None if admins is None else u.user_id in admins,
+        )
+        for u in users
+    ]
+
+
+def _serialize_user(user, *, include_profile=False, is_admin=None):
     """``include_profile`` adds the interviewer year of birth and sex (PII):
-    only for admin-only responses, never the project PI user search."""
+    only for admin-only responses, never the project PI user search.
+    ``is_admin`` is a precomputed answer (``serialize_users``); None asks the model."""
     data = {
         "user_id": str(user.user_id),
         "email": user.email,
@@ -29,7 +67,7 @@ def _serialize_user(user, *, include_profile=False):
         "phone": user.phone,
         "landing_page": user.landing_page,
         "languages": user.vacode_language or [],
-        "is_admin": user.is_admin(),
+        "is_admin": user.is_admin() if is_admin is None else is_admin,
     }
     if include_profile:
         data["year_of_birth"] = user.year_of_birth
@@ -94,8 +132,7 @@ def serialize_searched_users(users) -> list[dict]:
     ``contact_masked`` says which."""
     in_reach = users_in_caller_reach(u.user_id for u in users)
     rows = []
-    for user in users:
-        data = _serialize_user(user)
+    for user, data in zip(users, serialize_users(users)):
         if user.user_id in in_reach:
             rows.append({**data, "contact_masked": False})
             continue

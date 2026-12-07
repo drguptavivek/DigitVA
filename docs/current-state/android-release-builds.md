@@ -19,6 +19,18 @@ Version 0.3.13 introduces the manual Settings server compatibility/build check
 
 Release order: build the Android APKs (Collect and Collect Plus) and the Expo web export first, pin their tags in docker-compose.yml, and build the server image last, at the pin sha, so the image carries those APKs and that web export. A server image built before the pin still carries the previous release's APKs and web bundle; deploying it does not ship the new release to phones, and offering a release to phones is a separate owner go.
 
+## Expo web expo-web-v2026.12.07.1 (2026-12-07)
+
+Built on CI from `52b5d9313` ([run 47788353221](https://github.com/drguptavivek/DigitVA/actions/runs/47788353221)),
+which adds the DM CSV exports and the members import as background jobs
+(`digitva-q9kt`) to the web client. No native flow changed, so the 0.3.35
+APK pins stay. [`expo-web-v2026.12.07.1.tar.gz`](https://github.com/drguptavivek/DigitVA/releases/tag/expo-web-v2026.12.07.1):
+1,627,456 bytes, SHA-256
+`28a5e97b73ca1c1a4d319c48a32e3a687f9be5f76ec60018d7f6188c46d8bfc9`, checked
+against the release's `.sha256` after download. It supersedes
+`expo-web-v2026.12.03.1` in `docker-compose.yml`; the server image must be
+built at the pin commit to carry it.
+
 ## DigitVA 0.3.35 artifacts (2026-12-03)
 
 GitHub Actions built 0.3.35 from `8c70d9ce9`. It preserves offline drafts

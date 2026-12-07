@@ -3,8 +3,42 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-07
+
+- `15fa7a9ec` cuts app-host memory: gunicorn workers restart on memory (over
+  300 MB after 30 s idle and 10 min age; over 450 MB after the request), with
+  a 20,000 request backstop; no XLSForm preload; beat starts from the bare
+  `make_beat.py` (123 to 59 MB); ICD-API on workstation GC (`DOTNET_gcServer=0`,
+  2 GB cap kept: startup aborts under 1 GB). `digitva-hfxm`;
+  [runtime and operations](docs/current-state/runtime-and-operations.md).
+- `627c5a8e4` fixes staging's slowest endpoints (`/admin/api/users` 1,395
+  statements to 1; area summary 181 to ~35 ms; `/cases` keys-first paging)
+  and cuts the analytics MV refresh, 56% of DB time: skipped when no input
+  table was written (forced at least every 6 h), 64 MB work_mem, and
+  data-manager actions queue the refresh on the worker. `digitva-064i`;
+  [submission analytics](docs/current-state/submission-analytics.md).
+  Full backend suite before both: 8690 passed, 7 skipped.
+- Staging host has a 2 GB swapfile (`vm.swappiness=10`): both OOM kills
+  (Nov 20, Dec 2) hit ICD-API ~30 s into a deploy with ~270 MB free.
+- The exports-as-jobs work is on branch `claude/dazzling-vaughan-875b02`
+  (`c937417d7`), not merged; follow-up `digitva-4mud`.
+
+## 2026-12-06
+
+- EBS snapshots: daily x7 and weekly x4 on every volume, monthly policies
+  disabled and their snapshots deleted (owner decision; bd memory
+  `ebs-snapshot-hygiene`).
+- `digitva.causeofdeathindia.com` 302-redirects to digitvav3 through the
+  MINErVA nginx (backup `.bak-20261206`); v2 EC2 retirement is
+  `digitva-invz`, on or after 2026-12-13.
+
 ## 2026-12-03
 
+- Staging now offers Collect and Collect Plus 0.3.35 arm64 APKs from
+  `private/android-hosted` (owner go). Both public update endpoints report
+  0.3.35, and full downloads of both APKs match the release sizes and hashes.
+  SSM command `02e98de0-a5bc-4e1c-ab4c-4ee5b48c657c` completed at 04:08:56 IST.
+  The hosted 0.3.34 files remain available for rollback with their prior hashes.
 - Staging, demo, and legacy v2 PostgreSQL backups replicate from Mumbai to a
   Compliance-locked Hyderabad bucket. At rollout, 91 daily dump and checksum
   pairs, three monthly pins, and the deployed release recovery set were
@@ -34,7 +68,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   [Android release runbook](docs/current-state/android-release-builds.md#digitva-035-artifacts-2026-12-03).
 - `d4fc40bb9` pins the verified arm64 APKs and Expo web export. The server
   image from that commit passed GitHub Actions run 46958872108. The Play AAB
-  is available as an artifact and 0.3.34 remains the hosted phone offer.
+  is available as an artifact.
 
 ## 2026-12-01
 

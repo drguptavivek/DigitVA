@@ -17,13 +17,17 @@ Working sessions never commit, push, stash or deploy themselves.
 
 Staging runs `d4fc40bb9` (deployed 2026-12-03, owner go) with verified web
 `expo-web-v2026.12.03.1`. Migrations are at head and app and DORIS are healthy.
-The image carries the 0.3.35 APKs. Phones are still offered 0.3.34 from
-`private/android-hosted`, with checksums unchanged. The 0.3.35 Play AAB is
+Staging offers the Collect and Collect Plus 0.3.35 arm64 APKs from
+`private/android-hosted` (owner go). The 0.3.35 Play AAB is
 an artifact of run 46949332543. Release files and checksums are in
 `docs/current-state/android-release-builds.md`. Fresh S3 backup
 `pg_dump_minerva_20261202T200657Z.dump`. Server rollback to `6325e28d9`:
 `sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 6325e28d9a907851ee7784588ddda165bcdb040f`.
 Signed-in staging pages and a physical-device check are pending.
+Main is ahead of staging by `627c5a8e4` (slow endpoints, MV refresh skip)
+and `15fa7a9ec` (gunicorn memory recycling, slim beat, ICD GC); deploy needs
+the owner's go. Deploy caveat: a DM refresh queued before the worker restarts
+is dropped as unregistered; the hourly refresh catches up.
 Release order: APKs and web export first, pin, then the server image.
 The demo stack runs `eeb8e4815` (env backup
 `/data/digitva-demo.env.pre-eeb8e4815`) with 0.3.33 (web
@@ -62,6 +66,12 @@ Owner decisions waiting:
   (includes the `3fyc` Filters labels).
 - Policy `docs/policy/data-manager-project-setup-exports-and-2fa.md`: `8wct`,
   `vg9c`, `hwxy` wait only on the owner's build order (step 10).
+- Staging performance (`digitva-064i`): turn on `log_lock_waits` on the
+  staging DB to confirm draft-submit lock waits; merge the exports-as-jobs
+  branch `claude/dazzling-vaughan-875b02` (`c937417d7`).
+- Staging memory (`digitva-hfxm`): moving the demo stack (~840 MB) off the
+  app host is the next lever. ODK backup to S3 waits on the owner's S3 key.
+- Retire v2 EC2 on or after 2026-12-13 (`digitva-invz`).
 - 24 pre-deploy EBS snapshots (tags `release=0.3.30`, `cb5c903c1`,
   `634711950`, `5a3f994b3`, `eeb8e4815`, `c7b1ac797`) never expire; delete
   when no longer needed.
@@ -101,7 +111,7 @@ Owner decisions waiting:
   deploys, on Team Lead's order; every landing has the Independent Reviewer's
   land (`reviewer-reviews-everything`); owner questions come from the session
   that did the work (`owner-questions-from-sessions`).
-- One backend pytest run at a time (DB container 1 GiB; bd memory
+- One backend pytest run at a time (DB container 2 GiB since `9f2b2f8cb`; bd memory
   `one-backend-run-at-a-time`).
 - Staging deploys only via `scripts/deploy-staging.sh <full sha>` on the
   owner's go. Release builds only on CI.

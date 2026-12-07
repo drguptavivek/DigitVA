@@ -25,7 +25,7 @@ GitHub Actions built 0.3.35 from `8c70d9ce9`. It preserves offline drafts
 across consent, lock and registration sync, clarifies queue language filters
 and names, and keeps the five draft UI translations in the debug emulator.
 Artifact creation and verification are complete. Staging runs the pinned
-0.3.35 image. Phones continue to receive 0.3.34 from
+0.3.35 image and offers both 0.3.35 arm64 APKs from
 `private/android-hosted`. The Play bundle is an Actions artifact for onward
 upload by the owner.
 
@@ -56,10 +56,19 @@ and unchanged hosted APK checksums. Rollback target is
 `6325e28d9a907851ee7784588ddda165bcdb040f`.
 Public checks confirmed health, the exact build revision and API
 compatibility version 1. The live `/app/` entry JavaScript and English UI
-dictionary matched the Expo archive byte for byte. Both hosted APK download
-endpoints returned HTTP 200 for 0.3.34 with the previous hashes. The Plus
-latest API reports a null release tag when the baked pin is newer than the
-hosted override.
+dictionary matched the Expo archive byte for byte.
+
+On the owner's go, both verified 0.3.35 arm64 APKs were published to the
+staging host's `private/android-hosted` on 2026-12-03 at 04:08:56 IST (SSM
+command `02e98de0-a5bc-4e1c-ab4c-4ee5b48c657c`). Both update endpoints report
+0.3.35 with the expected tags, sizes, and hashes. Full public downloads
+returned HTTP 200 and matched the arm64 sizes and hashes in the table.
+[Collect APK](https://digitvav3.causeofdeathindia.com/download/android) ·
+[Collect Plus APK](https://digitvav3.causeofdeathindia.com/download/android/plus)
+
+The hosted 0.3.34 files retain their previous hashes. To roll back the phone
+offer, rename the two 0.3.35 hosted files to `.off`. Phones that already
+installed 0.3.35 cannot downgrade without an uninstall, which loses unsent work.
 
 ## Public 0.3.34 APKs (2026-12-01)
 

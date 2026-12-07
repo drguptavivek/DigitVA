@@ -3,7 +3,7 @@ title: Installation
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-12
+last_updated: 2026-12-07
 ---
 
 # Installation
@@ -82,6 +82,7 @@ System packages in the runtime image:
 | `minerva_db_service` | PostgreSQL 17 database | Internal |
 | `minerva_redis_service` | Redis for Celery broker | 6379 |
 | `minerva_celery_worker` | Background task processing | Internal |
+| `minerva_jobs_worker` | Export and import jobs (queue `jobs`) | Internal |
 | `minerva_celery_beat` | Periodic task scheduler | Internal |
 
 ### Volume Mounts

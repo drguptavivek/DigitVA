@@ -213,7 +213,7 @@ services:
         condition: service_healthy
     restart: always
 
-  minerva_celery_worker:
+  minerva_celery_worker: &celery-worker
     build:
       context: .
       args: *release-pins
@@ -265,6 +265,23 @@ services:
           memory: 1536m
         reservations:
           memory: 400m
+
+  # The export and members-import jobs (queue "jobs", docs/policy/background-
+  # jobs.md), so an ODK sync or SmartVA backlog on minerva_celery_worker never
+  # delays them (bead digitva-wa14). Same image, env, secret and waits as that
+  # worker. Measured on dev (1,081 forms): +160 MiB idle (master ~86 MiB PSS,
+  # child ~81), ~290 MiB while a 24 MB export builds (child peak ~275 MB RSS);
+  # the limit leaves room for larger staging exports.
+  minerva_jobs_worker:
+    <<: *celery-worker
+    container_name: minerva_jobs_worker
+    command: nice -n 10 celery -A make_celery:celery_app worker -n jobs@%h -Q jobs --loglevel=info --concurrency=1 --max-memory-per-child=300000
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+        reservations:
+          memory: 192m
 
   minerva_celery_beat:
     build:

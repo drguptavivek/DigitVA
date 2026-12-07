@@ -5,6 +5,15 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-07
 
+- `digitva-wa14`, `digitva-hla5` (on main, not deployed; reviewed, security
+  clear): export and members-import jobs run on their own Celery queue `jobs`,
+  consumed by a new `minerva_jobs_worker` (concurrency 1, prefork, 300 MB
+  per-child cap, 768m limit; dev measured +160 MiB idle, ~290 MiB at an
+  export peak; owner chose it over sharing the main worker). Deploy removes
+  that worker by container name so a rollback past it does not abort with the
+  maintenance page left on. A finished export whose download would be refused
+  now reports `failed` with `scope_changed` or `expired` and no download link,
+  so the pages show a translated message instead of raw JSON.
 - `digitva-q9kt` (on main, not deployed; reviewed, security clear):
   data-management CSV exports and the project members import run as Celery
   jobs. Start returns 202 with a job id; the web clients poll and then

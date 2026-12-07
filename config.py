@@ -18,6 +18,9 @@ basedir = os.path.abspath(os.path.dirname(__file__))
 # pre-cutover state) or a private DigitVA-owned S3 bucket.
 # Baseline: docs/policy/attachment-storage.md.
 
+#: The Celery queue of the export and import jobs (minerva_jobs_worker).
+JOBS_QUEUE = "jobs"
+
 ATTACHMENT_STORE_LOCAL = "local"
 ATTACHMENT_STORE_S3 = "s3"
 ATTACHMENT_STORES = (ATTACHMENT_STORE_LOCAL, ATTACHMENT_STORE_S3)
@@ -703,6 +706,9 @@ class Config:
         # worker started without that flag (the demo stack's) is capped too.
         "worker_max_tasks_per_child": 1000,
         "worker_max_memory_per_child": 300000,  # KB
+        # Export and import jobs run on their own worker (minerva_jobs_worker,
+        # -Q jobs), never behind an ODK sync or SmartVA backlog (digitva-wa14).
+        "task_routes": {"app.tasks.background_job_tasks.*": {"queue": JOBS_QUEUE}},
     }
 
 
@@ -834,6 +840,8 @@ def demo_celery_settings(celery):
     settings = dict(celery)
     keyprefix = {"global_keyprefix": "demo:"}
     settings["task_default_queue"] = "demo"
+    # The demo has one worker: its jobs stay on "demo" (no jobs worker there).
+    settings.pop("task_routes", None)
     for option in ("broker_transport_options", "result_backend_transport_options"):
         settings[option] = {**settings.get(option, {}), **keyprefix}
     return settings

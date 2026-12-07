@@ -14,7 +14,7 @@ DB_HOST=$(printf '%s' "$U" | sed -E 's#^[^:]+://([^@/]*@)?([^:/]*).*#\2#')
 restore_guard "$DB_NAME" "$DB_HOST" remote || exit 1
 IMG=$(docker inspect minerva_app --format '{{.Config.Image}}')
 docker exec minerva_app uv run --no-sync flask backups db-download "$KEY" /tmp/lt_restore.dump | tail -1 && docker cp minerva_app:/tmp/lt_restore.dump /tmp/lt_restore.dump && docker exec minerva_app rm -f /tmp/lt_restore.dump || exit 1
-docker stop minerva_celery_beat minerva_celery_worker minerva_app >/dev/null && echo stopped
+docker stop minerva_celery_beat minerva_celery_worker minerva_jobs_worker minerva_app >/dev/null && echo stopped
 docker run --rm --volumes-from minerva_app --network digitva_default --entrypoint "" \
   -e DATABASE_URL="$U" -v /tmp/lt_restore.dump:/r.dump:ro "$IMG" \
   sh -c 'pg_restore -l /r.dump | grep -v " EXTENSION " > /tmp/l && grep -c EXTENSION /tmp/l; pg_restore -L /tmp/l --clean --if-exists --no-owner --no-privileges --single-transaction --exit-on-error -d "$DATABASE_URL" /r.dump' \
@@ -31,8 +31,8 @@ with create_app().app_context():
     db.session.commit()
     print("sessions cleared", n)
 PY
-docker exec minerva_app uv run --no-sync celery -A make_celery:celery_app purge -f 2>&1 | tail -1
-docker start minerva_celery_worker minerva_celery_beat >/dev/null && echo started
+docker exec minerva_app uv run --no-sync celery -A make_celery:celery_app purge -f -Q celery,jobs 2>&1 | tail -1
+docker start minerva_celery_worker minerva_jobs_worker minerva_celery_beat >/dev/null && echo started
 docker exec -i minerva_app uv run --no-sync python - <<'PY' 2>&1 | tail -2
 from app import create_app, db
 import sqlalchemy as sa

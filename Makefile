@@ -294,7 +294,7 @@ test-projects:
 	@echo "No classical coders? ./scripts/restore-test-db.sh loads the classical dataset (resets the schema)."
 
 restart-celery:
-	$(COMPOSE) restart minerva_celery_worker minerva_celery_beat
+	$(COMPOSE) restart minerva_celery_worker minerva_jobs_worker minerva_celery_beat
 
 # ---------------------------------------------------------------------------
 # Database

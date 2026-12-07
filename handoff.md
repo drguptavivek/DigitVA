@@ -81,6 +81,8 @@ Owner decisions waiting:
 1. `digitva-q9kt` export/import jobs on main (migration `c5e8a1d3f7b2`):
    the staging deploy on the owner's go. Ship the web export with it; the
    members import UI and its server must deploy together.
+   The deploy also starts `minerva_jobs_worker` (`digitva-wa14`); on dev run
+   `docker compose up -d minerva_jobs_worker` after pulling.
 2. ICD-11 client tokens on main (`f09e6ec6f`, migration `a4d7e2c9b1f6`);
    staging deploy and first live token need the owner's go. `digitva-zcmg`.
 3. Dropdowns `digitva-329t`, `jhc5` (in 0.3.34): `digitva-wlfr` is reachable

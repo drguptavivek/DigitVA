@@ -31,14 +31,14 @@ EOF
 print_stop_commands() {
   cat <<'EOF'
 Stop application containers before restore:
-  docker compose stop minerva_app_service minerva_celery_worker minerva_celery_beat
+  docker compose stop minerva_app_service minerva_celery_worker minerva_jobs_worker minerva_celery_beat
 EOF
 }
 
 print_resume_commands() {
   cat <<'EOF'
 Start containers again after restore:
-  docker compose up -d minerva_app_service minerva_celery_worker minerva_celery_beat
+  docker compose up -d minerva_app_service minerva_celery_worker minerva_jobs_worker minerva_celery_beat
 
 Apply migrations after restore:
   docker compose exec minerva_app_service uv run flask db upgrade

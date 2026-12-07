@@ -48,9 +48,15 @@ shows them slow.
    access (grants, PII reach, training scope) to equal what the export was
    built under. That comparison leaves out the global grant version, so
    another user's grant change does not refuse a download. A changed access
-   answers 409 and the client starts a new export. Delivery is
-   unchanged: a `302` to a presigned S3 `attachment` GET, or the stored file
-   on the local store, `private, no-store`.
+   answers 409 `scope_changed`, an expired file 410 `expired`, and the
+   client starts a new export. The status route runs the same checks for a
+   done export and reports a refusal as `failed` with that `error_code` and
+   no `download_url`, so a page shows a readable, translated message
+   instead of navigating to a JSON error; the download keeps its 409/410
+   for the instant between the last poll and the navigation. Delivery is
+   unchanged and stays a browser navigation, never a fetch into memory: a
+   `302` to a presigned S3 `attachment` GET, or the stored file on the
+   local store, `private, no-store`.
 5. **Fair use.** One user may have three exports pending or running. Starting
    the same export again joins the job already building it; a fourth
    different one answers 429.
@@ -73,6 +79,17 @@ shows them slow.
    rows sit in the job row until the job ends and are cleared then; the
    result keeps the preview the uploader already sees. Logs carry ids and
    counts only. Job rows older than the export retention window are deleted.
+10. **Own worker.** Jobs run on their own Celery queue, `jobs`, consumed
+    only by a dedicated worker (`minerva_jobs_worker`, concurrency 1), so an
+    ODK sync or SmartVA backlog on the main worker never delays an export
+    or an import (owner decision 2026-12-07, `digitva-wa14`, option b over
+    sharing the main worker, which would only reorder its queue: with
+    concurrency 1 a job would still wait for the running sync or SmartVA
+    task, and an export on top of SmartVA's cached models would push that
+    child past its 300 MB recycle). It costs about 160 MiB idle and about
+    290 MiB while an export builds (dev, 1,081 forms); its memory limit is
+    768 MiB. The public demo has one worker and keeps its jobs on its
+    `demo` queue.
 
 ## Compatibility
 

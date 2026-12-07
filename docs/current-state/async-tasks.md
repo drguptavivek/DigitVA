@@ -15,7 +15,8 @@ DigitVA uses **Celery** with **Redis** for background task execution and **Celer
 | Component | Container | Role |
 |-----------|-----------|------|
 | Redis | `minerva_redis_service` | Broker and result backend |
-| Celery worker | `minerva_celery_worker` | Executes tasks from the queue |
+| Celery worker | `minerva_celery_worker` | Executes tasks from the default queue (`celery`) |
+| Jobs worker | `minerva_jobs_worker` | Executes the export and import jobs from queue `jobs` only |
 | Celery Beat | `minerva_celery_beat` | Enqueues periodic tasks on schedule |
 
 Beat uses `sqlalchemy_celery_beat.schedulers:DatabaseScheduler`. The schedule is stored in the `minerva` PostgreSQL database, so interval changes take effect without restarting Beat.
@@ -34,8 +35,15 @@ CELERY = {
     "task_ignore_result": True,
     "timezone": "UTC",
     "enable_utc": True,
+    "task_routes": {"app.tasks.background_job_tasks.*": {"queue": "jobs"}},
 }
 ```
+
+`task_routes` sends `run_background_job` to queue `jobs` (`config.JOBS_QUEUE`);
+every other task goes to the default queue. `minerva_celery_worker` runs
+without `-Q`, so it consumes the default queue only; `minerva_jobs_worker`
+runs `-Q jobs`. `demo_celery_settings` drops the route, so the demo's one
+worker runs its jobs on queue `demo`.
 
 ## Startup Sequence (`make_celery.py`)
 
@@ -47,7 +55,7 @@ On worker startup `make_celery.py`:
 2. Retrieves `celery_app` from `flask_app.extensions["celery"]`
 3. Imports `app.tasks.sync_tasks` to register tasks with the worker
 4. Calls `cleanup_stale_runs()` — marks orphaned `running` sync rows (older than 45 minutes) as `error`
-   and `fail_stale_jobs()` — marks `va_background_jobs` rows `running` for more than 30 minutes `failed` (`stale`) and clears their payload
+   and `fail_stale_jobs()` — marks `va_background_jobs` rows `running` for more than 30 minutes, or `pending` for more than 30 minutes, `failed` (`stale`) and clears their payload (both workers run this startup)
 5. Calls `ensure_sync_scheduled()` — idempotently seeds the ODK sync beat entry
 6. Calls `ensure_coding_timeout_cleanup_scheduled()` — seeds stale allocation cleanup
 7. Calls `ensure_submission_analytics_mv_refresh_scheduled()` — seeds hourly analytics MV refresh
@@ -98,7 +106,20 @@ members import (docs/policy/background-jobs.md, digitva-q9kt). The message
 carries only the `va_background_jobs.job_id`. The task claims the row with one
 conditional update (`pending` -> `running`); a redelivered message finds it
 claimed and returns `None`. No automatic retry; `soft_time_limit` 900 s,
-`time_limit` 1200 s.
+`time_limit` 1200 s. Queue `jobs`, run by `minerva_jobs_worker` (concurrency
+1, prefork, `--max-memory-per-child=300000`, memory limit 768 MiB, bead
+digitva-wa14), so a sync or SmartVA backlog never delays it.
+
+**Deploy order:** nothing is lost. A job queued by the old app just before
+the deploy sits on the default queue, and the new `minerva_celery_worker`
+still registers the task and runs it there. A job queued by the new app
+before `minerva_jobs_worker` is up waits on queue `jobs` until it starts.
+`scripts/deploy-server.sh` removes the jobs worker with the app, worker and
+beat before dropping the `minerva_venv` volume they share, by container name
+(`docker rm -f minerva_jobs_worker`) rather than through compose, so a
+rollback to a commit whose compose file predates the service still removes
+it; `make prod-pull` then starts it again when the checked-out compose file
+has it.
 
 The work runs inside `test_request_context` with the starting user signed in
 (`login_user`; a deleted or inactive account fails the job `forbidden`), so

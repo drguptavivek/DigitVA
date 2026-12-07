@@ -25,6 +25,7 @@ def test_worker_has_low_cpu_weight_so_it_yields_cpu_to_gunicorn():
     root = pathlib.Path(__file__).resolve().parent.parent
     for compose, service in (
         ("docker-compose.yml", "minerva_celery_worker"),
+        ("docker-compose.yml", "minerva_jobs_worker"),
         ("docker-compose.demo.yml", "demo_celery_worker"),
     ):
         services = yaml.safe_load((root / compose).read_text())["services"]

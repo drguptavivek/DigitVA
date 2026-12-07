@@ -72,6 +72,11 @@ touch "$MAINT_FLAG"
 # Docker fills from the image only when it is created. Drop it on every deploy
 # so the new image's dependencies are used (a stale one broke 2026-10-27).
 $DC rm -sf minerva_app_service minerva_celery_worker minerva_celery_beat
+# The jobs worker (digitva-wa14) by container name, not service: after a
+# rollback to a commit before it, the checked-out compose file does not know
+# the service (compose rm would refuse it), yet the old container still
+# mounts the venv and the volume rm below would fail with the page left on.
+docker rm -f minerva_jobs_worker >/dev/null 2>&1 || true
 docker volume rm -f "${COMPOSE_PROJECT_NAME:-$(basename "$PWD" | tr '[:upper:]' '[:lower:]')}_minerva_venv"
 make prod-pull
 

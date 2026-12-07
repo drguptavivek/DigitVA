@@ -148,7 +148,8 @@ Current services:
 - `minerva_db_service`
 - `minerva_redis_service`
 - `minerva_icd_cache_redis_service` (dedicated cache for WHO ICD-11 API answers: `--maxmemory 128mb --maxmemory-policy allkeys-lru`, no persistence, no published port, same `REDIS_PASSWORD`; the app, worker and beat reach it through `ICD11_API_CACHE_REDIS_URL`, empty = cache off; see [DORIS COD Workflow](doris-cod-workflow.md))
-- `minerva_celery_worker` (Celery worker)
+- `minerva_celery_worker` (Celery worker, default queue)
+- `minerva_jobs_worker` (Celery worker for the export and import jobs, queue `jobs`; same image, environment and secret as `minerva_celery_worker`, concurrency 1, memory limit 768 MiB; [Background jobs](../policy/background-jobs.md), bead digitva-wa14)
 - `minerva_celery_beat` (Celery beat)
 - `icd_api_service` (optional WHO ICD-11 API, Coding Tool, Browser, and DORIS; Rust in-process host, see [WHO ICD-11 service](#who-icd-11-service))
 - `doris_public_service` and `digitva_ingress` (optional `icd11` profile; the public training service and same-origin path router)
@@ -364,6 +365,23 @@ Preload without the freeze measured the same 381 MB total Pss as before. A
 takes the pool child from 171 MB to 190-192 MB, before and after.
 The in-process SmartVA engine (bead digitva-5gsq) adds its cached models:
 the same kind of sweep then peaks near 240 MiB ([SmartVA Engine](#smartva-engine)).
+
+The jobs worker (`minerva_jobs_worker`, bead digitva-wa14), measured
+2026-12-07 on dev (1,081 forms) as a second worker on its own queue:
+
+| Process | Idle RSS (Pss) | While exporting |
+| --- | --- | --- |
+| jobs worker main | 172 MB (86) | unchanged |
+| jobs worker pool child | 148 MB (81) | peak ~275 MB RSS (24 MB `data` CSV) |
+| container (cgroup) | +160 MiB | ~290 MiB |
+
+Jobs took 1-4 s each. A large export can take the child past the 300 MB
+`--max-memory-per-child`, after which it is replaced by a fresh fork. The
+container's limit is 768 MiB, reservation 192 MiB. Sharing the main worker
+instead would have cost nothing but given ordering only (that worker runs
+one task at a time), and an export on top of SmartVA's cached models would
+recycle that child. `--pool=solo` would save the child (~80 MB Pss) but loses
+the task time limits and the per-child recycle.
 
 ## Database And Migrations
 

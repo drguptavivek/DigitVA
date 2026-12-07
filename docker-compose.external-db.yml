@@ -76,6 +76,19 @@ services:
       minerva_redis_service:
         condition: service_healthy
 
+  minerva_jobs_worker:
+    environment:
+      DATABASE_URL: "${DATABASE_URL:?DATABASE_URL missing, pass --env-file /data/digitva-db.env}"
+      DB_POOL_SIZE: "1"
+      DB_MAX_OVERFLOW: "2"
+    volumes:
+      - *external-db-ca
+    depends_on: !override
+      minerva_app_service:
+        condition: service_healthy
+      minerva_redis_service:
+        condition: service_healthy
+
   minerva_celery_beat:
     environment:
       DATABASE_URL: "${DATABASE_URL:?DATABASE_URL missing, pass --env-file /data/digitva-db.env}"

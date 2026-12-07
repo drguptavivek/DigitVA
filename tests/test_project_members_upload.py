@@ -27,6 +27,7 @@ from app.models import (
 from app.models.auth_factors import AuthMobileCode, AuthSecurityEvent
 from app.models.mas_languages import MasLanguages
 from app.services import organization_service as org
+from tests.background_jobs import run_members_import
 from tests.base import BaseTestCase
 
 
@@ -80,7 +81,9 @@ class ProjectMembersUploadTests(BaseTestCase):
         limiter.reset()  # in-memory buckets outlive a test; the import allows 30 an hour
 
     def _upload(self, text, dry_run="1", project_id=None, headers=None, reactivate=""):
-        return self.client.post(
+        # The import runs as a background job; this returns its outcome in the old shape.
+        return run_members_import(
+            self.client,
             f"/admin/api/projects/{project_id or self.PROJECT}/users-grid/members/import",
             data={"file": (io.BytesIO(text.encode("utf-8")), "users.csv"), "dry_run": dry_run,
                   "reactivate": reactivate},

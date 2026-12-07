@@ -8,6 +8,7 @@ D01 > C01 > P01, P02.
 """
 import csv
 import io
+import tempfile
 import uuid
 from datetime import date
 from unittest import mock
@@ -30,6 +31,7 @@ from app.services import authz
 from app.services import mentor_institute_service as mentors
 from app.services import organization_service as org
 from app.services.authz import EXPORT_REFUSED
+from tests.background_jobs import run_job, start_job
 from tests.base import BaseTestCase
 from tests.routes.test_data_manager_dashboard import DataManagerDashboardTests
 from tests.test_unit_scoped_dm_tester import UnitScopeFixture
@@ -180,6 +182,26 @@ class MentorNoExportTests(UnitScopeFixture, BaseTestCase):
         self.assertEqual(self._get(self.placed, "/api/v1/cases/export.csv").status_code, 200)
         self.assertEqual(self._get(self.placed, "/api/v1/cod-buckets/export.csv?scheme_code=YGX_SCHEME").status_code, 200)
         self.assertEqual(self._area_csv(self.placed).status_code, 200)
+
+    def test_a_placed_members_export_job_keeps_to_the_placement(self):
+        """The worker replays @export_required's export mode, so the job's
+        CSV narrows like the synchronous one; a mentor DM's job is refused."""
+        def job_csv(user):
+            self._login(str(user.user_id))
+            response, job_id = start_job(lambda: self.client.post(
+                "/api/v1/data-management/submissions/export-jobs?kind=data", headers=self._csrf_headers()))
+            if response.status_code != 202:
+                return response
+            self.assertEqual(run_job(job_id), "done")
+            status = self.client.get(response.get_json()["status_url"]).get_json()
+            return self.client.get(status["download_url"])
+
+        with tempfile.TemporaryDirectory() as tmpdir, mock.patch.dict(self.app.config, APP_DATA=tmpdir):
+            self.assertIn("yg-b", job_csv(self.plain).get_data(as_text=True))
+            body = job_csv(self.placed).get_data(as_text=True)
+            self.assertIn("yg-a", body)
+            self.assertNotIn("yg-b", body)
+            self._refused(job_csv(self.mentor_dm))
 
     def test_the_area_csv_never_reuses_the_wider_cached_view(self):
         """JSON then CSV inside the cache TTL, and the reverse: each is its

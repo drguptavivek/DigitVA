@@ -19,6 +19,7 @@ from app.models import (
 )
 from app.models.auth_factors import AuthSecurityEvent
 from app.models.mas_languages import MasLanguages
+from tests.background_jobs import run_members_import
 from tests.base import BaseTestCase
 
 
@@ -110,7 +111,8 @@ class ProjectMembersExportTests(BaseTestCase):
         expected = len(self._rows(self._export())) - 1
         self.assertGreater(expected, 0)
         self._login(self.pi_b_id)
-        response = self.client.post(
+        response = run_members_import(
+            self.client,
             f"/admin/api/projects/{self.B}/users-grid/members/import",
             data={"file": (io.BytesIO(body.encode("utf-8")), "export.csv"), "dry_run": "1"},
             content_type="multipart/form-data", headers=self._csrf_headers(),

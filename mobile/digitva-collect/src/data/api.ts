@@ -1,8 +1,10 @@
 /**
  * Data (data manager overview) calls over the browser session, through the shared JSON requester.
  * GETs read /api/v1/data-management/* and /api/v1/analytics/*; the POSTs carry the CSRF token the transport adds.
- * Exports are plain URLs for a navigation or an anchor, never a request: the server may answer with a redirect to S3.
+ * Exports run as background jobs (runDmExport); the finished file is a URL to navigate to, never a request: the
+ * server answers it with a redirect to S3.
  */
+import { ApiError } from "../api";
 import type { JsonRequester } from "../workspace/api";
 
 const DM_API = "/api/v1/data-management";
@@ -177,6 +179,57 @@ export const cancelRevisionRequest = (request: JsonRequester, vaSid: string) =>
 /** A CSV download as a plain URL (navigate or anchor); *params* are the export filters. */
 export function dmExportUrl(kind: ExportKind, params: DmParams): string {
   return `${DM_API}/${EXPORT_PATHS[kind]}${dmQuery(params)}`;
+}
+
+export interface DmExportJob {
+  job_id: string;
+  kind: string;
+  status: "pending" | "running" | "done" | "failed";
+  status_url: string;
+  download_url?: string;
+  error_code?: string;
+  error?: string;
+}
+
+export const startDmExport = (request: JsonRequester, kind: ExportKind, params: DmParams) =>
+  request(`${DM_API}/submissions/export-jobs${dmQuery({ kind, ...params })}`, { method: "POST" }) as Promise<DmExportJob>;
+export const getDmExportJob = (request: JsonRequester, statusUrl: string) => request(statusUrl) as Promise<DmExportJob>;
+
+export type DmExportOutcome = { state: "done" | "timeout" | "cancelled" } | { state: "failed"; error?: string };
+
+export interface DmExportHooks {
+  /** Go to a download URL (the page navigates; never a fetch). */
+  navigate: (url: string) => void;
+  isCancelled?: () => boolean;
+  wait?: (ms: number) => Promise<void>;
+  /** Give-up time; ten minutes by default. */
+  maxMs?: number;
+}
+
+/**
+ * Start an export job, poll it (1 s for the first polls, then 2 s) and navigate to the file when it is done.
+ * A server without the job route (404/405) gets the old direct link instead. Request errors (403, 429, 503) throw.
+ */
+export async function runDmExport(request: JsonRequester, kind: ExportKind, params: DmParams, hooks: DmExportHooks): Promise<DmExportOutcome> {
+  const wait = hooks.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let job: DmExportJob;
+  try { job = await startDmExport(request, kind, params); }
+  catch (error) {
+    if (!(error instanceof ApiError && (error.status === 404 || error.status === 405))) throw error;
+    hooks.navigate(dmExportUrl(kind, params));
+    return { state: "done" };
+  }
+  let waited = 0;
+  for (let polls = 0; ; polls += 1) {
+    if (job.status === "done" && job.download_url) { hooks.navigate(job.download_url); return { state: "done" }; }
+    if (job.status === "failed") return { state: "failed", error: job.error };
+    if (waited >= (hooks.maxMs ?? 600_000)) return { state: "timeout" };
+    const delay = polls < 2 ? 1000 : 2000;
+    await wait(delay);
+    waited += delay;
+    if (hooks.isCancelled?.()) return { state: "cancelled" };
+    job = await getDmExportJob(request, job.status_url);
+  }
 }
 
 const COD_API = "/api/v1/cod-buckets";

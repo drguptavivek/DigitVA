@@ -35,6 +35,7 @@ from app.services import sign_in_qr_service
 from app.services.authz import resolve_grants
 from app.services.sign_in_qr_service import COLLECTOR_ROLES
 from tests.authz.fixture import AuthzFixtureMixin
+from tests.background_jobs import run_members_import
 from tests.base import BaseTestCase
 
 R = VaAccessRoles
@@ -221,7 +222,8 @@ class _RosterBase(BaseTestCase):
     def _import(self, actor, project_id, text, dry_run="0"):
         self._login(str(actor.user_id))
         with patch("app.services.email_service.is_mail_configured", return_value=False):
-            return self.client.post(
+            return run_members_import(
+                self.client,
                 f"/admin/api/projects/{project_id}/users-grid/members/import",
                 data={"file": (io.BytesIO(text.encode()), "users.csv"), "dry_run": dry_run},
                 content_type="multipart/form-data", headers=self._csrf_headers(),

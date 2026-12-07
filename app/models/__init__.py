@@ -86,6 +86,7 @@ from app.models.va_consent import (
 )
 from app.models.va_daily_kpi_aggregates import VaDailyKpiAggregates
 from app.models.va_data_manager_review import VaDataManagerReview
+from app.models.va_background_jobs import VaBackgroundJob
 from app.models.va_db_backups import VaDbBackup
 from app.models.va_demo_reset_runs import VaDemoResetRun
 from app.models.mas_training import MapTrainingCase, MapTrainingParticipant, MasTrainingSession
@@ -220,6 +221,7 @@ __all__ = [
     "VaSyncRun",
     "VaDbBackup",
     "VaDemoResetRun",
+    "VaBackgroundJob",
     "MasTrainingSession",
     "MapTrainingCase",
     "MapTrainingParticipant",

@@ -1885,8 +1885,30 @@
     body.append('reactivate', Object.keys(ugReactivate).join(','));
     previewBtn.disabled = true; applyBtn.disabled = true;
     // FormData sets its own multipart Content-Type: send the CSRF header only.
-    fetch('/admin/api/projects/' + encodeURIComponent(projectId) + '/users-grid/members/import', { method: 'POST', headers: { 'X-CSRFToken': window._adminCsrf || '' }, body: body })
+    var importUrl = '/admin/api/projects/' + encodeURIComponent(projectId) + '/users-grid/members/import';
+    var deadline = Date.now() + 600000;
+    // The import runs as a background job: poll its status, then hand the old response shape to the render below.
+    function ugMembersPoll(job, polls) {
+      if (job.status === 'done') return Promise.resolve({ ok: true, data: job.result || {} });
+      if (job.status === 'failed') {
+        var d = { error: job.error, rows: job.rows, counts: job.counts };
+        return Promise.resolve({ ok: false, data: d });
+      }
+      if (Date.now() > deadline) return Promise.resolve({ ok: false, data: { error: 'The import is taking too long. Check the members list before trying again.' } });
+      return new Promise(function (resolve) { setTimeout(resolve, polls < 2 ? 1000 : 2000); })
+        .then(function () { return fetch(job.status_url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' }); })
+        .then(function (r) {
+          // A refused poll (403, 404, 429, 5xx) is not a pending job: stop and say so; an apply may already have run.
+          if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) {
+            return { ok: false, data: { error: (d && d.error) || 'Could not check the upload. Check the members list before trying again.' } };
+          });
+          return r.json().then(function (next) { next.status_url = next.status_url || job.status_url; return ugMembersPoll(next, polls + 1); });
+        });
+    }
+    ugMembersMsg('info', dryRun ? 'Checking the file…' : 'Adding members…');
+    fetch(importUrl, { method: 'POST', headers: { 'X-CSRFToken': window._adminCsrf || '' }, body: body })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) { return res.ok ? ugMembersPoll(res.data, 0) : res; })
       .then(function (res) {
         previewBtn.disabled = false; applyBtn.disabled = false;
         ugMembersRows(res.data && res.data.rows);

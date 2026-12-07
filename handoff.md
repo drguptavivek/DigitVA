@@ -79,27 +79,31 @@ Owner decisions waiting:
 
 ## Ranked next steps
 
-1. ICD-11 client tokens on main (`f09e6ec6f`, migration `a4d7e2c9b1f6`);
+1. `digitva-q9kt` export/import jobs on branch `claude/dazzling-vaughan-875b02`
+   (migration `c5e8a1d3f7b2` chains on `a4d7e2c9b1f6`): review, land, then
+   the staging deploy on the owner's go. Ship the web export with it; the
+   members import UI and its server must deploy together.
+2. ICD-11 client tokens on main (`f09e6ec6f`, migration `a4d7e2c9b1f6`);
    staging deploy and first live token need the owner's go. `digitva-zcmg`.
-2. Dropdowns `digitva-329t`, `jhc5` (in 0.3.34): `digitva-wlfr` is reachable
+3. Dropdowns `digitva-329t`, `jhc5` (in 0.3.34): `digitva-wlfr` is reachable
    with the Standalone country Select. Collect Plus debug is enrolled on
    emulator-5588.
-3. Device-check 0.3.33/0.3.34: `5cqm`, `2b7d`, `znbm`, `aunm`, `1xof`, `dbcw`,
+4. Device-check 0.3.33/0.3.34: `5cqm`, `2b7d`, `znbm`, `aunm`, `1xof`, `dbcw`,
    `hftq`, `9m8o`, `9cll.5`, `9cll.22`, `tk7j`, `e2ju`.
-4. `digitva-povs` (SMTP limits and relay logs for 21 and 23 Nov; 86 staging
+5. `digitva-povs` (SMTP limits and relay logs for 21 and 23 Nov; 86 staging
    users need a resend if wanted); `hftq`, `flkc`.
-5. Training `digitva-9qer`, `q3iu` (owner supplies
+6. Training `digitva-9qer`, `q3iu` (owner supplies
    `app/services/training_corpus/english_v1.txt`).
-6. `dxg1` (not before 2027-01-20), `p6fs.36`, `088j`, `3vj8`.
-7. P1 owner action: `yacr`, `ddfx`, `77ti`, `zkgx`; partly done `yeg3.1`,
+7. `dxg1` (not before 2027-01-20), `p6fs.36`, `088j`, `3vj8`.
+8. P1 owner action: `yacr`, `ddfx`, `77ti`, `zkgx`; partly done `yeg3.1`,
    `9cll.22.3`, `r9lk`, `xjpk`, `xk41`, `rpqp`.
-8. Refactor epic `digitva-r8nh`: next slices in the beads' notes; not started
+9. Refactor epic `digitva-r8nh`: next slices in the beads' notes; not started
    `.6`, `.7`, `.10`, `.18`, `.19`, `.21`, `.27`-`.29` (ask the owner first);
    bd memory `refactor-behaviour-preservation`; one writer on
    `app/__init__.py`.
-9. `eizq`, `fthd`, `xxfz`, `xt9y`, `wawz` (CPU or edge model only); `f41g`:
+10. `eizq`, `fthd`, `xxfz`, `xt9y`, `wawz` (CPU or edge model only); `f41g`:
    owner "dont fix for now". Queue search has no index yet (`digitva-wqz7`).
-10. Approved 2026-11-27, not started (owner's build order, then a writer):
+11. Approved 2026-11-27, not started (owner's build order, then a writer):
     `digitva-8wct` mandatory passkey-or-TOTP for admin, PIs, In-charge and
     data managers (14-day grace, reverses `authentication-factors.md`);
     `digitva-vg9c` data manager Project Setup and export limits;

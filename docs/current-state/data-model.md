@@ -3,7 +3,7 @@ title: Current Data Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-12-07
 ---
 
 # Current Data Model
@@ -2429,6 +2429,37 @@ Current behavior:
 - `DB_BACKUP_KEEP_DAILY` retention flips a `"success"` row to `"pruned"` when its
   object is deleted; the row is kept as history
 - this table is the only dump history on the VM — see [backup.md](backup.md)
+
+### `va_background_jobs`
+
+Purpose:
+
+- one data-management CSV export or project members import run on the Celery
+  worker instead of a web request (docs/policy/background-jobs.md, digitva-q9kt)
+
+Key fields:
+
+- `job_id` — UUID primary key; the only value the Celery message carries
+- `kind` — `"dm_export"` / `"members_import"`
+- `user_id` — FK to `va_users.user_id`, the starter and only reader
+- `status` — `"pending"` / `"running"` / `"done"` / `"failed"`; indexed with
+  `started_at` (`ix_va_background_jobs_status_started`)
+- `params` — JSONB: an export's kind, filters, cache identity, scope
+  fingerprint and timezone; an import's project, dry-run flag, reactivate rows,
+  request IP and file name
+- `payload` — JSONB, an import's parsed rows only; NULL once the job ends
+- `result` — JSONB, a done import's response body or a refused one's rows and counts
+- `export_key` — the stored export object of a done export
+- `error_code`, `error_message` — a failure's code and user-facing text
+- `created_at` (indexed with `user_id`, `ix_va_background_jobs_user_created`),
+  `started_at`, `finished_at`
+
+Current behavior:
+
+- written by `app/services/background_job_service.py`; claimed once by the
+  `run_background_job` task with a conditional `pending` -> `running` update
+- `running` rows older than 30 minutes are marked `failed` (`stale`) on worker startup
+- rows older than `EXPORT_RETENTION_HOURS` are deleted nightly by `run_db_backup`
 
 ### `va_cod_bucket_scheme_snapshots`
 

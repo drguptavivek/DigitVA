@@ -12,7 +12,7 @@ import uuid
 from datetime import UTC, datetime
 
 import sqlalchemy as sa
-from flask import abort, current_app, jsonify, render_template, request
+from flask import abort, current_app, jsonify, render_template, request, url_for
 from flask_login import current_user
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -30,9 +30,11 @@ from app.models import (
     VaUsers,
 )
 from app.models.mas_organization import RETIRED_LEVEL_CADRE_FLAGS
+from app.models.va_background_jobs import JOB_DONE, JOB_FAILED, JOB_KIND_MEMBERS_IMPORT
 from app.routes._json import _json_error
 from app.routes.admin import _current_user_can_manage_project, admin
 from app.services import authz, collection_hold, org_grant_service
+from app.services import background_job_service as background_jobs
 from app.services import organization_service as org
 from app.services import project_user_import_service as user_import
 from app.services import worker_enrolment_service as enrolment
@@ -1519,12 +1521,7 @@ def _roster_projects():
     projects (``can_manage_project``, as before) and those where they are
     project_pi or a project-scope data manager (``authz.roster_project_ids``,
     access-control-model.md "Project membership"). Admins: None (all)."""
-    from app.services import authz
-
-    grants = authz.resolve_grants(current_user)
-    if grants.is_admin:
-        return None
-    return set(current_user.get_project_pi_projects()) | authz.roster_project_ids(grants)
+    return user_import.roster_projects(current_user)
 
 
 def _may_use_roster(project_id):
@@ -1534,9 +1531,7 @@ def _may_use_roster(project_id):
 
 def _actor_role(project_id):
     """The audit actor role for a roster grant write in *project_id*."""
-    if current_user.is_admin():
-        return "admin"
-    return "project_pi" if current_user.can_manage_project(project_id) else "data_manager"
+    return user_import.actor_role(current_user, project_id)
 
 
 @admin.get("/project-roster", strict_slashes=False)
@@ -2034,9 +2029,14 @@ def admin_project_members_export(project_id):
 def admin_project_members_import(project_id):
     """Upload ``name, email, phone`` rows as project members (digitva-plgm).
 
+    The file is checked and parsed here (400 / 413 at once); the preview or
+    apply then runs on the Celery worker (docs/policy/background-jobs.md):
+    202 with a ``status_url`` to poll, whose finished ``result`` is the body
+    this route answered when it ran the import itself.
+
     ``dry_run`` (default ``1``) previews each row's action and writes
     nothing; ``dry_run=0`` writes every row or, when any row is refused,
-    nothing (400 with the rows). Membership grants no access
+    nothing (``refused_rows`` with the rows). Membership grants no access
     (docs/policy/access-control-model.md, "Project membership"); no sign-in
     code is issued here. An admin or the project's project-scope data manager
     may create accounts (``user_import.may_create_member_accounts``), the PI
@@ -2045,7 +2045,6 @@ def admin_project_members_import(project_id):
     """
     if err := _guard(project_id, roster=True):
         return err
-    actor_user_id = current_user.user_id
     request.max_content_length = user_import.MAX_BYTES + 64 * 1024
     try:
         uploaded = request.files.get("file")
@@ -2060,45 +2059,53 @@ def admin_project_members_import(project_id):
     try:
         rows = user_import.parse_upload(uploaded.stream, uploaded.filename, user_import.MEMBER_HEADERS,
                                         max_rows=user_import.MEMBER_MAX_ROWS)
-        items = user_import.prepare_members(project_id, rows, actor=current_user,
-                                            reactivate_rows=reactivate_rows)
-        # The row's own uploaded data (the caller's file), never the matched account's fields.
-        preview = [{"row": item["row"], "identity": item["display"], **item["row_data"],
-                    "action": item["action"], "reason": item.get("reason"),
-                    "can_reactivate": item.get("reason") == "existing user is deactivated"
-                    and current_user.is_admin()} for item in items]
-        counts = {action: sum(item["action"] == action for item in items)
-                  for action in ("create", "add_existing", "reactivate", "already_member", "refuse")}
-        if dry_run:
-            return jsonify({"dry_run": True, "rows": preview, "counts": counts})
-        if counts["refuse"]:
-            return jsonify({"error": "Fix the refused rows and upload again; nothing was written.",
-                            "rows": preview, "counts": counts}), 400
-        invitations, added = user_import.apply_members(project_id, items, actor_user_id=actor_user_id)
-        db.session.commit()
     except user_import.ProjectUserImportError as exc:
-        db.session.rollback()
         return _json_error(str(exc), 400)
-    except sa.exc.IntegrityError:
-        db.session.rollback()
-        log.warning("project members import conflict | project=%s by=%s", project_id, actor_user_id)
-        return _json_error("Another change touched these accounts; preview the file again.", 409)
-    except Exception:
-        db.session.rollback()
-        log.exception("project members import failed | project=%s", project_id)
-        return _json_error("The users upload failed.", 500)
-    invitations_queued, invite_warnings = user_import.finalize_apply(
-        project_id,
-        actor_user_id=actor_user_id,
-        actor_role=_actor_role(project_id),
-        changed_grants=[],
-        invitations=invitations,
-        request_ip=request.remote_addr,
+    if current_app.extensions.get("celery") is None:
+        return _json_error("Celery is not configured.", 503)
+    job = background_jobs.create_job(
+        kind=JOB_KIND_MEMBERS_IMPORT,
+        user_id=current_user.user_id,
+        params={"project_id": project_id, "dry_run": dry_run, "reactivate_rows": sorted(reactivate_rows),
+                "request_ip": request.remote_addr, "filename": uploaded.filename},
+        payload=rows,
     )
-    log.info("project members import | project=%s by=%s rows=%s added=%s created=%s",
-             project_id, actor_user_id, len(items), added, counts["create"])
-    return jsonify({"dry_run": False, "rows": preview, "counts": counts, "added": added,
-                    "invitations_queued": invitations_queued, "invite_warnings": invite_warnings})
+    db.session.commit()
+    if not background_jobs.enqueue(job):
+        return _json_error("The import could not be queued. Try again.", 503)
+    log.info("project members import queued | project=%s by=%s job=%s rows=%s",
+             project_id, current_user.user_id, job.job_id, len(rows))
+    return jsonify(_members_import_job_body(job)), 202
+
+
+def _members_import_job_body(job):
+    body = {
+        "job_id": str(job.job_id),
+        "kind": job.kind,
+        "status": job.status,
+        "status_url": url_for("admin.admin_project_members_import_job",
+                              project_id=job.params["project_id"], job_id=job.job_id),
+    }
+    if job.status == JOB_DONE:
+        body["result"] = job.result
+    if job.status == JOB_FAILED:
+        body.update(background_jobs.failure_fields(job))
+        body.update(job.result or {})  # a refused apply's rows and counts
+    return body
+
+
+@admin.get("/api/projects/<project_id>/users-grid/members/import-jobs/<job_id>")
+@role_required("admin", "project_pi", "data_manager")
+@limiter.limit("240 per minute")
+def admin_project_members_import_job(project_id, job_id):
+    """One members import job of the caller's own in *project_id*; anyone
+    else's, or another project's, is 404."""
+    if err := _guard(project_id, roster=True):
+        return err
+    job = background_jobs.owned_job(job_id, current_user.user_id, JOB_KIND_MEMBERS_IMPORT)
+    if job is None or job.params.get("project_id") != project_id:
+        return _json_error("Import job not found.", 404)
+    return jsonify(_members_import_job_body(job))
 
 
 @admin.post("/api/projects/<project_id>/users-grid/bulk-apply")

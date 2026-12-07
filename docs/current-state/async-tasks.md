@@ -47,6 +47,7 @@ On worker startup `make_celery.py`:
 2. Retrieves `celery_app` from `flask_app.extensions["celery"]`
 3. Imports `app.tasks.sync_tasks` to register tasks with the worker
 4. Calls `cleanup_stale_runs()` — marks orphaned `running` sync rows (older than 45 minutes) as `error`
+   and `fail_stale_jobs()` — marks `va_background_jobs` rows `running` for more than 30 minutes `failed` (`stale`) and clears their payload
 5. Calls `ensure_sync_scheduled()` — idempotently seeds the ODK sync beat entry
 6. Calls `ensure_coding_timeout_cleanup_scheduled()` — seeds stale allocation cleanup
 7. Calls `ensure_submission_analytics_mv_refresh_scheduled()` — seeds hourly analytics MV refresh
@@ -86,6 +87,40 @@ touched (`PUBLIC_DEMO_PURGE_ENABLED` is off by default). Never raises. Logs
 and the `public_demo_purge` security event carry counts only. The worker
 registers the task because `app/tasks/beat_schedule.py` imports the module at
 demo startup.
+
+### `app.tasks.background_job_tasks.run_background_job`
+
+Defined in [`app/tasks/background_job_tasks.py`](../../app/tasks/background_job_tasks.py);
+the work is `run_job` in
+[`app/services/background_job_service.py`](../../app/services/background_job_service.py).
+Queued, never scheduled: the data-management CSV export jobs and the project
+members import (docs/policy/background-jobs.md, digitva-q9kt). The message
+carries only the `va_background_jobs.job_id`. The task claims the row with one
+conditional update (`pending` -> `running`); a redelivered message finds it
+claimed and returns `None`. No automatic retry; `soft_time_limit` 900 s,
+`time_limit` 1200 s.
+
+The work runs inside `test_request_context` with the starting user signed in
+(`login_user`; a deleted or inactive account fails the job `forbidden`), so
+`current_user`, the user's timezone and the training scope (`exclude`) are
+what the synchronous route had:
+
+- `dm_export`: replays `@export_required` (`begin_export`), builds the CSV
+  under the user's access and timezone at run time (a grant change between
+  start and run does not fail the job) and stores it under that cache
+  identity; the row gets `export_key` and the build-time scope, which the
+  download checks. A store failure is `store_failed`.
+- `members_import`: re-runs the roster guard (`forbidden`), then previews or
+  applies the parsed rows held in `payload`
+  (`project_user_import_service.run_members_import`); `result` is the body the
+  synchronous route answered. Refused rows are `refused_rows` (rows and counts
+  kept in `result`), a bad project or row set `invalid`, a concurrent account
+  change `conflict`.
+
+Any other exception (the soft time limit included) is `failed` with a generic
+message. Every outcome clears `payload`. Logs carry the job id, kind and an
+exception class name only. Job rows older than `EXPORT_RETENTION_HOURS` are
+deleted by `run_db_backup` beside the export prune.
 
 ### `app.tasks.sync_tasks.run_odk_sync`
 

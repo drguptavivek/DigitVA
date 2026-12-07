@@ -155,6 +155,7 @@ PLAN: tuple[tuple[str, str], ...] = (
     ("mas_pii_access_log", "user_id = :u"),
     ("va_ai_query_audit_log", "user_id = :u"),
     ("va_ai_saved_queries", "owner_user_id = :u"),
+    ("va_background_jobs", "user_id = :u"),
     ("auth_mobile_codes", "user_id = :u"),
     ("auth_recovery_codes", "user_id = :u"),
     ("auth_totp", "user_id = :u"),

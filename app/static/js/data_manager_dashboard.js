@@ -1179,6 +1179,60 @@
     return url.toString();
   }
 
+  /* Start a server-side export job, poll it, then navigate to the file (a 302 to S3: never fetched).
+     A server without the job route (404/405) gets the old direct link. */
+  function startExportJob(btn, kind) {
+    if (btn.disabled) return;
+    const label = btn.textContent;
+    const live = document.getElementById('dm-export-status') || (() => {
+      const el = document.createElement('div');
+      el.id = 'dm-export-status';
+      el.className = 'visually-hidden';
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+      return el;
+    })();
+    const finish = (message, type) => {
+      btn.disabled = false;
+      btn.textContent = label;
+      live.textContent = message || '';
+      if (message) toast(message, type);
+    };
+    const query = buildExportUrl(kind).split('?')[1] || '';
+    const params = new URLSearchParams(query);
+    params.delete('for_processing');
+    params.set('kind', kind);
+    btn.disabled = true;
+    btn.textContent = 'Preparing export…';
+    live.textContent = 'Preparing export…';
+    const headers = { 'Accept': 'application/json', 'X-CSRFToken': CSRF };
+    const startedAt = Date.now();
+    const poll = (job, polls) => {
+      if (job.status === 'done' && job.download_url) {
+        finish('');
+        window.location.assign(job.download_url);
+        return;
+      }
+      if (job.status === 'failed') { finish(job.error || 'The export failed. Try again.', 'danger'); return; }
+      if (Date.now() - startedAt > 600000) { finish('The export is taking too long. Try again later.', 'danger'); return; }
+      setTimeout(() => {
+        fetch(job.status_url, { headers, credentials: 'same-origin' })
+          .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+          .then(next => poll(next, polls + 1))
+          .catch(() => finish('The export failed. Try again.', 'danger'));
+      }, polls < 2 ? 1000 : 2000);
+    };
+    fetch('/api/v1/data-management/submissions/export-jobs?' + params.toString(), { method: 'POST', headers, credentials: 'same-origin' })
+      .then(r => {
+        if (r.status === 404 || r.status === 405) { finish(''); window.location.assign(buildExportUrl(kind)); return null; }
+        return r.json().catch(() => ({})).then(body => {
+          if (!r.ok) throw new Error(body.error || body.message || `HTTP ${r.status}`);
+          poll(body, 0);
+        });
+      })
+      .catch(err => finish(err.message || 'The export failed. Try again.', 'danger'));
+  }
+
   function updateBrowserUrl() {
     const nextUrl = `${window.location.pathname}${buildDashboardQuery({
       includePagination: true,
@@ -1793,16 +1847,7 @@
     document.getElementById('dm-apply-filters-btn').addEventListener('click', applyFilters);
     document.getElementById('dm-clear-filters-btn').addEventListener('click', clearAllFilters);
     document.querySelectorAll('.dm-export-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const kind = btn.dataset.exportKind || 'data';
-        const url = buildExportUrl(kind);
-        console.log('[DM] exportCsv', {
-          kind,
-          url,
-          filters: { ...currentFilters },
-        });
-        window.location.assign(url);
-      });
+      btn.addEventListener('click', () => startExportJob(btn, btn.dataset.exportKind || 'data'));
     });
     document.getElementById('dm-search-input').addEventListener('keydown', e => {
       if (e.key === 'Enter') applyFilters();

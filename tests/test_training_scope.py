@@ -5,6 +5,7 @@ Every list, count and allocation endpoint the Expo screens call leaves the
 training project out by default and returns only it for ``training=1`` (which
 needs the matching active participation).
 """
+import tempfile
 import uuid
 from contextlib import contextmanager
 from datetime import date
@@ -33,6 +34,7 @@ from app.models import (
 from app.services import area_dashboard_service, notification_service, training_scope, user_home_service
 from app.services import training_demo_service as svc
 from app.services.coder_dashboard_service import get_coder_output_summary
+from tests.background_jobs import run_job, start_job
 from tests.training_demo_fixtures import TrainingDemoTestBase
 
 REAL_SID = "src-005"
@@ -342,6 +344,26 @@ class ReviewingScopeTests(TrainingScopeBase):
         export = self.get("/api/v1/data-management/submissions/export.csv?project=TRN01,TRN01")
         self.assertEqual(export.status_code, 200)
         self.assertFalse([sid for sid in training_sids if sid in export.get_data(as_text=True)])
+
+    def test_dm_export_job_built_on_the_worker_leaves_training_out(self):
+        # Outside a request the scope is None (no filter): the worker must
+        # replay the request scope, which excludes the training project.
+        training_sids = self._session_sids()[1]
+
+        def job_csv(query):
+            response, job_id = start_job(lambda: self.client.post(
+                f"/api/v1/data-management/submissions/export-jobs?kind=data&{query}",
+                headers=self._csrf_headers()))
+            self.assertEqual(response.status_code, 202, response.get_json())
+            self.assertEqual(run_job(job_id), "done")
+            status = self.get(response.get_json()["status_url"]).get_json()
+            return self.get(status["download_url"]).get_data(as_text=True)
+
+        with tempfile.TemporaryDirectory() as tmpdir, mock.patch.dict(self.app.config, APP_DATA=tmpdir):
+            with self.training_visible():
+                self.assertTrue([sid for sid in training_sids if sid in job_csv("project=TRN01")])
+            body = job_csv("project=TRN01,TRN01")
+        self.assertFalse([sid for sid in training_sids if sid in body])
 
     def test_review_scope_needs_the_participation_and_allocation_stays_in_scope(self):
         self.assertEqual(

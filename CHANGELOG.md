@@ -5,6 +5,14 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-07
 
+- `digitva-q9kt` (branch `claude/dazzling-vaughan-875b02`, not deployed):
+  data-management CSV exports and the project members import run as Celery
+  jobs. Start returns 202 with a job id; the web clients poll and then
+  download (exports) or render the result (import). Job state lives in
+  `va_background_jobs` (migration `c5e8a1d3f7b2`). The download re-checks the
+  owner and the user's own access. The synchronous GET exports stay for
+  older pinned web bundles. Hindi strings now say एक्सपोर्ट, not निर्यात.
+  See [Background Jobs](docs/policy/background-jobs.md).
 - `15fa7a9ec` cuts app-host memory: gunicorn workers restart on memory (over
   300 MB after 30 s idle and 10 min age; over 450 MB after the request), with
   a 20,000 request backstop; no XLSForm preload; beat starts from the bare

@@ -8,12 +8,12 @@ Resources:
   POST submissions/<sid>/sync      — trigger individual submission refresh
   GET  collection-holds            — interviews held outside the collection period
   POST submissions/<sid>/collection-hold/<release|reject>
+  POST submissions/export-jobs     — start a CSV export on the worker
+  GET  export-jobs/<job_id>[/download] — its status; the finished file
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 import os
 import uuid
@@ -29,12 +29,14 @@ from flask import (
     redirect,
     request,
     send_file,
+    url_for,
 )
 from flask_login import current_user
 
 from app import cache, db, limiter
 from app.decorators import export_required, role_required
 from app.models import VaSyncRun
+from app.models.va_background_jobs import JOB_DONE, JOB_KIND_DM_EXPORT
 from app.routes.api.request_helpers import error as api_error
 from app.routes.api.request_helpers import optional_object_body
 from app.services.data_management_service import (
@@ -65,13 +67,11 @@ from app.services.data_management_service import (
     write_dm_smartva_input_export_csv,
     write_dm_submissions_export_csv,
 )
-from app.services import collection_hold, smartva_service, training_scope
+from app.services import collection_hold, smartva_service
 from app.services.authz import Action, AuthzError, can, require
 from app.services import dm_dashboard_cache
-from app.services.authz import grant_cache
-from app.services.authz.grants import resolve_grants
-from app.services.viewer_pii_service import pii_scope
 from app.utils import va_user_timezone_name
+from app.services import background_job_service as background_jobs
 from app.services import export_store_service as export_store
 from app.services.export_store_service import (
     EXPORT_CONTENT_TYPE,
@@ -113,19 +113,7 @@ def _refusal(action: Action, target, message: str):
 
 def _scope_cache_key() -> str | None:
     """Fingerprint the current access projection, or None if it cannot be versioned."""
-    grants = resolve_grants(current_user)
-    version = grant_cache.global_version()
-    if not version:
-        return None
-    encoded = json.loads(grant_cache.encode(grants))
-    encoded["grants"] = sorted(encoded["grants"], key=lambda item: json.dumps(item))
-    encoded["projects"] = sorted(encoded["projects"], key=lambda item: json.dumps(item))
-    pii = pii_scope(current_user, _grants=grants)
-    scope = [
-        version, encoded, pii.everywhere, sorted(pii.project_ids),
-        training_scope.current(), training_scope.training_project_id(),
-    ]
-    return hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
+    return background_jobs.scope_fingerprint(current_user)
 
 
 def _cache_key(suffix: str, scope: str) -> str:
@@ -168,10 +156,6 @@ def _refresh_dm_dashboard_analytics() -> None:
     queue_dm_dashboard_refresh()
 
 
-# SmartVA reads these files directly; a BOM would corrupt its first header.
-_NO_BOM_EXPORT_KINDS = frozenset({"smartva_input", "smartva_input_raw"})
-
-
 def _export_cache_ttl_seconds() -> int:
     value = current_app.config.get("DM_EXPORT_CACHE_TTL_SECONDS", _EXPORT_CACHE_TTL)
     try:
@@ -203,11 +187,7 @@ def _csv_response(csv_file, filename: str, cache_status: str, bom: bool = True) 
     return response
 
 
-def _write_str_export(export_csv_fn):
-    """Adapt a ``-> str`` export to the ``(out, user, **filters)`` writer shape."""
-    def write(out, user, **filters):
-        out.write(export_csv_fn(user, **filters))
-    return write
+_write_str_export = background_jobs.write_str_export
 
 
 def _deliver_export(ref, filename: str, cache_status: str) -> Response | None:
@@ -249,12 +229,9 @@ def _serve_cached_export_csv(export_kind: str, filename_prefix: str, write_fn) -
     can never reach another user's export. A store failure is never fatal — the
     CSV is already in hand, so it is sent inline and only the caching is lost.
     """
-    filters = DmFilters.from_args(request.args).kwargs()
-    bom = export_kind not in _NO_BOM_EXPORT_KINDS
-    scope = _scope_cache_key()
-    cache_filters = export_store.export_cache_filters(
-        filters, timezone_name=va_user_timezone_name(current_user), scope=scope, bom=bom,
-    )
+    identity = background_jobs.export_identity(export_kind, request.args, current_user)
+    filters, bom, scope = identity["filters"], identity["bom"], identity["scope"]
+    cache_filters = identity["cache_filters"]
     ttl_seconds = _export_cache_ttl_seconds()
     filename = f"{filename_prefix}-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}.csv"
 
@@ -386,6 +363,120 @@ def submissions_export_coded_cod_snapshot_csv():
         filename_prefix="data-management-coded-cod-snapshot",
         write_fn=_write_str_export(dm_coded_cod_snapshot_export_csv),
     )
+
+
+# ---------------------------------------------------------------------------
+# Export jobs: the same exports built on the Celery worker
+# (docs/policy/background-jobs.md). The GET routes above stay for pinned
+# older web bundles.
+# ---------------------------------------------------------------------------
+
+def _export_job_urls(job) -> dict:
+    urls = {"status_url": url_for(".export_job_status", job_id=job.job_id)}
+    if job.status == JOB_DONE:
+        urls["download_url"] = url_for(".export_job_download", job_id=job.job_id)
+    return urls
+
+
+def _export_job_body(job) -> dict:
+    return {
+        "job_id": str(job.job_id),
+        "kind": job.params.get("client_kind"),
+        "status": job.status,
+        "created_at": job.created_at.isoformat(),
+        **_export_job_urls(job),
+        **background_jobs.failure_fields(job),
+    }
+
+
+@bp.post("/submissions/export-jobs")
+@export_required()
+@role_required("data_manager", "admin")
+@limiter.limit("30 per minute")
+def start_export_job():
+    """Start one filtered export as a job: ``?kind=`` plus the GET exports'
+    filter query string. A still-fresh cached object answers 200 ``done``;
+    otherwise the job is queued and answers 202 ``pending``."""
+    client_kind = request.args.get("kind", "")
+    spec = background_jobs.export_spec(client_kind)
+    if spec is None:
+        return api_error("Unknown export kind.", status_code=400)
+    if current_app.extensions.get("celery") is None:
+        return api_error("Celery is not configured.", status_code=503)
+    export_kind = spec[0]
+    identity = background_jobs.export_identity(export_kind, request.args, current_user)
+    params = {"client_kind": client_kind, "export_kind": export_kind, **identity,
+              "access": background_jobs.access_fingerprint(current_user)}
+
+    ref = None
+    if identity["scope"] is not None:
+        ref = export_store.export_cache_lookup(
+            export_kind=export_kind,
+            user_id=current_user.user_id,
+            filters=identity["cache_filters"],
+            ttl_seconds=_export_cache_ttl_seconds(),
+        )
+    if ref is not None:
+        job = background_jobs.create_job(
+            kind=JOB_KIND_DM_EXPORT, user_id=current_user.user_id, params=params,
+            status=JOB_DONE, export_key=ref.key,
+        )
+        db.session.commit()
+        return jsonify(_export_job_body(job)), 200
+
+    # A repeat click joins the job already building the same file; past
+    # MAX_ACTIVE_EXPORTS one user cannot tie up the worker further.
+    active = background_jobs.active_export_jobs(current_user.user_id)
+    for running in active:
+        if (running.params.get("client_kind") == client_kind
+                and running.params.get("cache_filters") == identity["cache_filters"]):
+            return jsonify(_export_job_body(running)), 202
+    if len(active) >= background_jobs.MAX_ACTIVE_EXPORTS:
+        return api_error("Wait for your other exports to finish, then try again.", status_code=429)
+
+    job = background_jobs.create_job(kind=JOB_KIND_DM_EXPORT, user_id=current_user.user_id, params=params)
+    db.session.commit()
+    if not background_jobs.enqueue(job):
+        return api_error("The export could not be queued. Try again.", status_code=503)
+    return jsonify(_export_job_body(job)), 202
+
+
+@bp.get("/export-jobs/<job_id>")
+@role_required("data_manager", "admin")
+@limiter.limit("240 per minute")
+def export_job_status(job_id: str):
+    """One export job of the caller's own; anyone else's is 404."""
+    job = background_jobs.owned_job(job_id, current_user.user_id, JOB_KIND_DM_EXPORT)
+    if job is None:
+        return api_error("Export job not found.", status_code=404)
+    return jsonify(_export_job_body(job))
+
+
+@bp.get("/export-jobs/<job_id>/download")
+@export_required()
+@role_required("data_manager", "admin")
+@limiter.limit("30 per minute")
+def export_job_download(job_id: str):
+    """The finished export, delivered as the GET exports deliver it, after
+    re-checking the owner and that the caller's access scope is the one it
+    was built under (409 ``scope_changed`` otherwise; 410 once expired)."""
+    job = background_jobs.owned_job(job_id, current_user.user_id, JOB_KIND_DM_EXPORT)
+    if job is None:
+        return api_error("Export job not found.", status_code=404)
+    if job.status != JOB_DONE:
+        return api_error("The export is not ready.", status_code=409)
+    if background_jobs.access_fingerprint(current_user) != job.params.get("access"):
+        return api_error("Your access changed since this export was made. Start a new export.",
+                         code="scope_changed", status_code=409, error_code="scope_changed")
+    gone = api_error("This export has expired. Start a new export.",
+                     code="expired", status_code=410, error_code="expired")
+    ref = background_jobs.export_download_ref(job)
+    if ref is None:
+        return gone
+    spec = background_jobs.export_spec(job.params.get("client_kind", ""))
+    prefix = spec[1] if spec else "data-management-export"
+    response = _deliver_export(ref, f"{prefix}-{ref.created_at:%Y%m%d-%H%M%S}.csv", cache_status="JOB")
+    return response if response is not None else gone
 
 
 # ---------------------------------------------------------------------------

@@ -933,3 +933,96 @@ def finalize_apply(
                     )
             db.session.commit()
     return invitations_queued, invite_warnings
+
+
+# ---------------------------------------------------------------------------
+# Roster members upload as a background job (docs/policy/background-jobs.md)
+# ---------------------------------------------------------------------------
+
+#: The refusal the members import answers when any row is refused.
+REFUSED_ROWS_MESSAGE = "Fix the refused rows and upload again; nothing was written."
+NO_PROJECT_ACCESS = "You do not have access to that project."
+
+
+class MembersImportRefused(ProjectUserImportError):
+    """An apply with refused rows: nothing was written. Carries the preview."""
+
+    def __init__(self, rows, counts):
+        super().__init__(REFUSED_ROWS_MESSAGE)
+        self.rows = rows
+        self.counts = counts
+
+
+def roster_projects(actor):
+    """Projects whose People roster *actor* uses besides an admin: the PI
+    projects (``can_manage_project``) and those where they are project_pi or
+    a project-scope data manager (``authz.roster_project_ids``,
+    access-control-model.md "Project membership"). Admins: None (all)."""
+    grants = authz.resolve_grants(actor)
+    if grants.is_admin:
+        return None
+    return set(actor.get_project_pi_projects()) | authz.roster_project_ids(grants)
+
+
+def roster_write_refusal(actor, project_id):
+    """``(message, status)`` when *actor* may not write *project_id*'s roster,
+    else None: the admin routes' ``_guard(project_id, roster=True)`` for a
+    non-GET request (manager or roster user, organization mode). The members
+    import job re-runs it in the worker before anything is written."""
+    from app.services import organization_service as org
+
+    projects = roster_projects(actor)
+    if not (actor.is_admin() or actor.can_manage_project(project_id)
+            or projects is None or project_id in projects):
+        return NO_PROJECT_ACCESS, 403
+    try:
+        org.require_organization_mode(project_id)
+    except org.OrganizationError as exc:
+        return str(exc), 409
+    return None
+
+
+def actor_role(actor, project_id):
+    """The audit actor role for a roster grant write in *project_id*."""
+    if actor.is_admin():
+        return "admin"
+    return "project_pi" if actor.can_manage_project(project_id) else "data_manager"
+
+
+def run_members_import(project_id, rows, *, actor, dry_run, reactivate_rows, request_ip):
+    """Preview (*dry_run*) or apply parsed ``MEMBER_HEADERS`` *rows* as
+    *actor* and return the body the synchronous route answered.
+
+    The preview is the row's own uploaded data, never the matched account's
+    fields. An apply writes every row or none: any refused row raises
+    ``MembersImportRefused`` (nothing written); otherwise the members are
+    committed, then audited and invited (``finalize_apply``). Raises
+    ``ProjectUserImportError`` and ``IntegrityError`` for the caller to roll
+    back and report.
+    """
+    items = prepare_members(project_id, rows, actor=actor, reactivate_rows=reactivate_rows)
+    is_admin = actor.is_admin()
+    preview = [{"row": item["row"], "identity": item["display"], **item["row_data"],
+                "action": item["action"], "reason": item.get("reason"),
+                "can_reactivate": item.get("reason") == "existing user is deactivated" and is_admin}
+               for item in items]
+    counts = {action: sum(item["action"] == action for item in items)
+              for action in ("create", "add_existing", "reactivate", "already_member", "refuse")}
+    if dry_run:
+        return {"dry_run": True, "rows": preview, "counts": counts}
+    if counts["refuse"]:
+        raise MembersImportRefused(preview, counts)
+    invitations, added = apply_members(project_id, items, actor_user_id=actor.user_id)
+    db.session.commit()
+    invitations_queued, invite_warnings = finalize_apply(
+        project_id,
+        actor_user_id=actor.user_id,
+        actor_role=actor_role(actor, project_id),
+        changed_grants=[],
+        invitations=invitations,
+        request_ip=request_ip,
+    )
+    log.info("project members import | project=%s by=%s rows=%s added=%s created=%s",
+             project_id, actor.user_id, len(items), added, counts["create"])
+    return {"dry_run": False, "rows": preview, "counts": counts, "added": added,
+            "invitations_queued": invitations_queued, "invite_warnings": invite_warnings}

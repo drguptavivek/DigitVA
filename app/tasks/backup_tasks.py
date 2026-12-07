@@ -91,9 +91,17 @@ def run_db_backup(self, triggered_by="scheduled", user_id=None, prune=True):
 
 
 def _prune_exports() -> int:
-    """Delete expired data-manager exports. Returns the count; never raises."""
-    from app.services import export_store_service
+    """Delete expired data-manager exports and their job rows (``va_background_jobs``).
+    Returns the export count; never raises."""
+    from app import db
+    from app.services import background_job_service, export_store_service
 
+    try:
+        # The job rows that name these exports age out on the same clock.
+        background_job_service.delete_expired_jobs()
+    except Exception:  # noqa: BLE001 - housekeeping must not fail the backup run
+        log.error("db backup task: background job prune failed unexpectedly", exc_info=True)
+        db.session.rollback()
     try:
         return export_store_service.prune_exports().pruned
     except Exception:  # noqa: BLE001 - housekeeping must not fail the backup run

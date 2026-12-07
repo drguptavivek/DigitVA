@@ -68,6 +68,7 @@ after_setup_task_logger.connect(_add_rotating_handler)
 celery_app = flask_app.extensions["celery"]
 
 # Register tasks with the worker
+import app.tasks.background_job_tasks  # noqa: F401, E402
 import app.tasks.backup_tasks  # noqa: F401, E402
 import app.tasks.coding_search_telemetry_tasks  # noqa: F401, E402
 import app.tasks.notification_tasks  # noqa: F401, E402
@@ -79,6 +80,7 @@ import app.tasks.web_intake_upload_tasks  # noqa: F401, E402
 
 # Seed beat schedule and clean up orphaned run rows on startup
 with flask_app.app_context():
+    from app.services.background_job_service import fail_stale_jobs
     from app.tasks.backup_tasks import ensure_db_backup_scheduled
     from app.tasks.organization_demo_tasks import ensure_weekly_demo_reset_scheduled
     from app.tasks.sync_tasks import (
@@ -93,6 +95,7 @@ with flask_app.app_context():
     from app.tasks.tls_health_tasks import ensure_tls_health_scheduled
 
     cleanup_stale_runs()
+    fail_stale_jobs()
 
     if flask_app.config.get("PUBLIC_DEMO_ENABLED"):
         # The demo schedules only the tasks it needs and disables the rest

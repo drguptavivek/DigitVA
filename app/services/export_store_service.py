@@ -313,6 +313,25 @@ def presigned_download_url(ref: ExportRef, filename: str) -> str | None:
     )
 
 
+def export_ref_for_key(key: str) -> ExportRef | None:
+    """The reference a stored export *key* names (its age from the key's own
+    timestamp, as ``prune_exports`` reads it), or None for a key that is not
+    an export's. Does not check that the object still exists."""
+    if not key.startswith(EXPORT_KEY_ROOT):
+        return None
+    parsed = _parse_name(key)
+    if parsed is None:
+        return None
+    created_at = parsed[0]
+    return ExportRef(
+        key=key,
+        size_bytes=0,
+        sha256="",
+        created_at=created_at,
+        expires_at=created_at + timedelta(hours=export_retention_hours()),
+    )
+
+
 def export_local_path(ref: ExportRef) -> str | None:
     """The on-disk path of one export on the local store, or None on S3."""
     store = get_attachment_store()

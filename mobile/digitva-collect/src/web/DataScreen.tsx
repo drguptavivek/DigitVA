@@ -1,13 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { createElement, useCallback, useEffect, useMemo, useState } from "react";
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 
 import { useAppState } from "../AppState";
 import { ClientApiError } from "../client/api";
 import { ConfirmDialog } from "../ConfirmDialog";
 import {
-  acceptUpstreamChange, cancelRevisionRequest, dmExportUrl, EXPORT_KINDS, getDmFilterOptions, getDmKpi, getDmSubmissions,
-  getUpstreamChangeDetails, refreshDmAnalytics, rejectUpstreamChange,
+  acceptUpstreamChange, cancelRevisionRequest, EXPORT_KINDS, getDmFilterOptions, getDmKpi, getDmSubmissions,
+  getUpstreamChangeDetails, refreshDmAnalytics, rejectUpstreamChange, runDmExport,
   type DmFilterOptions, type DmKpi, type DmSubmissionRow, type DmSubmissionsPage, type ExportKind, type UpstreamChangeDetails,
 } from "../data/api";
 import { causesPatch, parseCausesQuery, type CausesQuery } from "../data/causes";
@@ -107,6 +107,10 @@ export default function DataScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState<ExportKind | null>(null);
+  const [exportMessage, setExportMessage] = useState("");
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
   const [panelsOpen, setPanelsOpen] = useState(width >= 900);
   // A coder clicked in the coder panel narrows the list and exports for this visit only: never in the URL or history.
   const [coder, setCoder] = useState("");
@@ -254,6 +258,18 @@ export default function DataScreen() {
   const staleRows = isStaleResult(list?.key, listKey, listError);
   const apiFilters = withCoder(query, coder).filters;
   // Page 1 again: the narrowed list is shorter than the page the user was on.
+  const startExport = (kind: ExportKind) => {
+    if (!request || exporting) return;
+    setExporting(kind);
+    setExportMessage(t("dataExportPreparing"));
+    runDmExport(request, kind, exportApiParams(apiFilters), { navigate: (url) => window.location.assign(url), isCancelled: () => !alive.current })
+      .then((outcome) => {
+        if (!alive.current) return;
+        setExportMessage(outcome.state === "failed" ? outcome.error || t("dataExportFailed") : outcome.state === "timeout" ? t("dataExportTimeout") : "");
+      })
+      .catch((caught) => alive.current && setExportMessage(browserErrorText(caught)))
+      .finally(() => alive.current && setExporting(null));
+  };
   const pickCoder = (name: string) => {
     setCoder(name);
     go(withFilters(query, {}));
@@ -329,11 +345,15 @@ export default function DataScreen() {
           <Text style={{ fontSize: fontSize.caption, color: ui.mutedForeground }}>{t("dataExportNote")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md }}>
             {EXPORT_KINDS.map((kind) => createElement(
-              "a",
-              { key: kind, href: dmExportUrl(kind, exportApiParams(apiFilters)), style: { display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: fontSize.body, color: ui.primary, fontFamily: controls.fontFamily } },
+              "button",
+              {
+                key: kind, type: "button", disabled: exporting === kind, onClick: () => startExport(kind),
+                style: { display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: fontSize.body, color: ui.primary, fontFamily: controls.fontFamily, background: "none", border: 0, padding: 0, cursor: "pointer" },
+              },
               t(EXPORT_LABELS[kind]),
             ))}
           </View>
+          <Text aria-live="polite" style={{ fontSize: fontSize.caption, color: ui.mutedForeground }}>{exportMessage}</Text>
         </View>
       ) : null}
 

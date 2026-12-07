@@ -370,9 +370,35 @@ second S3 client:
 | On the VM | nothing — the CSV goes out through one bounded temp file that is removed in a `finally` | the export file |
 
 The response to the export endpoint carries `Cache-Control: private, no-store`
-and `X-Export-Cache: HIT` / `MISS` / `BYPASS` on both stores. The dashboard
-button is a plain `window.location.assign`, so the browser follows the redirect
-and the download starts from the bucket; no JavaScript change was needed.
+and `X-Export-Cache: HIT` / `MISS` / `BYPASS` on both stores.
+
+### Export jobs
+
+The dashboard and the Expo web Data screen build an export on the Celery
+worker, not in the web request (docs/policy/background-jobs.md, digitva-q9kt):
+
+- `POST /api/v1/data-management/submissions/export-jobs?kind=<kind>&<filters>`
+  (`kind`: `data`, `smartva_input`, `smartva_input_raw`, `smartva_results`,
+  `smartva_likelihoods`, `coded_cod_snapshot`; CSRF via `X-CSRFToken`, same
+  role and export checks as the GET exports) answers `202` with a `pending`
+  job, or `200` `done` when a still-fresh cached object already matches;
+- `GET .../export-jobs/<job_id>` is the job's status, owner only (anyone
+  else gets 404);
+- `GET .../export-jobs/<job_id>/download` re-applies the export checks,
+  requires the owner and that the caller's own access (grants, PII reach,
+  training scope; unversioned, so another user's grant change does not
+  count) is what the export was built under (409 `scope_changed` otherwise;
+  410 once retention removed the object). One user may have three exports
+  pending or running; a repeat start of the same export joins the running
+  job, a fourth different one answers 429, then delivers exactly as the GET exports do (`X-Export-Cache: JOB`).
+
+The worker builds the CSV as the user who asked, inside a replayed request
+(their timezone, the training project excluded, a mentoring-institute member's
+export projection), and stores it under the same cache identity as the GET
+route, so either path reuses the other's object. A store failure fails the job
+(`store_failed`): there is no request to send the CSV inline to. The
+synchronous `GET .../export*.csv` routes stay for web bundles pinned before
+this change.
 
 `BYPASS` means the store could not be written: the CSV is already in hand, so
 it is sent inline and only the caching is lost.
@@ -442,6 +468,7 @@ one daily housekeeping slot; it runs whether or not the dump succeeded, because
 exports must not pile up on a VM whose disk is the scarce resource. Deletion is
 the point here: unlike attachments, backups and SmartVA runs, nothing under
 `exports/` is an archive.
+The same slot deletes `va_background_jobs` rows older than the window.
 
 ## Sync UX
 

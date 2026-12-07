@@ -73,6 +73,7 @@ from app.models import (
     VaWebIntakeDraft,
     VaWebIntakeDraftSection,
 )
+from app.models.va_background_jobs import VaBackgroundJob
 from app.services import consent_service
 from app.services import public_demo_purge_service as purge
 from app.services import public_demo_service as demo
@@ -280,6 +281,8 @@ class PurgeBase(PublicDemoBase):
         self._add(VaAiQueryAuditLog, user_id=uid, mode="ai_llm")
         self._add(VaAiSavedQuery, owner_user_id=uid, title="Deaths", original_prompt="Deaths",
                   validated_sql="SELECT 1 AS x", layout_recipe={})
+        self._add(VaBackgroundJob, kind="dm_export", user_id=uid, status="done", params={},
+                  created_at=now)
         self._add(MapUserNotification, user_id=uid, kind="x", project_id=PROJECT, va_sid=sid,
                   draft_id=draft.draft_id, death_id=other_death.death_id)
         # A device only this account used, enrolled by a code it created.

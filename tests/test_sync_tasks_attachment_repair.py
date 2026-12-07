@@ -16,6 +16,7 @@ from app.models import (
     VaSubmissionAttachments,
     VaSubmissions,
     VaSubmissionPayloadVersion,
+    VaSubmissionWorkflow,
     VaSyncRun,
     VaSites,
 )
@@ -580,6 +581,27 @@ class SyncTaskAttachmentRepairTests(BaseTestCase):
         self.assertEqual(mock_repair.call_args.kwargs["trigger_source"], "backfill")
         mock_finalize.assert_called_once()
 
+    def test_run_single_form_backfill_selects_gap_free_workflow_pending_cases(self):
+        calls = []
+
+        def _fake_build(_form_id, _instance_ids, _upserted_map, **kwargs):
+            calls.append(kwargs)
+            return {}, {
+                "metadata_missing": 0,
+                "attachments_missing": 0,
+                "legacy_attachment_rows": 0,
+                "smartva_missing": 0,
+            }
+
+        with patch("app.tasks.sync_tasks._authorize_data_manager_form_sync"), \
+            patch("app.tasks.sync_tasks._get_single_form_odk_client", return_value=object()), \
+            patch("app.utils.va_odk_fetch_instance_ids", return_value=[]), \
+            patch("app.tasks.sync_tasks._build_repair_map_for_form", side_effect=_fake_build):
+            run_single_form_backfill.run(form_id=self.form_id, triggered_by="backfill", user_id=None)
+
+        self.assertEqual(len(calls), 1)
+        self.assertIs(calls[0]["include_workflow_pending"], True)
+
     def test_run_single_form_backfill_pipelines_gap_batches_into_immediate_repair(self):
         missing_ids = [f"uuid:{i}" for i in range(60)]
 
@@ -724,3 +746,100 @@ class SyncTaskAttachmentRepairTests(BaseTestCase):
         refreshed = db.session.get(VaSyncRun, run.sync_run_id)
         self.assertEqual(refreshed.status, "error")
         self.assertEqual(refreshed.error_message, "Interrupted run — the worker stopped before completion. Re-initiate Sync or Repair to continue remaining gaps.")
+
+    # A gap-free case stuck in a pre-coding state is still a sync repair candidate.
+    def _complete_case(self, workflow_state, **kwargs):
+        va_sid = self._create_submission_with_attachment(
+            filename="photo.jpg",
+            storage_name=f"{uuid.uuid4().hex}.jpg",
+            local_path=None,
+            store_state="s3",
+            **kwargs,
+        )
+        db.session.add(
+            VaSubmissionWorkflow(
+                va_sid=va_sid,
+                workflow_state=workflow_state,
+                workflow_reason="test",
+                workflow_updated_by_role="vasystem",
+            )
+        )
+        db.session.commit()
+        return va_sid
+
+    def _selected(self):
+        repair_map, _ = _build_repair_map_for_form(
+            self.form_id, {}, {}, include_workflow_pending=True
+        )
+        return repair_map
+
+    def _state(self, va_sid):
+        return db.session.scalar(
+            sa.select(VaSubmissionWorkflow.workflow_state).where(
+                VaSubmissionWorkflow.va_sid == va_sid
+            )
+        )
+
+    def _repair_without_odk(self, va_sid):
+        from app.services.open_submission_repair_service import (
+            repair_submission_current_payload,
+        )
+
+        base = "app.services.open_submission_repair_service."
+        with patch(base + "_get_single_form_odk_client") as client, patch(
+            base + "va_odk_fetch_submissions_by_ids"
+        ) as fetch, patch(base + "va_odk_sync_form_attachments") as attachments:
+            result = repair_submission_current_payload(va_sid, run_smartva=False)
+        client.assert_not_called()
+        fetch.assert_not_called()
+        attachments.assert_not_called()
+        return result
+
+    def test_attachment_sync_pending_case_is_selected_and_advanced_without_odk(self):
+        stuck = self._complete_case("attachment_sync_pending")
+        ready = self._complete_case("ready_for_coding")
+
+        selected = self._selected()
+        self.assertIn(stuck, selected)
+        self.assertNotIn(ready, selected)
+        self.assertFalse(
+            any(selected[stuck][k] for k in ("needs_metadata", "needs_attachments", "needs_smartva"))
+        )
+
+        self.assertEqual(self._repair_without_odk(stuck)["reason"], "no-gaps")
+        self.assertEqual(self._state(stuck), "ready_for_coding")
+
+    def test_smartva_pending_case_is_selected_and_advanced_without_odk(self):
+        stuck = self._complete_case("smartva_pending")
+
+        self.assertIn(stuck, self._selected())
+
+        self._repair_without_odk(stuck)
+        self.assertEqual(self._state(stuck), "ready_for_coding")
+
+    def test_flag_is_off_by_default(self):
+        stuck = self._complete_case("attachment_sync_pending")
+        repair_map, _ = _build_repair_map_for_form(self.form_id, {}, {})
+        self.assertNotIn(stuck, repair_map)
+
+    def test_case_missing_in_odk_is_not_selected(self):
+        stuck = self._complete_case("attachment_sync_pending")
+        retired = self._complete_case(
+            "attachment_sync_pending", sync_issue_code=MISSING_IN_ODK
+        )
+
+        selected = self._selected()
+        self.assertIn(stuck, selected)
+        self.assertNotIn(retired, selected)
+
+    def test_coding_states_are_not_selected_or_changed(self):
+        stuck = self._complete_case("attachment_sync_pending")
+        coding = self._complete_case("coding_in_progress")
+        saved = self._complete_case("coder_step1_saved")
+
+        selected = self._selected()
+        self.assertIn(stuck, selected)
+        self.assertNotIn(coding, selected)
+        self.assertNotIn(saved, selected)
+        self.assertEqual(self._state(coding), "coding_in_progress")
+        self.assertEqual(self._state(saved), "coder_step1_saved")

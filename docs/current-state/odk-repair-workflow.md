@@ -3,7 +3,7 @@ title: ODK Repair Workflow
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-12
+last_updated: 2026-12-07
 ---
 
 # ODK Repair Workflow
@@ -175,6 +175,11 @@ The canonical repair engine now owns the current-payload workflow handoff too:
   attachments are complete
 - canonical repair or SmartVA generation then moves them to
   `ready_for_coding` once current-payload SmartVA is present
+- the sync and backfill repair selection also picks gap-free, non-retired
+  (`missing_in_odk`) submissions still in `attachment_sync_pending` or
+  `smartva_pending` (`include_workflow_pending` on
+  `_build_repair_map_for_form`); the engine finds no gap and only advances the
+  workflow, with no ODK call
 
 ## Legacy attachment repair
 

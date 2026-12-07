@@ -251,6 +251,7 @@ EXEMPT = {
     "services/workflow/revision_request_sql.py::revision_request_open_condition": _RESOLVER,
     "services/workflow/revision_request_sql.py::open_revision_request_sids": _RESOLVER,
     "services/open_submission_repair_service.py::_advance_workflow_after_current_payload_repair": _SYNC,
+    "services/odk_repair_helpers.py::_build_repair_map_for_form": _SYNC,
     "services/payload_enrichment_backfill_service.py::_run_single_submission_workflow_transition": _SYNC,
     "services/payload_enrichment_backfill_service.py::_find_transition_eligible_rows": _SYNC,
     "services/payload_enrichment_backfill_service.py::_run_workflow_transition_stage": _SYNC,

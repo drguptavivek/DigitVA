@@ -939,6 +939,7 @@ def run_single_form_sync(self, form_id: str, triggered_by: str = "manual", user_
             form_id,
             instance_ids_by_sid,
             upserted_map,
+            include_workflow_pending=True,
         )
         if repair_map:
             log_progress(
@@ -1096,6 +1097,7 @@ def run_single_form_backfill(self, form_id: str, triggered_by: str = "backfill",
             {},
             {},
             target_sids=sorted(local_sids),
+            include_workflow_pending=True,
         )
         if existing_repair_map:
             repair_dispatched = True

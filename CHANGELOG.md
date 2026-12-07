@@ -5,6 +5,14 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-07
 
+- `digitva-9ai6` (on main, not deployed; reviewed, security clear): the ODK
+  sync now also selects complete cases left in `attachment_sync_pending` or
+  `smartva_pending` (not `missing_in_odk`) and the existing repair advances
+  them to `ready_for_coding` with no ODK call. Before, only cases with a gap
+  were repair candidates, so 33 complete KEM001MH0101 cases on staging never
+  reached coding. Opt-in flag on `_build_repair_map_for_form`, passed only by
+  the sync and backfill, because the per-case repair reuses that helper and
+  would otherwise re-fetch from ODK.
 - Staging deploy of `0a457becf` from `d4fc40bb9` (owner go): migrations at
   head (`c5e8a1d3f7b2`), `minerva_jobs_worker` on queue `jobs`, web
   `expo-web-v2026.12.07.2`, `/health` 200, no log errors. The old-APK audit

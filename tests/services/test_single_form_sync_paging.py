@@ -100,6 +100,7 @@ class SingleFormSyncPagingTests(BaseTestCase):
                 SimpleNamespace(
                     instance_ids_by_sid=instance_ids_by_sid,
                     upserted_map=dict(upserted_map),
+                    kwargs=kwargs,
                     alive=[ref() is not None for ref in refs],
                 )
             )
@@ -185,6 +186,11 @@ class SingleFormSyncPagingTests(BaseTestCase):
             {f"uuid:jvgp-{i:02d}-{self.FORM_ID.lower()}": f"uuid:jvgp-{i:02d}" for i in range(8)},
         )
         self.assertEqual(build.upserted_map, build.instance_ids_by_sid)
+
+    def test_the_repair_selection_includes_gap_free_workflow_pending_cases(self):
+        run = self._run()
+
+        self.assertIs(run.build_calls[0].kwargs["include_workflow_pending"], True)
 
     def test_counts_are_summed_across_pages(self):
         run = self._run(page_counts=lambda n: (n, 1, 2, 3))

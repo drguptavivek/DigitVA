@@ -151,6 +151,7 @@ def _build_repair_map_for_form(
     upserted_map: dict[str, str],
     *,
     target_sids: list[str] | None = None,
+    include_workflow_pending: bool = False,
 ) -> tuple[dict[str, dict], dict[str, int]]:
     """Return submissions that still need post-upsert repair for a form.
 
@@ -159,10 +160,22 @@ def _build_repair_map_for_form(
     ``instance_ids_by_sid`` is the ``{sid: KEY}`` of the fetched records (see
     ``_instance_ids_by_sid``), not the records themselves; when non-empty it
     scopes the check to those sids, otherwise ``target_sids`` does.
+
+    ``include_workflow_pending`` is for the sync's selection: it also returns
+    gap-free, non-retired sids still in attachment_sync_pending or
+    smartva_pending, with every ``needs_*`` False. The repair engine finds no
+    gap for them and only advances the workflow, with no ODK call. The engine's
+    own per-sid lookup leaves the flag off so such a sid still takes that path.
     """
     from app import db
     from app.models import VaSubmissions, VaSmartvaResults
     from app.models.va_selectives import VaStatuses
+    from app.models.va_submission_workflow import VaSubmissionWorkflow
+    from app.services.odk_retirement_service import MISSING_IN_ODK
+    from app.services.workflow.definition import (
+        WORKFLOW_ATTACHMENT_SYNC_PENDING,
+        WORKFLOW_SMARTVA_PENDING,
+    )
     from app.models.va_submission_payload_versions import VaSubmissionPayloadVersion
 
     # The payload keys the repair decision reads (metadata completeness, instance id).
@@ -217,6 +230,8 @@ def _build_repair_map_for_form(
             VaSubmissions.va_summary,
             VaSubmissions.va_category_list,
             smartva_current_sq.c.va_sid.label("smartva_present_sid"),
+            VaSubmissionWorkflow.workflow_state,
+            VaSubmissions.va_sync_issue_code,
         )
         .outerjoin(
             VaSubmissionPayloadVersion,
@@ -225,6 +240,10 @@ def _build_repair_map_for_form(
         .outerjoin(
             smartva_current_sq,
             smartva_current_sq.c.va_sid == VaSubmissions.va_sid,
+        )
+        .outerjoin(
+            VaSubmissionWorkflow,
+            VaSubmissionWorkflow.va_sid == VaSubmissions.va_sid,
         )
         .where(VaSubmissions.va_form_id == form_id)
     )
@@ -248,7 +267,15 @@ def _build_repair_map_for_form(
         "smartva_missing": 0,
         "legacy_attachment_rows": 0,
     }
-    for va_sid, *payload_values, va_summary, va_category_list, smartva_present_sid in rows:
+    for (
+        va_sid,
+        *payload_values,
+        va_summary,
+        va_category_list,
+        smartva_present_sid,
+        workflow_state,
+        sync_issue_code,
+    ) in rows:
         payload = dict(zip(_REPAIR_PAYLOAD_KEYS, payload_values))
         instance_id = (
             instance_ids_by_sid.get(va_sid)
@@ -327,5 +354,20 @@ def _build_repair_map_for_form(
                 legacy_attachment_count,
             )
             repair_map[va_sid] = existing
+        elif (
+            include_workflow_pending
+            and workflow_state in (WORKFLOW_ATTACHMENT_SYNC_PENDING, WORKFLOW_SMARTVA_PENDING)
+            and sync_issue_code != MISSING_IN_ODK
+        ):
+            repair_map.setdefault(
+                va_sid,
+                {
+                    "instance_id": instance_id,
+                    "needs_metadata": False,
+                    "needs_attachments": False,
+                    "needs_smartva": False,
+                    "legacy_attachment_rows": 0,
+                },
+            )
 
     return repair_map, summary

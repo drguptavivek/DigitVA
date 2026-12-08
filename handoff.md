@@ -15,18 +15,19 @@ Working sessions never commit, push, stash or deploy themselves.
 
 ## Start here
 
-Staging runs `60690f5c7` (deployed 2026-12-08, owner go) with verified web
+Staging runs `f68d139ea` (deployed 2026-12-08, owner go) with verified web
 `expo-web-v2026.12.07.2`. Migrations are at head (`e7a2c4d9b1f3`),
 `minerva_jobs_worker` consumes only `jobs` while the main worker consumes only
-`celery`, and the SmartVA run archive sweep beat row is seeded. Staging offers
+`celery`, and beat runs the hourly SmartVA run archive sweep (first run
+14:37Z; it refuses unscrubbed runs until the scrub). Staging offers
 the Collect and Collect Plus 0.3.35 arm64 APKs from
 `private/android-hosted` (owner go). The 0.3.35 Play AAB is
 an artifact of run 46949332543. Release files and checksums are in
 `docs/current-state/android-release-builds.md`. Fresh S3 backup
-`pg_dump_minerva_20261208T080436Z.dump`; EBS snapshots
-`snap-0e582475b19410cb5` (OS) and `snap-0a8c550b08bbfd76d` (data). Server
-rollback to `0a457becf`:
-`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 0a457becfe2aa1e31f6fa7cd24a7bb3f708b0bc7`.
+`pg_dump_minerva_20261208T133614Z.dump`; EBS snapshots
+`snap-078d4ad719e84c6ed` (OS) and `snap-0109594a120e5a871` (data). Server
+rollback to `60690f5c7`:
+`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 60690f5c74720666984be39fea56b69e86054e90`.
 Signed-in staging pages and a physical-device check are pending.
 On dev run `docker compose up -d minerva_jobs_worker` after pulling.
 Release order: APKs and web export first, pin, then the server image.

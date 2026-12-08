@@ -5,7 +5,16 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-08
 
-- Beat now sees schedules seeded after it starts (`digitva-ns2y`): the 16
+- Staging deploy of `f68d139ea` from `60690f5c7` (owner go): ships
+  `digitva-ns2y`. Old-APK audit clear (no route, response, auth or migration
+  change). Migrations unchanged at `e7a2c4d9b1f3`, `/health` 200, no log
+  errors. Beat restarted 13:37Z and sent the SmartVA run archive sweep at
+  14:37Z, its first run: 200 scanned, all refused as `unscrubbed`, nothing
+  uploaded or deleted, as expected until the owner-gated scrub. Image run
+  48071431633; backup `pg_dump_minerva_20261208T133614Z.dump`; snapshots
+  `snap-078d4ad719e84c6ed` and `snap-0109594a120e5a871`.
+- Beat now sees schedules seeded after it starts (`digitva-ns2y`, deployed
+  2026-12-08): the 16
   schedule-change signals go through `app/tasks/beat_signal.py`, which
   upserts `celery_periodictaskchanged` id=1, the only row
   sqlalchemy_celery_beat reads. The old inserts added sequence rows beat never

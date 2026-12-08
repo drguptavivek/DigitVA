@@ -463,7 +463,10 @@ def _apply_submission_attachment_result(
     for change in result.changes:
         rec = existing.get(change.filename)
         if rec:
-            if change.exists_on_odk and change.local_path is not None:
+            # A fresh download is a newly stored blob, which always has a
+            # storage_name. An S3 store write has no local_path, so the
+            # local_path alone would misread it as a refusal or a removal.
+            if change.exists_on_odk and change.storage_name is not None:
                 # Fresh download — rotate storage_name
                 old_storage_name = rec.storage_name
                 old_local_path = rec.local_path
@@ -485,7 +488,11 @@ def _apply_submission_attachment_result(
                         change.filename,
                         extra_storage_name=change.storage_name,
                     )
-                stale_paths.append((old_local_path, change.local_path))
+                if change.local_path is not None:
+                    stale_paths.append((old_local_path, change.local_path))
+                # An S3 write leaves the old local file alone: sync deletes only
+                # superseded object keys, and a local copy goes to the manual
+                # quarantine (docs/policy/attachment-storage.md, "Never delete").
                 if (
                     stale_objects is not None
                     and change.store_state == STORE_STATE_S3

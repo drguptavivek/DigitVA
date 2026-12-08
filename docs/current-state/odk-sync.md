@@ -3,7 +3,7 @@ title: ODK Sync And Attachments
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-12
+last_updated: 2026-12-08
 ---
 
 # ODK Sync And Attachments
@@ -518,6 +518,7 @@ decided by `attachment_service.ingest_download()` and
 |---|---|
 | Successful download | `source_state='available'`, `source_verified_at=<download time>`, `source_error_code=NULL`, `source_mime_type=<validated original MIME>` |
 | Successful download of an `.amr` | additionally `derivative_state='ready'`, `derivative_mime_type='audio/mpeg'`, `derivative_source_validator=<source ETag>`, `derivative_verified_at=<download time>`, `derivative_error_code=NULL` |
+| Successful download into the S3 store (`ATTACHMENT_STORE=s3`) | additionally `store_state='s3'`, `local_fallback_state='absent'`, the new `storage_name`, and `local_path=NULL`. An existing row is rotated like a local one, including a legacy row (`storage_name` NULL), which stops being a legacy candidate. The superseded object key is removed after commit when no live row still references it; the old local file is left on disk for the manual quarantine (`check_attachment_integrity.py` reports it as an orphan) |
 | ODK no longer lists the file (`exists=false`) | `source_state='missing'` (the local blob and its derivative record are not rewritten) |
 | `AmrConversionError` | `derivative_state='error'`, `derivative_error_code='conversion_failed'` on the existing row; every other column, including `storage_name` and `local_path`, is left as it was |
 

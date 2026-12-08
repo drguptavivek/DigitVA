@@ -3,6 +3,18 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-08
+
+- `digitva-fvf6` (on main, not deployed; reviewed, security clear): on the S3
+  store the ODK attachment sync now rotates an existing row to the fresh
+  object (storage_name, etag, mime type, download time) and queues the old key
+  for post-commit cleanup. Before, it rotated only when a local file path
+  existed, so with `ATTACHMENT_STORE=s3` a changed ODK attachment kept serving
+  the old object and orphaned the new one, and a legacy row could become `s3`
+  with no storage_name. Sync never deletes a local file on an S3 write, so the
+  shared legacy per-form audit.csv stays. Unblocks the legacy audit.csv
+  re-fetch `digitva-cwff`.
+
 ## 2026-12-07
 
 - `digitva-j68i` (on main, not deployed; reviewed, security clear): SmartVA

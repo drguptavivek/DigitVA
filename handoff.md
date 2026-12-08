@@ -15,17 +15,18 @@ Working sessions never commit, push, stash or deploy themselves.
 
 ## Start here
 
-Staging runs `0a457becf` (deployed 2026-12-07, owner go) with verified web
-`expo-web-v2026.12.07.2`. Migrations are at head (`c5e8a1d3f7b2`), and
+Staging runs `60690f5c7` (deployed 2026-12-08, owner go) with verified web
+`expo-web-v2026.12.07.2`. Migrations are at head (`e7a2c4d9b1f3`),
 `minerva_jobs_worker` consumes only `jobs` while the main worker consumes only
-`celery`. Staging offers the Collect and Collect Plus 0.3.35 arm64 APKs from
+`celery`, and the SmartVA run archive sweep beat row is seeded. Staging offers
+the Collect and Collect Plus 0.3.35 arm64 APKs from
 `private/android-hosted` (owner go). The 0.3.35 Play AAB is
 an artifact of run 46949332543. Release files and checksums are in
 `docs/current-state/android-release-builds.md`. Fresh S3 backup
-`pg_dump_minerva_20261207T120310Z.dump`; EBS snapshots
-`snap-0824888046524be90` (OS) and `snap-07cd0b3a5db1aaf53` (data). Server
-rollback to `d4fc40bb9`:
-`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh d4fc40bb96ce0fc50ba589577c1b9e4e2e8f9e27`.
+`pg_dump_minerva_20261208T080436Z.dump`; EBS snapshots
+`snap-0e582475b19410cb5` (OS) and `snap-0a8c550b08bbfd76d` (data). Server
+rollback to `0a457becf`:
+`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 0a457becfe2aa1e31f6fa7cd24a7bb3f708b0bc7`.
 Signed-in staging pages and a physical-device check are pending.
 On dev run `docker compose up -d minerva_jobs_worker` after pulling.
 Release order: APKs and web export first, pin, then the server image.
@@ -77,21 +78,17 @@ Owner decisions waiting:
 
 ## Ranked next steps
 
-1. On main, not deployed: `digitva-9ai6` sync fix (`8a060e776`),
-   `digitva-j68i` scheduled SmartVA archive (migration `e7a2c4d9b1f3`) and
-   `digitva-fvf6` S3 attachment rotation.
-   Staging deploy needs the owner's go. Separate owner gos: releasing the 33
-   stuck KEM001MH0101 cases, and `flask smartva scrub-runs --apply` on staging
-   (711 local inputs with sealed cells; until then the sweep refuses them as
-   `unscrubbed`), then `--s3 --apply` for the 377 runs already archived.
-   `digitva-cwff` (1440 legacy audit.csv rows to re-fetch from ODK) is proven
-   on dev and waits for the fvf6 deploy and the owner's go (about 1440
-   submissions, may need a second run past the 30-min soft limit).
-   Runbook: `docs/kb/staging-s3-operations-runbook.md`. Owner inputs it needs:
-   S3 bucket versioning (console check), and the inactive mappings for
-   UNSW01KL0101 and ICMR01NC0201 (370 legacy rows). The KEM 33 need a
-   per-form sync of KEM001MH0101 after the deploy; the six-hourly sync will
-   not release them.
+1. Staging operations after the 2026-12-08 deploy, each a separate owner go,
+   all in `docs/kb/staging-s3-operations-runbook.md`:
+   - release the 33 stuck KEM001MH0101 cases (`digitva-9ai6`): a per-form sync
+     of KEM001MH0101; the six-hourly sync will not release them;
+   - `flask smartva scrub-runs --apply` (711 local inputs with sealed cells;
+     until then the sweep refuses them as `unscrubbed`), then `--s3 --apply`
+     for the 377 runs already archived; needs the owner's S3 bucket
+     versioning check (console);
+   - `digitva-cwff`, the legacy audit.csv re-fetch from ODK (1440 rows, may
+     need a second run past the 30-min soft limit); UNSW01KL0101 and
+     ICMR01NC0201 (370 rows) need their mappings activated first.
 2. ICD-11 client tokens (`f09e6ec6f`) are on staging since 2026-12-07; the
    first live token needs the owner's go. `digitva-zcmg`.
 3. Dropdowns `digitva-329t`, `jhc5` (in 0.3.34): `digitva-wlfr` is reachable

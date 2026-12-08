@@ -5,7 +5,14 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-08
 
-- `digitva-9ubr` (on main, not deployed; reviewed): the attachment integrity
+- Staging deploy of `60690f5c7` from `0a457becf` (owner go): migration
+  `e7a2c4d9b1f3` at head, SmartVA run archive sweep seeded, web
+  `expo-web-v2026.12.07.2` and APKs unchanged, `/health` 200, no log errors.
+  Old-APK audit clear (no route, auth, session, web or mobile change). Image
+  run 48015795786; backup `pg_dump_minerva_20261208T080436Z.dump`; snapshots
+  `snap-0e582475b19410cb5` and `snap-0a8c550b08bbfd76d`. Ships `digitva-9ai6`,
+  `j68i`, `fvf6`, `rkhg`, `aycy` and `9ubr`.
+- `digitva-9ubr` (deployed 2026-12-08; reviewed): the attachment integrity
   check counts only `<form>/media/<name>` objects (other keys under the prefix,
   SmartVA runs and backups, are a `non_media_keys` count), counts unlinked web
   and phone uploads as referenced, scopes `--form-id` to that form's media on
@@ -15,7 +22,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   treated as an orphan and moved, and a form-scoped run walked and moved every
   other form's media. A form id must be a single plain segment naming a known
   form; the run reports `quarantined_files`.
-- `digitva-rkhg`, `digitva-aycy` (on main, not deployed; reviewed): the
+- `digitva-rkhg`, `digitva-aycy` (deployed 2026-12-08; reviewed): the
   SmartVA archive overview's last failure now includes archived runs whose
   later attempt was refused and shows the newest attempt, not the newest run
   start. Repair that rebuilds a legacy AMR row's MP3 now records the new
@@ -23,7 +30,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   no row names. Adds the staging S3 operations runbook
   ([docs/kb/staging-s3-operations-runbook.md](docs/kb/staging-s3-operations-runbook.md))
   for the scrub, the legacy audit.csv re-fetch and the KEM release.
-- `digitva-fvf6` (on main, not deployed; reviewed, security clear): on the S3
+- `digitva-fvf6` (deployed 2026-12-08; reviewed, security clear): on the S3
   store the ODK attachment sync now rotates an existing row to the fresh
   object (storage_name, etag, mime type, download time) and queues the old key
   for post-commit cleanup. Before, it rotated only when a local file path
@@ -35,7 +42,7 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-07
 
-- `digitva-j68i` (on main, not deployed; reviewed, security clear): SmartVA
+- `digitva-j68i` (deployed 2026-12-08; reviewed, security clear): SmartVA
   run directories archive to S3 on an hourly beat sweep
   (`SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES`, 200 runs per tick, Redis lock shared
   with the button) instead of only on a button press, which had left 999 runs
@@ -47,7 +54,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   column `archive_attempted_at`, migration `e7a2c4d9b1f3`); an
   already-archived run that fails keeps its S3 record. Logs carry error class
   names only.
-- `digitva-9ai6` (on main, not deployed; reviewed, security clear): the ODK
+- `digitva-9ai6` (deployed 2026-12-08; reviewed, security clear): the ODK
   sync now also selects complete cases left in `attachment_sync_pending` or
   `smartva_pending` (not `missing_in_odk`) and the existing repair advances
   them to `ready_for_coding` with no ODK call. Before, only cases with a gap

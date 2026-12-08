@@ -3,7 +3,7 @@ title: Attachment Storage and Delivery Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-10-14
+last_updated: 2026-12-08
 ---
 
 # Attachment Storage and Delivery Policy
@@ -404,6 +404,23 @@ identity is the object key. The bulk readiness paths deliberately trust
 otherwise become thousands of network calls. Object-level truth is the job of
 `scripts/check_attachment_integrity.py --store s3`, which lists the bucket once
 and reports missing objects and orphan keys without ever deleting.
+
+What the integrity check counts:
+
+- Only attachment media keys, `<form_id>/media/<name>`, are compared. Other
+  keys under the prefix (the SmartVA run archive, database backups) are
+  reported as one `non_media_keys` count and are never orphans. `--form-id`
+  lists only that form's media keys.
+- A key is referenced when a submission row or a web intake upload
+  (`va_web_intake_attachments`, a draft's file until a submission links it)
+  holds it.
+- Rows with no `storage_name` are reported as `legacy_rows`, outside `clean`:
+  they have no object to check and are the legacy repair's backlog.
+- On the local store the same rules hold: web intake uploads are referenced,
+  and `--form-id` walks only that form's media directory, so
+  `--quarantine-orphans` never moves a draft's upload or another form's file.
+  After a quarantine the orphan count is recounted; `quarantined_files` says
+  how many were moved.
 
 Category visibility checks that run without a submission identity use the
 form-level presence check; `.amr` fields are visible when the `.mp3`

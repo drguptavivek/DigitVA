@@ -3,7 +3,7 @@ title: CLI Reference
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-10-29
+last_updated: 2026-12-08
 ---
 
 # CLI Reference
@@ -500,6 +500,18 @@ Verify what landed with the integrity check, which reports and never deletes:
 ```
 docker compose exec minerva_app_service uv run python scripts/check_attachment_integrity.py --store s3
 ```
+
+It compares only attachment media keys (`<form_id>/media/<name>`) and prints:
+
+- the rows recorded as `s3` with no object;
+- the orphan media keys, which neither a submission row nor a web intake
+  upload references;
+- the other keys it skipped (SmartVA run archive, backups);
+- the rows still awaiting the cutover;
+- the legacy rows with no storage name (the legacy repair backlog).
+
+The exit code is 0 only when nothing is missing and nothing is orphaned;
+legacy rows do not affect it. `--max-report 0` prints counts only.
 
 Removing the quarantined files after the retention window is a deliberate
 manual step — see

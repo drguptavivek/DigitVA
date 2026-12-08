@@ -87,6 +87,11 @@ Owner decisions waiting:
    `digitva-cwff` (1440 legacy audit.csv rows to re-fetch from ODK) is proven
    on dev and waits for the fvf6 deploy and the owner's go (about 1440
    submissions, may need a second run past the 30-min soft limit).
+   Runbook: `docs/kb/staging-s3-operations-runbook.md`. Owner inputs it needs:
+   S3 bucket versioning (console check), and the inactive mappings for
+   UNSW01KL0101 and ICMR01NC0201 (370 legacy rows). The KEM 33 need a
+   per-form sync of KEM001MH0101 after the deploy; the six-hourly sync will
+   not release them.
 2. ICD-11 client tokens (`f09e6ec6f`) are on staging since 2026-12-07; the
    first live token needs the owner's go. `digitva-zcmg`.
 3. Dropdowns `digitva-329t`, `jhc5` (in 0.3.34): `digitva-wlfr` is reachable

@@ -5,6 +5,24 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-08
 
+- `digitva-9ubr` (on main, not deployed; reviewed): the attachment integrity
+  check counts only `<form>/media/<name>` objects (other keys under the prefix,
+  SmartVA runs and backups, are a `non_media_keys` count), counts unlinked web
+  and phone uploads as referenced, scopes `--form-id` to that form's media on
+  S3 and on disk, and reports legacy rows with no storage name as
+  `legacy_rows` outside `clean`, so staging can report clean. Fixes two
+  local-store hazards behind `--quarantine-orphans`: a live draft upload was
+  treated as an orphan and moved, and a form-scoped run walked and moved every
+  other form's media. A form id must be a single plain segment naming a known
+  form; the run reports `quarantined_files`.
+- `digitva-rkhg`, `digitva-aycy` (on main, not deployed; reviewed): the
+  SmartVA archive overview's last failure now includes archived runs whose
+  later attempt was refused and shows the newest attempt, not the newest run
+  start. Repair that rebuilds a legacy AMR row's MP3 now records the new
+  storage_name, so the row leaves the legacy set instead of writing an object
+  no row names. Adds the staging S3 operations runbook
+  ([docs/kb/staging-s3-operations-runbook.md](docs/kb/staging-s3-operations-runbook.md))
+  for the scrub, the legacy audit.csv re-fetch and the KEM release.
 - `digitva-fvf6` (on main, not deployed; reviewed, security clear): on the S3
   store the ODK attachment sync now rotates an existing row to the fresh
   object (storage_name, etag, mime type, download time) and queues the old key

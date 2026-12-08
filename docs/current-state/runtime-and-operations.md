@@ -3,7 +3,7 @@ title: Runtime And Operations
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-07
+last_updated: 2026-12-08
 ---
 
 # Runtime And Operations
@@ -912,7 +912,9 @@ attachment repair and the integrity check as bounded background runs. See
 - `va_smartva_form_runs.archive_state`: `local` runs still hold a directory on
   the app server; `archived` runs do not once the keep-days window has passed;
   `failed` runs are the ones to retry. The panel's SmartVA run archive block
-  shows these counts, the bytes still on the VM, and the last failure category.
+  shows these counts, the bytes still on the VM, and the category of the most
+  recent failed attempt: a `failed` run, or an `archived` run whose later
+  re-archive was refused (it keeps `archived` and carries `archive_error_code`).
 - `va_submission_attachments.store_state`: `local` rows still hold a file on
   the app server; `s3` rows do not and have a NULL `local_path`.
 - `va_submission_attachments.source_state` / `source_error_code`: `available`

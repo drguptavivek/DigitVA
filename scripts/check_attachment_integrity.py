@@ -12,8 +12,15 @@ Local store (``--store local``):
 
 S3 store (``--store s3``):
 1. Rows recorded as ``store_state='s3'`` whose object is not in the bucket.
-2. Keys under the configured prefix that no row references.
+2. Attachment media keys (``<form_id>/media/<name>``) that neither a
+   submission row nor a web intake upload references. Other keys under the
+   prefix (SmartVA run archive, backups) are counted, never called orphans.
 3. Rows still awaiting the cutover (``store_state`` other than ``s3``).
+4. Legacy rows with no ``storage_name``, counted outside ``clean``.
+
+Local store: web intake uploads count as referenced, and ``--form-id`` limits
+the disk walk to that form, so ``--quarantine-orphans`` never moves a draft's
+upload or another form's file.
 
 The check never deletes or overwrites anything in the bucket; orphan
 quarantining is a local-store-only affordance.
@@ -25,6 +32,7 @@ import argparse
 
 from app import create_app
 from app.services.attachment_service import (
+    IntegrityScopeError,
     local_integrity_check,
     orphan_quarantine_destination,
     quarantine_orphan_files,
@@ -46,9 +54,13 @@ def run_check(
 ) -> int:
     app = create_app()
     with app.app_context():
-        report = local_integrity_check(
-            form_id=form_id, quarantine_orphans=quarantine_orphans
-        )
+        try:
+            report = local_integrity_check(
+                form_id=form_id, quarantine_orphans=quarantine_orphans
+            )
+        except IntegrityScopeError as exc:
+            print(str(exc))
+            return 1
 
     print("Attachment Integrity Check")
     print(f"APP_DATA: {report['app_data']}")
@@ -59,6 +71,9 @@ def run_check(
     print(f"Missing files for DB rows (exists_on_odk=true): {len(report['missing_rows'])}")
     print(f"Orphan files on disk (not referenced by DB): {len(report['orphan_paths'])}")
     print(f"DB paths outside APP_DATA: {len(report['outside_app_data_rows'])}")
+    if report["quarantined_files"]:
+        # Orphans are recounted after the move, so they read 0; this is what moved.
+        print(f"Orphan files quarantined into .orphaned: {report['quarantined_files']}")
 
     if report["missing_rows"]:
         print("")
@@ -98,7 +113,7 @@ def run_s3_check(form_id: str | None, max_report: int) -> int:
     with app.app_context():
         try:
             report = s3_integrity_check(form_id=form_id)
-        except AttachmentStoreError as exc:
+        except (AttachmentStoreError, IntegrityScopeError) as exc:
             print(str(exc))
             return 1
 
@@ -106,11 +121,13 @@ def run_s3_check(form_id: str | None, max_report: int) -> int:
     print(f"Bucket prefix: {report['key_prefix'] or '(none)'}")
     print(f"Scope form_id: {form_id or 'ALL'}")
     print(f"DB attachment rows scanned: {report['rows_scanned']}")
-    print(f"Keys listed under the prefix: {report['keys_listed']}")
+    print(f"Attachment media keys listed under the prefix: {report['keys_listed']}")
+    print(f"Other keys skipped (SmartVA run archive, backups): {report['non_media_keys']}")
     print("")
     print(f"Rows recorded as s3 with no object: {len(report['missing_objects'])}")
     print(f"Orphan keys not referenced by any row: {len(report['orphan_keys'])}")
     print(f"Rows still awaiting the cutover: {len(report['awaiting_cutover'])}")
+    print(f"Legacy rows with no storage name (legacy repair backlog): {report['legacy_rows']}")
 
     if report["missing_objects"]:
         print("")

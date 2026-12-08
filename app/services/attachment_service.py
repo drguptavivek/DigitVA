@@ -520,14 +520,24 @@ def is_attachment_present_for_form(va_form_id: str, filename: str) -> bool:
     return present
 
 
-def scan_local_media_files(app_data: Path) -> tuple[int, list[Path]]:
-    """Inventory live files under APP_DATA/*/media, skipping quarantined subtrees."""
+def scan_local_media_files(
+    app_data: Path, form_id: str | None = None
+) -> tuple[int, list[Path]]:
+    """Inventory live files under APP_DATA/*/media, skipping quarantined subtrees.
+
+    ``form_id`` limits the walk to that form's media directory, so a scoped
+    check never sees, and so never reports or moves, another form's files.
+    """
     total = 0
     files: list[Path] = []
     if not app_data.exists():
         return total, files
 
-    for media_dir in app_data.glob("*/media"):
+    # A scoped walk is one directory built from the id, never a glob of it: a
+    # pattern would reach other forms' files. Callers pass a checked id
+    # (``_checked_integrity_form_id``).
+    media_dirs = [app_data / form_id / "media"] if form_id else app_data.glob("*/media")
+    for media_dir in media_dirs:
         if not media_dir.is_dir():
             continue
         for root, dirs, filenames in os.walk(media_dir):
@@ -1797,7 +1807,8 @@ def _rebuild_audio_derivative(record: AttachmentRecord, result) -> RepairOutcome
     Central holds the AMR, never the MP3, so a missing or stale derivative can
     only be repaired by fetching the original and converting it again. The
     rebuilt object keeps the row's existing ``storage_name``, so no delivery
-    token rotates and nothing else has to be invalidated.
+    token rotates and nothing else has to be invalidated. A legacy row (no
+    ``storage_name``) gets the one ``ingest_download`` generates.
     """
     temp_path = new_ingest_temp_path(record.va_form_id)
     try:
@@ -1838,6 +1849,9 @@ def _rebuild_audio_derivative(record: AttachmentRecord, result) -> RepairOutcome
 
     values = dict(ingested.state_values)
     values["local_path"] = ingested.local_path
+    # The same name for a row that had one; for a legacy row (none), the name
+    # ingest_download generated, without which the rebuilt object is orphaned.
+    values["storage_name"] = ingested.storage_name
     if ingested.store_state == STORE_STATE_LOCAL:
         values["local_fallback_state"] = LOCAL_PRESENT
     db.session.execute(
@@ -1850,7 +1864,8 @@ def _rebuild_audio_derivative(record: AttachmentRecord, result) -> RepairOutcome
         .values(**values)
     )
     db.session.commit()
-    invalidate_attachment_record(record.storage_name)
+    if record.storage_name:
+        invalidate_attachment_record(record.storage_name)
     return RepairOutcome(REPAIR_DERIVATIVE_REBUILT)
 
 
@@ -2399,6 +2414,31 @@ def quarantine_orphan_files(orphan_files) -> list[tuple[Path, Path]]:
     return moved
 
 
+class IntegrityScopeError(ValueError):
+    """An integrity check was scoped to something that is not one known form."""
+
+
+_PLAIN_FORM_ID = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _checked_integrity_form_id(form_id: str | None) -> str | None:
+    """``form_id`` when it is one plain path segment naming a known form.
+
+    The id becomes a directory and a key prefix; a separator, ``..`` or a glob
+    character would widen the scope past what the row references cover, and a
+    quarantine would then move other forms' live files.
+    """
+    if not form_id:
+        return None
+    if not _PLAIN_FORM_ID.fullmatch(form_id):
+        raise IntegrityScopeError("form_id must be a single plain form id.")
+    from app.models import VaForms
+
+    if db.session.get(VaForms, form_id) is None:
+        raise IntegrityScopeError("form_id does not name a known form.")
+    return form_id
+
+
 def local_integrity_check(
     *,
     form_id: str | None = None,
@@ -2410,6 +2450,7 @@ def local_integrity_check(
     outside ``APP_DATA``. With ``quarantine_orphans`` the orphan files are
     moved into ``.orphaned/`` rather than removed.
     """
+    form_id = _checked_integrity_form_id(form_id)
     app_data = Path(current_app.config["APP_DATA"]).resolve(strict=False)
     stmt = (
         sa.select(
@@ -2465,12 +2506,19 @@ def local_integrity_check(
                 "local_path": str(norm_path),
             })
 
-    disk_file_count, disk_files = scan_local_media_files(app_data)
+    # Web intake uploads are live files of a draft until a submission links
+    # them (and the daily purge owns them after that); never orphans.
+    for raw_path in _web_intake_upload_local_paths(form_id):
+        norm_path = _normalized_local_path(app_data, raw_path)
+        if norm_path is not None:
+            referenced_paths.add(str(norm_path))
+
+    disk_file_count, disk_files = scan_local_media_files(app_data, form_id)
     orphan_paths = [p for p in disk_files if str(p) not in referenced_paths]
     moved_orphans: list[tuple[Path, Path]] = []
     if quarantine_orphans and orphan_paths:
         moved_orphans = quarantine_orphan_files(orphan_paths)
-        disk_file_count, disk_files = scan_local_media_files(app_data)
+        disk_file_count, disk_files = scan_local_media_files(app_data, form_id)
         orphan_paths = [p for p in disk_files if str(p) not in referenced_paths]
 
     return {
@@ -2483,8 +2531,31 @@ def local_integrity_check(
         "orphan_paths": orphan_paths,
         "outside_app_data_rows": outside_app_data_rows,
         "moved_orphans": moved_orphans,
+        # After a quarantine ``orphan_paths`` is recounted, so it no longer
+        # shows what was moved; this does.
+        "quarantined_files": len(moved_orphans),
         "clean": not missing_rows and not orphan_paths,
     }
+
+
+def _web_intake_uploads(form_id: str | None):
+    """(form_id, storage_name, local_path) of every web intake upload in scope."""
+    from app.models.va_web_intake import VaWebIntakeAttachment, VaWebIntakeDraft
+
+    stmt = sa.select(
+        VaWebIntakeDraft.form_id,
+        VaWebIntakeAttachment.storage_name,
+        VaWebIntakeAttachment.local_path,
+    ).join(VaWebIntakeDraft, VaWebIntakeDraft.draft_id == VaWebIntakeAttachment.draft_id)
+    if form_id:
+        stmt = stmt.where(VaWebIntakeDraft.form_id == form_id)
+    return db.session.execute(stmt).yield_per(INTEGRITY_PAGE_SIZE)
+
+
+def _web_intake_upload_local_paths(form_id: str | None):
+    for row in _web_intake_uploads(form_id):
+        if row.local_path:
+            yield row.local_path
 
 
 def s3_integrity_check(*, form_id: str | None = None) -> dict:
@@ -2506,6 +2577,7 @@ def s3_integrity_check(*, form_id: str | None = None) -> dict:
         raise AttachmentStoreError(
             "ATTACHMENT_STORE is not 's3'; nothing to check against a bucket."
         )
+    form_id = _checked_integrity_form_id(form_id)
 
     stmt = (
         sa.select(
@@ -2525,9 +2597,12 @@ def s3_integrity_check(*, form_id: str | None = None) -> dict:
     expected: dict[str, tuple[str, str, str]] = {}
     not_yet_uploaded: list[tuple[str, str, str]] = []
     row_count = 0
+    legacy_rows = 0
     for row in db.session.execute(stmt).yield_per(INTEGRITY_PAGE_SIZE):
         row_count += 1
         if not row.storage_name:
+            # No object to check; the legacy repair's backlog, not a defect.
+            legacy_rows += 1
             continue
         if row.store_state != STORE_STATE_S3:
             not_yet_uploaded.append((row.va_form_id, row.va_sid, row.filename))
@@ -2537,21 +2612,41 @@ def s3_integrity_check(*, form_id: str | None = None) -> dict:
         )
         expected[key] = (row.va_form_id, row.va_sid, row.filename)
 
+    # Web intake uploads are attachment objects too: a draft's, until a
+    # submission links them (then the row above holds the same key).
+    referenced = set(expected)
+    for row in _web_intake_uploads(form_id):
+        if row.storage_name:
+            referenced.add(store.key_for(
+                StoreTarget(va_form_id=row.form_id, storage_name=row.storage_name)
+            ))
+
+    # Only attachment media keys, ``<form_id>/media/<name>``: the prefix also
+    # holds the SmartVA run archive and the database backups, which are not
+    # attachments and must never be called orphans.
+    list_prefix = store.absolute_key(f"{form_id}/media/") if form_id else None
     present_keys: set[str] = set()
-    for key, _size, _etag in store.iter_keys():
-        present_keys.add(key)
+    non_media_keys = 0
+    for key, _size, _etag in store.iter_keys(list_prefix):
+        parts = key[len(store.key_prefix):].split("/")
+        if len(parts) == 3 and parts[1] == "media" and parts[0] and parts[2]:
+            present_keys.add(key)
+        else:
+            non_media_keys += 1
 
     missing = [(key, meta) for key, meta in expected.items() if key not in present_keys]
-    orphans = sorted(present_keys - set(expected))
+    orphans = sorted(present_keys - referenced)
     return {
         "store": STORE_STATE_S3,
         "key_prefix": store.key_prefix or "",
         "form_id": form_id,
         "rows_scanned": row_count,
         "keys_listed": len(present_keys),
+        "non_media_keys": non_media_keys,
         "missing_objects": missing,
         "orphan_keys": orphans,
         "awaiting_cutover": not_yet_uploaded,
+        "legacy_rows": legacy_rows,
         "clean": not missing and not orphans,
     }
 
@@ -2573,7 +2668,9 @@ def integrity_check_summary(*, form_id: str | None = None) -> dict:
             "keys_listed": report["keys_listed"],
             "missing_objects": len(report["missing_objects"]),
             "orphan_keys": len(report["orphan_keys"]),
+            "non_media_keys": report["non_media_keys"],
             "awaiting_cutover": len(report["awaiting_cutover"]),
+            "legacy_rows": report["legacy_rows"],
             "clean": report["clean"],
         }
     report = local_integrity_check(form_id=form_id)

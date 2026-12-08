@@ -739,6 +739,41 @@ class S3ArchiveTests(S3ArchiveBase):
         # Only the failed run still has a directory on the VM.
         self.assertEqual(report["local_run_dirs"], 1)
 
+    def test_overview_reports_a_failure_on_an_archived_run(self):
+        archived, _ = self._make_form_run()
+        archive_svc.archive_form_run(archived)
+        self.assertIsNone(
+            archive_svc.smartva_archive_overview(form_id=self.FORM_ID)["last_failure"]
+        )
+        # A later re-archive refused: the run stays archived with the code.
+        archived.archive_error_code = archive_svc.ERROR_UNSCRUBBED
+        db.session.flush()
+
+        report = archive_svc.smartva_archive_overview(form_id=self.FORM_ID)
+
+        self.assertEqual(report["counts"][VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED], 1)
+        self.assertEqual(
+            report["last_failure"]["error_code"], archive_svc.ERROR_UNSCRUBBED
+        )
+
+    def test_overview_last_failure_is_the_latest_attempt(self):
+        # Started later, but its failure is older.
+        newer_run, _ = self._make_form_run(completed_days_ago=1)
+        newer_run.archive_state = VaSmartvaFormRun.ARCHIVE_STATE_FAILED
+        newer_run.archive_error_code = archive_svc.ERROR_VERIFY_MISMATCH
+        newer_run.archive_attempted_at = datetime(2026, 12, 1, tzinfo=UTC)
+        older_run, _ = self._make_form_run(completed_days_ago=30)
+        older_run.archive_state = VaSmartvaFormRun.ARCHIVE_STATE_FAILED
+        older_run.archive_error_code = archive_svc.ERROR_UNSCRUBBED
+        older_run.archive_attempted_at = datetime(2026, 12, 7, tzinfo=UTC)
+        db.session.flush()
+
+        report = archive_svc.smartva_archive_overview(form_id=self.FORM_ID)
+
+        self.assertEqual(
+            report["last_failure"]["error_code"], archive_svc.ERROR_UNSCRUBBED
+        )
+
 
 class SmartvaArchiveCliTests(S3ArchiveBase):
     """``flask smartva archive-runs`` / ``archive-status`` over the service."""

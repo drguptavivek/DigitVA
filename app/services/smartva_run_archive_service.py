@@ -371,8 +371,25 @@ def smartva_archive_overview(*, form_id: str | None = None) -> dict:
             VaSmartvaFormRun.archive_error_code,
             VaSmartvaFormRun.run_completed_at,
         )
-        .where(VaSmartvaFormRun.archive_state == VaSmartvaFormRun.ARCHIVE_STATE_FAILED)
-        .order_by(VaSmartvaFormRun.run_started_at.desc())
+        # A failed run, or an archived run whose later attempt was refused:
+        # that one keeps state ``archived`` and carries the code
+        # (``_record_failure``). Newest attempt first; rows from before
+        # ``archive_attempted_at`` existed sort after every attempted row,
+        # newest run start first among themselves.
+        .where(
+            sa.or_(
+                VaSmartvaFormRun.archive_state == VaSmartvaFormRun.ARCHIVE_STATE_FAILED,
+                sa.and_(
+                    VaSmartvaFormRun.archive_state
+                    == VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED,
+                    VaSmartvaFormRun.archive_error_code.is_not(None),
+                ),
+            )
+        )
+        .order_by(
+            VaSmartvaFormRun.archive_attempted_at.desc().nulls_last(),
+            VaSmartvaFormRun.run_started_at.desc(),
+        )
         .limit(1)
     )
     if form_id:

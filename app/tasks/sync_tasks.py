@@ -54,8 +54,15 @@ ENRICHMENT_SYNC_BATCH_SIZE = 5
 ATTACHMENT_REPAIR_BATCH_LIMIT = 50
 # Run directories archived per press of the admin "Archive pending runs" button
 # (and per scheduled sweep). Bounded so one job cannot run for hours: a backlog
-# is cleared by repeated presses.
+# is cleared by repeated presses or by the next scheduled sweep.
 SMARTVA_ARCHIVE_TASK_LIMIT = 200
+# The scheduled sweep and the button serialise on this key; longer than the
+# task's hard time limit, so a killed worker still releases it by expiry.
+SMARTVA_ARCHIVE_LOCK_KEY = "digitva:lock:smartva-run-archive"
+SMARTVA_ARCHIVE_LOCK_TTL_SECONDS = 3900
+SMARTVA_ARCHIVE_SCHEDULE_NAME = "SmartVA run archive sweep"
+SMARTVA_ARCHIVE_SWEEP_TRIGGER = "smartva-sweep"
+DEFAULT_SMARTVA_ARCHIVE_SWEEP_MINUTES = 60
 # Attachment rows copied into the bucket per sweep of run_attachment_s3_upload
 # (and per press of the panel button). Bounded so one sweep cannot run for
 # hours; a larger backlog is cleared by the next sweep ten minutes later.
@@ -1642,76 +1649,137 @@ def run_smartva_run_archive(
     delete_local: bool = True,
     triggered_by: str = "smartva-archive",
     user_id=None,
+    scheduled: bool = False,
 ):
     """Archive SmartVA run directories to the object store and free the VM.
 
     The work is ``smartva_run_archive_service.archive_run_backlog()``; this task
-    only gives an operator somewhere to watch it from. Bounded per press — one
-    run of this task never sweeps more than ``limit`` run directories, so a
-    backlog is cleared by repeated presses rather than one unbounded job. On the
-    local store it does nothing. The progress log holds counts and failure
-    categories only — never a path, a key, or a submission identifier.
+    gives an operator somewhere to watch it from and beat somewhere to call it.
+    Bounded per run — never more than ``limit`` run directories, so a backlog is
+    cleared by repeated presses or sweeps. The progress log holds counts and
+    failure categories only — never a path, a key, or a submission identifier.
+
+    ``scheduled`` is the beat form. It writes no run row when there is nothing
+    to do (the local store, or no candidates) or when a press holds the lock,
+    so an hourly tick does not bury the sync history, and it never raises into
+    beat: a failure is recorded on its row and returned. A press from the admin
+    panel (``scheduled=False``) always gets a row, and raises as before.
     """
     from app import db
     from app.models.va_sync_runs import VaSyncRun
     from app.services import smartva_run_archive_service
 
-    run = VaSyncRun(
-        triggered_by=triggered_by,
-        triggered_user_id=user_id,
-        started_at=datetime.now(timezone.utc),
-        status="running",
-    )
-    db.session.add(run)
-    db.session.commit()
-    run_id = run.sync_run_id
+    batch = max(int(limit or 0), 0) or SMARTVA_ARCHIVE_TASK_LIMIT
 
-    def log_progress(msg):
-        _log_progress(db, run_id, msg)
+    if scheduled:
+        try:
+            if not smartva_run_archive_service.archiving_enabled():
+                return {"skipped": "local_store"}
+            if not smartva_run_archive_service.pending_candidate_count(form_id):
+                return {"skipped": "empty_backlog"}
+        except Exception as exc:  # noqa: BLE001 - a sweep must not crash beat
+            db.session.rollback()
+            log.error("SmartVA run archive pre-check failed (%s)", type(exc).__name__)
+            return {"skipped": "error"}
 
-    try:
-        log_progress(f"smartva run archive: started (scope {form_id or 'ALL'})")
-        counts = smartva_run_archive_service.archive_run_backlog(
-            form_id=form_id,
-            limit=max(int(limit or 0), 0) or SMARTVA_ARCHIVE_TASK_LIMIT,
-            delete_local=bool(delete_local),
-            on_progress=log_progress,
+    def open_run():
+        run = VaSyncRun(
+            triggered_by=triggered_by,
+            triggered_user_id=user_id,
+            started_at=datetime.now(timezone.utc),
+            status="running",
         )
-        log_progress(
-            "smartva run archive: "
-            + ", ".join(
-                f"{key}={value}"
-                for key, value in sorted(counts.items())
-                if key != "failures"
-            )
-        )
-        for failure in counts["failures"][:20]:
-            log_progress(f"smartva run archive failure: {failure}")
-        run = db.session.get(VaSyncRun, run_id)
-        run.records_updated = counts["archived"]
-        run.status = "success" if not counts["failed"] else "partial"
-        run.finished_at = datetime.now(timezone.utc)
+        db.session.add(run)
         db.session.commit()
-        return counts
-    except SoftTimeLimitExceeded:
-        db.session.rollback()
-        run = db.session.get(VaSyncRun, run_id)
-        if run:
-            run.status = "error"
+        return run.sync_run_id
+
+    # A press records itself before it waits on the lock; a sweep only once it
+    # holds it, so a skipped tick leaves nothing behind.
+    run_id = None if scheduled else open_run()
+
+    def fail_run(message):
+        # Never raises: the caller re-raises (button) or returns (sweep).
+        try:
+            run = db.session.get(VaSyncRun, run_id)
+            if run:
+                run.status = "error"
+                run.finished_at = datetime.now(timezone.utc)
+                run.error_message = message[:2000]
+                db.session.commit()
+        except Exception as exc:  # noqa: BLE001 - recording the failure must not mask it
+            db.session.rollback()
+            log.error(
+                "SmartVA run archive: could not record the failure (%s)",
+                type(exc).__name__,
+            )
+
+    with _sweep_lock(
+        SMARTVA_ARCHIVE_LOCK_KEY, SMARTVA_ARCHIVE_LOCK_TTL_SECONDS
+    ) as acquired:
+        if not acquired:
+            log.info("smartva run archive: another sweep is running; skipping")
+            if run_id:
+                message = "smartva run archive: another sweep is running; nothing archived"
+                _log_progress(db, run_id, message)
+                run = db.session.get(VaSyncRun, run_id)
+                run.status = "partial"
+                run.error_message = message
+                run.finished_at = datetime.now(timezone.utc)
+                db.session.commit()
+            return {"skipped": "locked"}
+
+        if run_id is None:
+            try:
+                run_id = open_run()
+            except Exception as exc:  # noqa: BLE001 - a sweep must not crash beat
+                db.session.rollback()
+                log.error(
+                    "SmartVA run archive: could not open a run row (%s)",
+                    type(exc).__name__,
+                )
+                return {"skipped": "error"}
+
+        def log_progress(msg):
+            _log_progress(db, run_id, msg)
+
+        try:
+            log_progress(f"smartva run archive: started (scope {form_id or 'ALL'})")
+            counts = smartva_run_archive_service.archive_run_backlog(
+                form_id=form_id,
+                limit=batch,
+                delete_local=bool(delete_local),
+                on_progress=log_progress,
+            )
+            log_progress(
+                "smartva run archive: "
+                + ", ".join(
+                    f"{key}={value}"
+                    for key, value in sorted(counts.items())
+                    if key != "failures"
+                )
+            )
+            for failure in counts["failures"][:20]:
+                log_progress(f"smartva run archive failure: {failure}")
+            run = db.session.get(VaSyncRun, run_id)
+            run.records_updated = counts["archived"]
+            run.status = "success" if not counts["failed"] else "partial"
             run.finished_at = datetime.now(timezone.utc)
-            run.error_message = INTERRUPTED_RUN_MESSAGE
             db.session.commit()
-        raise
-    except Exception as exc:
-        db.session.rollback()
-        log.error("SmartVA run archive failed", exc_info=True)
-        run = db.session.get(VaSyncRun, run_id)
-        if run:
-            run.status = "error"
-            run.finished_at = datetime.now(timezone.utc)
-            run.error_message = str(exc)[:2000]
-            db.session.commit()
-        raise
+            return counts
+        except SoftTimeLimitExceeded:
+            db.session.rollback()
+            fail_run(INTERRUPTED_RUN_MESSAGE)
+            if scheduled:
+                return {"skipped": "interrupted"}
+            raise
+        except Exception as exc:  # noqa: BLE001 - recorded on the run row
+            db.session.rollback()
+            # The class only: a message could carry a path, a key or a bucket.
+            log.error("SmartVA run archive failed (%s)", type(exc).__name__)
+            fail_run(f"SmartVA run archive failed ({type(exc).__name__})")
+            if scheduled:
+                return {"skipped": "error"}
+            raise
 
 
 @shared_task(
@@ -2867,3 +2935,106 @@ def ensure_attachment_s3_upload_scheduled():
         )
     except Exception as e:
         log.warning("Could not seed attachment S3 upload schedule: %s", e)
+
+
+def ensure_smartva_run_archive_scheduled():
+    """Seed the SmartVA run archive sweep beat entry. Idempotent.
+
+    Clears the historical backlog, retries ``failed`` runs and removes local
+    copies once the keep-days window has passed; new runs are archived inline
+    after each run. Idle ticks cost one count query and write nothing. The
+    interval is ``SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES``; a changed value repoints
+    the existing row rather than adding a second one.
+    """
+    try:
+        from flask import current_app
+
+        from app import db
+
+        raw = current_app.config.get("SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES")
+        try:
+            minutes = int(raw)
+            if not (1 <= minutes <= 1440):
+                raise ValueError(raw)
+        except (TypeError, ValueError):
+            log.warning(
+                "SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES is not a minute count between "
+                "1 and 1440; using %s",
+                DEFAULT_SMARTVA_ARCHIVE_SWEEP_MINUTES,
+            )
+            minutes = DEFAULT_SMARTVA_ARCHIVE_SWEEP_MINUTES
+
+        with db.engine.begin() as conn:
+            schedule_id = conn.execute(
+                sa.text(
+                    "SELECT id FROM public.celery_intervalschedule "
+                    "WHERE every = :every AND period = 'minutes' LIMIT 1"
+                ),
+                {"every": minutes},
+            ).scalar()
+            if schedule_id is None:
+                schedule_id = conn.execute(
+                    sa.text(
+                        "INSERT INTO public.celery_intervalschedule (every, period) "
+                        "VALUES (:every, 'minutes') RETURNING id"
+                    ),
+                    {"every": minutes},
+                ).scalar()
+
+            existing_schedule_id = conn.execute(
+                sa.text(
+                    "SELECT schedule_id FROM public.celery_periodictask "
+                    "WHERE name = :name LIMIT 1"
+                ),
+                {"name": SMARTVA_ARCHIVE_SCHEDULE_NAME},
+            ).scalar()
+
+            if existing_schedule_id is None:
+                conn.execute(
+                    sa.text(
+                        """
+                        INSERT INTO public.celery_periodictask
+                            (name, task, args, kwargs, queue, exchange, routing_key, headers,
+                             priority, one_off, enabled, total_run_count, description,
+                             discriminator, schedule_id)
+                        VALUES
+                            (:name, :task, '[]', :kwargs, NULL, NULL, NULL, '{}',
+                             NULL, false, true, 0, '',
+                             'intervalschedule', :schedule_id)
+                        """
+                    ),
+                    {
+                        "name": SMARTVA_ARCHIVE_SCHEDULE_NAME,
+                        "task": "app.tasks.sync_tasks.run_smartva_run_archive",
+                        "kwargs": json.dumps({
+                            "scheduled": True,
+                            "triggered_by": SMARTVA_ARCHIVE_SWEEP_TRIGGER,
+                            "delete_local": True,
+                        }),
+                        "schedule_id": schedule_id,
+                    },
+                )
+            elif existing_schedule_id != schedule_id:
+                conn.execute(
+                    sa.text(
+                        "UPDATE public.celery_periodictask SET schedule_id = :schedule_id, "
+                        "discriminator = 'intervalschedule' WHERE name = :name"
+                    ),
+                    {"schedule_id": schedule_id, "name": SMARTVA_ARCHIVE_SCHEDULE_NAME},
+                )
+            else:
+                return
+
+            conn.execute(
+                sa.text(
+                    "INSERT INTO public.celery_periodictaskchanged (last_update) "
+                    "VALUES (NOW()) ON CONFLICT DO NOTHING"
+                )
+            )
+
+        log.info(
+            "SmartVA run archive sweep beat schedule seeded: every %d minute(s).",
+            minutes,
+        )
+    except Exception as e:
+        log.warning("Could not seed SmartVA run archive schedule: %s", e)

@@ -5,6 +5,18 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-07
 
+- `digitva-j68i` (on main, not deployed; reviewed, security clear): SmartVA
+  run directories archive to S3 on an hourly beat sweep
+  (`SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES`, 200 runs per tick, Redis lock shared
+  with the button) instead of only on a button press, which had left 999 runs
+  (251 MB) on the staging VM. Before any upload every CSV is checked against
+  the run's form-type sealed set; a run with sealed values is refused
+  (`unscrubbed`) and nothing is uploaded or deleted, so a deploy before the
+  local scrub cannot leak. Local copies are deleted only after a size plus
+  MD5/ETag match. Failures cool off for `SMARTVA_RUN_ARCHIVE_RETRY_HOURS` (new
+  column `archive_attempted_at`, migration `e7a2c4d9b1f3`); an
+  already-archived run that fails keeps its S3 record. Logs carry error class
+  names only.
 - `digitva-9ai6` (on main, not deployed; reviewed, security clear): the ODK
   sync now also selects complete cases left in `attachment_sync_pending` or
   `smartva_pending` (not `missing_in_odk`) and the existing repair advances

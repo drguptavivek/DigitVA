@@ -862,7 +862,8 @@ unlike attachments — **never presigned and never served to a browser**.
 
 Where the state lives: `va_smartva_form_runs.archive_state`
 (`local`/`archived`/`failed`/`absent`, indexed), `archive_key_prefix`,
-`archived_at`, `archive_error_code`, `archive_file_count`, `archive_bytes`.
+`archived_at`, `archive_error_code`, `archive_file_count`, `archive_bytes`,
+`archive_attempted_at`.
 `disk_path` becomes NULL only after a verified archive lets the local copy go.
 
 Operating it:

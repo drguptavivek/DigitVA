@@ -1436,6 +1436,7 @@ class BeatScheduleTests(BaseTestCase):
             "ensure_demo_cleanup_scheduled": "app.tasks.sync_tasks",
             "ensure_submission_analytics_mv_refresh_scheduled": "app.tasks.sync_tasks",
             "ensure_attachment_s3_upload_scheduled": "app.tasks.sync_tasks",
+            "ensure_smartva_run_archive_scheduled": "app.tasks.sync_tasks",
             "ensure_db_backup_scheduled": "app.tasks.backup_tasks",
             "ensure_weekly_demo_reset_scheduled": "app.tasks.organization_demo_tasks",
             "ensure_tls_health_scheduled": "app.tasks.tls_health_tasks",
@@ -1464,7 +1465,8 @@ class BeatScheduleTests(BaseTestCase):
             "ensure_coding_timeout_cleanup_scheduled()", "ensure_demo_cleanup_scheduled()",
             "ensure_submission_analytics_mv_refresh_scheduled()", "ensure_db_backup_scheduled()",
             "ensure_weekly_demo_reset_scheduled()", "ensure_tls_health_scheduled()",
-            "ensure_attachment_s3_upload_scheduled()", "ensure_coding_search_telemetry_prune_scheduled()",
+            "ensure_attachment_s3_upload_scheduled()", "ensure_smartva_run_archive_scheduled()",
+            "ensure_coding_search_telemetry_prune_scheduled()",
             "ensure_notification_purge_scheduled()", "ensure_sign_in_ip_wipe_scheduled()",
             "ensure_web_intake_upload_purge_scheduled()",
         ]

@@ -3,7 +3,7 @@ title: SmartVA Generation Policy
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-16
+last_updated: 2026-12-08
 ---
 
 # SmartVA Generation Policy
@@ -132,10 +132,14 @@ Baseline rules:
    bucket credentials.
 3. **Delete only after a verified archive.** The local directory is removed
    only once every file in it is confirmed present in the bucket at its full
-   size. Any failure — a write error, an unverifiable file, an unreadable
-   directory — leaves the directory untouched and records the failure category
-   on the run row. Deletion is never a fallback and never a cleanup step of its
-   own.
+   size with a single-part ETag equal to the local file's MD5 (a multipart
+   ETag never counts as verified; the file is re-uploaded). Any failure — a
+   write error, an unverifiable file, an unreadable directory — leaves the
+   directory untouched and records the failure category on the run row.
+   Deletion is never a fallback and never a cleanup step of its own, and only
+   ever acts on a non-symlinked directory whose real path sits under
+   `APP_SMARTVA_RUNS` or `APP_DATA/smartva_runs`; anything else is refused as
+   `path_outside_root` and left alone.
 4. **Retention.** `SMARTVA_RUNS_KEEP_LOCAL_DAYS` (default `0`) is how long a
    verified run directory stays on the VM, measured from the run's completion.
    `0` means it goes as soon as the archive is verified. Raise it only to keep
@@ -143,16 +147,37 @@ Baseline rules:
 5. **State is on the run row.** `va_smartva_form_runs.archive_state` is one of
    `local`, `archived`, `failed` or `absent`, alongside
    `archive_key_prefix`, `archived_at`, `archive_error_code`,
-   `archive_file_count` and `archive_bytes`. `disk_path` keeps its meaning and
+   `archive_file_count`, `archive_bytes` and `archive_attempted_at` (the last
+   attempt, whatever its outcome). `disk_path` keeps its meaning and
    becomes NULL only when a verified archive lets the local copy go.
 6. **Failures are visible, not silent.** Archival never turns a completed
    SmartVA run into a failed one — a failing archive is recorded and logged,
    and the results stand. The backlog is cleared with
-   `flask smartva archive-runs` or the admin panel's *Archive pending runs*
-   action, both of which retry a `failed` run.
+   `flask smartva archive-runs`, the admin panel's *Archive pending runs*
+   action, or the scheduled sweep that runs every
+   `SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES` (default 60), all of which retry a
+   `failed` run once it has cooled off: a `failed` run, and an archived run
+   carrying an error code (a failed local delete, or a refused re-archive), is
+   not retried until
+   `SMARTVA_RUN_ARCHIVE_RETRY_HOURS` (default 24; `0` disables the cool-off)
+   have passed since `archive_attempted_at`, so a permanent failure does not
+   open a `partial` sync row every hour. The cool-off binds the button and the
+   CLI too: after fixing the cause, wait it out or set the value to `0`.
+   **Never archive unscrubbed files.** Before any upload, every CSV in the run
+   is checked as `flask smartva scrub-runs` (without `--apply`) would; a run
+   with a cell to blank, or a CSV that cannot be read, is recorded `failed` /
+   `unscrubbed`, nothing is uploaded and the directory stays. A deployment
+   holding run directories from before the scrub (pre-OD7) therefore archives
+   nothing of them until `flask smartva scrub-runs --apply` (local) has run.
+   The check uses the sealed set of the run's own form type (the set its input
+   prep dropped), not the union across form types. Any failure on a run that
+   is already `archived` records only the error code and the attempt: its
+   state, key prefix, counts and `archived_at` stay, since its objects are
+   still in the store and the demo purge finds them through that record.
 7. **No paths or PII in the record.** `archive_error_code` is a short category
    (`upload_failed`, `verify_mismatch`, `store_unavailable`, `walk_failed`,
-   `local_delete_failed`). Logs, the CLI and the admin panel carry counts and
+   `local_delete_failed`, `unscrubbed`, `path_outside_root`). The sweep's
+   `va_sync_runs` row records an exception's class name, never its message. Logs, the CLI and the admin panel carry counts and
    categories, never a path, a key or a submission identifier.
 
 Implementation: `app/services/smartva_run_archive_service.py` (the only module

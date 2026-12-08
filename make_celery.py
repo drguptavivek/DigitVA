@@ -88,6 +88,7 @@ with flask_app.app_context():
         ensure_attachment_s3_upload_scheduled,
         ensure_coding_timeout_cleanup_scheduled,
         ensure_demo_cleanup_scheduled,
+        ensure_smartva_run_archive_scheduled,
         ensure_smartva_sweep_scheduled,
         ensure_submission_analytics_mv_refresh_scheduled,
         ensure_sync_scheduled,
@@ -113,6 +114,7 @@ with flask_app.app_context():
         ensure_weekly_demo_reset_scheduled()
         ensure_tls_health_scheduled()
         ensure_attachment_s3_upload_scheduled()
+        ensure_smartva_run_archive_scheduled()
 
         from app.tasks.coding_search_telemetry_tasks import (
             ensure_coding_search_telemetry_prune_scheduled,

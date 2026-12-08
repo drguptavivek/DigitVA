@@ -11,7 +11,7 @@ Policy baseline: docs/policy/smartva-generation-policy.md.
 import os
 import tempfile
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import sqlalchemy as sa
 from moto import mock_aws
@@ -367,6 +367,292 @@ class S3ArchiveTests(S3ArchiveBase):
         self.assertEqual(outcome.state, VaSmartvaFormRun.ARCHIVE_STATE_ABSENT)
         self.assertEqual(form_run.archive_state, VaSmartvaFormRun.ARCHIVE_STATE_ABSENT)
         self.assertIsNone(form_run.archive_error_code)
+
+    # -- scrub guard -------------------------------------------------------
+
+    def _record_put_key(self):
+        """Count put_key calls while still writing the object."""
+        calls = []
+        original = type(self.store).put_key
+
+        def recording(store, key, source, **kwargs):
+            calls.append(key)
+            return original(store, key, source, **kwargs)
+
+        self._break_put_key(recording)
+        return calls
+
+    @staticmethod
+    def _snapshot(run_dir):
+        found = {}
+        for dirpath, _dirs, filenames in os.walk(run_dir):
+            for filename in filenames:
+                path = os.path.join(dirpath, filename)
+                with open(path, "rb") as handle:
+                    found[os.path.relpath(path, run_dir)] = handle.read()
+        return found
+
+    def test_an_unscrubbed_run_is_never_uploaded(self):
+        form_run, rel_path = self._make_form_run()
+        run_dir = self._run_dir(rel_path)
+        # gen_5_0 is SmartVA's own name for a sealed field: always blanked.
+        self._write(run_dir, "intermediate.csv", b"sid,gen_5_0\nx,Asha\n")
+        before = self._snapshot(run_dir)
+        calls = self._record_put_key()
+
+        outcome = archive_svc.archive_form_run(form_run)
+
+        self.assertIn("intermediate.csv", before)
+        self.assertEqual(calls, [])
+        self.assertEqual(self._keys(), set())
+        self.assertEqual(outcome.state, VaSmartvaFormRun.ARCHIVE_STATE_FAILED)
+        self.assertEqual(outcome.error_code, archive_svc.ERROR_UNSCRUBBED)
+        self.assertEqual(form_run.archive_state, VaSmartvaFormRun.ARCHIVE_STATE_FAILED)
+        self.assertEqual(form_run.archive_error_code, archive_svc.ERROR_UNSCRUBBED)
+        self.assertEqual(form_run.disk_path, rel_path)
+        self.assertEqual(self._snapshot(run_dir), before)
+
+    def test_a_scrubbed_run_still_archives(self):
+        form_run, rel_path = self._make_form_run()
+        self._write(self._run_dir(rel_path), "intermediate.csv", b"sid,gen_5_0\nx,\n")
+
+        outcome = archive_svc.archive_form_run(form_run)
+
+        self.assertEqual(outcome.state, VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED)
+        self.assertEqual(outcome.file_count, 4)
+        self.assertTrue(outcome.local_deleted)
+
+    def _archived_run(self):
+        """A verified archive whose local copy is still on disk."""
+        form_run, rel_path = self._make_form_run()
+        archive_svc.archive_form_run(form_run, delete_local=False)
+        self.assertEqual(form_run.archive_state, VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED)
+        record = (
+            form_run.archive_key_prefix,
+            form_run.archive_file_count,
+            form_run.archive_bytes,
+            form_run.archived_at,
+        )
+        self.assertIsNotNone(record[0])
+        return form_run, rel_path, record
+
+    def _assert_refused_but_still_archived(self, form_run, record, error_code):
+        self.assertEqual(form_run.archive_state, VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED)
+        self.assertEqual(
+            (
+                form_run.archive_key_prefix,
+                form_run.archive_file_count,
+                form_run.archive_bytes,
+                form_run.archived_at,
+            ),
+            record,
+        )
+        self.assertEqual(form_run.archive_error_code, error_code)
+        self.assertGreater(form_run.archive_attempted_at, record[3])
+        # Cooling off: not a candidate again until the retry window passes.
+        candidates = archive_svc._candidate_ids(self.FORM_ID, 0)
+        self.assertNotIn(form_run.form_run_id, candidates)
+
+    def test_an_archived_run_refused_as_unscrubbed_keeps_its_archive_record(self):
+        form_run, rel_path, record = self._archived_run()
+        run_dir = self._run_dir(rel_path)
+        self._write(run_dir, "intermediate.csv", b"sid,gen_5_0\nx,Asha\n")
+        before = self._snapshot(run_dir)
+        keys = self._keys()
+        calls = self._record_put_key()
+
+        outcome = archive_svc.archive_form_run(form_run, delete_local=True)
+
+        self.assertEqual(outcome.error_code, archive_svc.ERROR_UNSCRUBBED)
+        self.assertFalse(outcome.local_deleted)
+        self.assertEqual(calls, [])
+        self.assertEqual(self._keys(), keys)
+        self.assertEqual(self._snapshot(run_dir), before)
+        self.assertEqual(form_run.disk_path, rel_path)
+        self._assert_refused_but_still_archived(
+            form_run, record, archive_svc.ERROR_UNSCRUBBED
+        )
+
+    def test_an_archived_run_whose_path_escapes_keeps_its_archive_record(self):
+        form_run, rel_path, record = self._archived_run()
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        self._write(outside.name, "input.csv", b"sid,age\nx,45\n")
+        escape = os.path.relpath(outside.name, self.runs_dir.name)
+        form_run.disk_path = escape
+        db.session.flush()
+        keys = self._keys()
+
+        outcome = archive_svc.archive_form_run(form_run, delete_local=True)
+
+        self.assertEqual(outcome.error_code, archive_svc.ERROR_PATH_OUTSIDE_ROOT)
+        self.assertFalse(outcome.local_deleted)
+        self.assertTrue(os.path.isfile(os.path.join(outside.name, "input.csv")))
+        self.assertTrue(os.path.isdir(self._run_dir(rel_path)))
+        self.assertEqual(self._keys(), keys)
+        self._assert_refused_but_still_archived(
+            form_run, record, archive_svc.ERROR_PATH_OUTSIDE_ROOT
+        )
+
+    def test_a_refused_archived_run_is_retried_after_the_cool_off(self):
+        form_run, rel_path, _record = self._archived_run()
+        self._write(self._run_dir(rel_path), "intermediate.csv", b"sid,gen_5_0\nx,Asha\n")
+        archive_svc.archive_form_run(form_run, delete_local=True)
+        self.assertEqual(form_run.archive_error_code, archive_svc.ERROR_UNSCRUBBED)
+        form_run.archive_attempted_at = datetime.now(UTC) - timedelta(days=2)
+        self._write(self._run_dir(rel_path), "intermediate.csv", b"sid,gen_5_0\nx,\n")
+        db.session.flush()
+
+        self.assertIn(form_run.form_run_id, archive_svc._candidate_ids(self.FORM_ID, 0))
+        outcome = archive_svc.archive_form_run(form_run, delete_local=True)
+
+        self.assertEqual(outcome.state, VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED)
+        self.assertTrue(outcome.local_deleted)
+        self.assertIsNone(form_run.archive_error_code)
+
+    def test_an_upper_case_csv_is_checked_too(self):
+        form_run, rel_path = self._make_form_run()
+        self._write(self._run_dir(rel_path), "INTERMEDIATE.CSV", b"sid,gen_5_0\nx,Asha\n")
+
+        outcome = archive_svc.archive_form_run(form_run)
+
+        self.assertEqual(outcome.error_code, archive_svc.ERROR_UNSCRUBBED)
+
+    def test_the_guard_uses_the_run_form_types_sealed_set(self):
+        from app.models import MasFieldDisplayConfig, MasFormTypes
+        from app.services.pii_field_registry import all_sealed_field_ids
+
+        other, own = (
+            MasFormTypes(
+                form_type_id=uuid.uuid4(),
+                form_type_code=code,
+                form_type_name=code,
+                is_active=True,
+            )
+            for code in ("SVAR_OTHER", "SVAR_OWN")
+        )
+        db.session.add_all([other, own])
+        db.session.flush()
+        # Sealed on another form type only: a plain input column of this one.
+        db.session.add(MasFieldDisplayConfig(
+            form_type_id=other.form_type_id, field_id="Id10998", is_pii=True,
+        ))
+        db.session.get(VaForms, self.FORM_ID).form_type_id = own.form_type_id
+        db.session.flush()
+        self.assertIn("Id10998", all_sealed_field_ids())
+        form_run, rel_path = self._make_form_run()
+        self._write(self._run_dir(rel_path), "smartva_input.csv", b"sid,Id10998\nx,yes\n")
+
+        outcome = archive_svc.archive_form_run(form_run)
+
+        self.assertEqual(outcome.state, VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED)
+
+    # -- content verification ----------------------------------------------
+
+    def _overwrite_object(self, form_run, relpath, payload):
+        key = self.store.absolute_key(form_run.archive_key_prefix + relpath)
+        self.store.client.put_object(Bucket=self.store.bucket, Key=key, Body=payload)
+        return key
+
+    def _object_bytes(self, key):
+        return self.store.client.get_object(Bucket=self.store.bucket, Key=key)["Body"].read()
+
+    def test_a_same_size_object_with_other_content_is_re_uploaded(self):
+        form_run, rel_path = self._make_form_run()
+        archive_svc.archive_form_run(form_run, delete_local=False)
+        key = self._overwrite_object(form_run, "input.csv", b"sid,age\ny,46\n")
+
+        outcome = archive_svc.archive_form_run(form_run, delete_local=False)
+
+        self.assertEqual(outcome.state, VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED)
+        with open(os.path.join(self._run_dir(rel_path), "input.csv"), "rb") as handle:
+            self.assertEqual(self._object_bytes(key), handle.read())
+
+    def test_a_persistent_content_mismatch_never_deletes(self):
+        form_run, rel_path = self._make_form_run()
+        archive_svc.archive_form_run(form_run, delete_local=False)
+        self._overwrite_object(form_run, "input.csv", b"sid,age\ny,46\n")
+        # The re-upload "succeeds" but writes nothing, so the mismatch stays.
+        self._break_put_key(lambda self, key, source, **kwargs: key)
+
+        outcome = archive_svc.archive_form_run(form_run, delete_local=True)
+
+        self.assertEqual(outcome.state, VaSmartvaFormRun.ARCHIVE_STATE_FAILED)
+        self.assertEqual(outcome.error_code, archive_svc.ERROR_VERIFY_MISMATCH)
+        self.assertFalse(outcome.local_deleted)
+        self.assertTrue(os.path.isfile(os.path.join(self._run_dir(rel_path), "input.csv")))
+        self.assertEqual(form_run.disk_path, rel_path)
+
+    def test_a_multipart_etag_never_counts_as_verified(self):
+        form_run, rel_path = self._make_form_run()
+        path = os.path.join(self._run_dir(rel_path), "input.csv")
+        size = os.path.getsize(path)
+
+        def matches(etag):
+            present = {"input.csv": (size, etag)}
+            return archive_svc._stored_matches(
+                self.store, "p/", present, {}, "input.csv", path, size
+            )
+
+        from app.services.attachment_service import _file_md5
+
+        self.assertTrue(matches(_file_md5(path)))
+        self.assertFalse(matches(_file_md5(path) + "-2"))
+        self.assertFalse(matches("0" * 32))
+
+    # -- containment -------------------------------------------------------
+
+    def test_a_run_directory_outside_the_runs_root_is_never_touched(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        app_data = tempfile.TemporaryDirectory()
+        self.addCleanup(app_data.cleanup)
+        old_app_data = self.app.config.get("APP_DATA")
+        self.app.config["APP_DATA"] = app_data.name
+        self.addCleanup(self.app.config.__setitem__, "APP_DATA", old_app_data)
+        self._write(outside.name, "input.csv", b"sid,age\nx,45\n")
+        link_rel = f"{self.PROJECT_ID}/{self.FORM_ID}/linked-run"
+        os.makedirs(os.path.dirname(self._run_dir(link_rel)), exist_ok=True)
+        os.symlink(outside.name, self._run_dir(link_rel))
+
+        escapes = [
+            os.path.relpath(outside.name, self.runs_dir.name),  # ../ escape
+            "smartva_runs/" + os.path.relpath(
+                outside.name, os.path.join(app_data.name, "smartva_runs")
+            ),  # ../ escape from the APP_DATA root
+            link_rel,  # a symlinked run directory
+        ]
+        self.assertTrue(all(".." in p.split("/") for p in escapes[:2]))
+        for disk_path in escapes:
+            with self.subTest(disk_path=disk_path):
+                form_run, _ = self._make_form_run(with_files=False)
+                form_run.disk_path = disk_path
+                db.session.flush()
+
+                outcome = archive_svc.archive_form_run(form_run)
+
+                self.assertEqual(outcome.error_code, archive_svc.ERROR_PATH_OUTSIDE_ROOT)
+                self.assertFalse(outcome.local_deleted)
+                self.assertTrue(os.path.isfile(os.path.join(outside.name, "input.csv")))
+                self.assertEqual(form_run.disk_path, disk_path)
+        self.assertEqual(self._keys(), set())
+
+    def test_a_smartva_runs_disk_path_under_app_data_is_allowed(self):
+        app_data = tempfile.TemporaryDirectory()
+        self.addCleanup(app_data.cleanup)
+        old_app_data = self.app.config.get("APP_DATA")
+        self.app.config["APP_DATA"] = app_data.name
+        self.addCleanup(self.app.config.__setitem__, "APP_DATA", old_app_data)
+        form_run, _ = self._make_form_run(with_files=False)
+        disk_path = f"smartva_runs/{self.PROJECT_ID}/{form_run.form_run_id}"
+        self._write(os.path.join(app_data.name, disk_path), "input.csv", b"sid,age\nx,45\n")
+        form_run.disk_path = disk_path
+        db.session.flush()
+
+        outcome = archive_svc.archive_form_run(form_run)
+
+        self.assertEqual(outcome.state, VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED)
+        self.assertTrue(outcome.local_deleted)
 
     # -- backlog -----------------------------------------------------------
 

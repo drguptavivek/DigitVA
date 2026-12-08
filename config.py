@@ -313,6 +313,18 @@ class Config:
     SMARTVA_RUNS_KEEP_LOCAL_DAYS = int(
         os.environ.get("SMARTVA_RUNS_KEEP_LOCAL_DAYS", "0")
     )
+    # Minutes between scheduled sweeps of the run-directory backlog (historical
+    # runs, `failed` retries, local copies past the keep-days window). Idle
+    # ticks cost one count query. Baseline: smartva-generation-policy.md.
+    SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES = int(
+        os.environ.get("SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES", "60")
+    )
+    # Hours a `failed` run (or an archived run whose local delete failed)
+    # waits before any sweep, button or CLI retries it, so a permanent failure
+    # does not log a `partial` run every tick. 0 retries every time.
+    SMARTVA_RUN_ARCHIVE_RETRY_HOURS = int(
+        os.environ.get("SMARTVA_RUN_ARCHIVE_RETRY_HOURS", "24")
+    )
     # SmartVA charts are for debugging only: off, SmartVA runs without
     # matplotlib at all (app/utils/va_smartva/smartva_cli_no_charts.py).
     SMARTVA_CHARTS = os.environ.get("SMARTVA_CHARTS", "0") == "1"

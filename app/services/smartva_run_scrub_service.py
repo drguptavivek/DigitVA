@@ -21,11 +21,12 @@ never deleted here. Idempotent: a blanked cell is empty, so a rerun rewrites
 nothing.
 
 Order: local first, then S3. ``archive_form_run`` re-uploads every local file
-whose size differs from its object, so an unscrubbed local copy of an
-archived run would undo an S3 scrub on the next archive sweep. The S3 apply
-therefore refuses (``ScrubRefused``) while any local run file still has a
-cell to blank; a scrubbed local file and its scrubbed object come from the
-same rewrite, so their sizes match and nothing is re-uploaded.
+whose size or MD5 differs from its object, so an unscrubbed local copy of an
+archived run could undo an S3 scrub. ``archive_form_run`` itself refuses
+(``unscrubbed``) to upload a run with a cell left to blank, and the S3 apply
+refuses (``ScrubRefused``) while any local run file still has one; a scrubbed
+local file and its scrubbed object come from the same deterministic rewrite,
+so their bytes match and nothing is re-uploaded.
 """
 
 from __future__ import annotations
@@ -116,7 +117,7 @@ def scrub_local_runs(*, apply: bool = False) -> dict:
         dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
         for filename in filenames:
             path = os.path.join(dirpath, filename)
-            if not filename.endswith(".csv") or os.path.islink(path) or not os.path.isfile(path):
+            if not filename.lower().endswith(".csv") or os.path.islink(path) or not os.path.isfile(path):
                 continue
             if os.path.commonpath([real_root, os.path.realpath(path)]) != real_root:
                 continue
@@ -146,7 +147,7 @@ def scrub_archived_runs(*, apply: bool = False) -> dict:
     absolute_root = store.absolute_key(ARCHIVE_KEY_ROOT)
     with tempfile.TemporaryDirectory(prefix="smartva-scrub-") as workdir:
         for absolute_key, _size, _etag in store.iter_keys(absolute_root):
-            if not absolute_key.endswith(".csv"):
+            if not absolute_key.lower().endswith(".csv"):
                 continue
             key = absolute_key[len(store.key_prefix):]
             filename = key.rsplit("/", 1)[-1]

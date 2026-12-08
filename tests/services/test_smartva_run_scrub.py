@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import tests.services.test_smartva_run_archive as archive_tests
 from app import db
-from app.models import VaDbBackup
+from app.models import VaDbBackup, VaSmartvaFormRun
 from app.services import smartva_run_archive_service as archive_svc
 from app.services import smartva_run_scrub_service as scrub
 
@@ -176,16 +176,24 @@ class S3ScrubTests(archive_tests.S3ArchiveBase):
 
 class S3ScrubOrderTests(archive_tests.S3ArchiveBase):
     """An S3 scrub must not be undone by the archive sweep re-uploading an
-    unscrubbed local copy (sizes differ, so archive_form_run uploads it)."""
+    unscrubbed local copy (contents differ, so archive_form_run would upload
+    it; it now refuses an unscrubbed run instead)."""
 
     def _archived_run(self):
+        """A run archived before the scrub existed: the same unscrubbed bytes
+        on disk and in the bucket. Seeded with put_key, because
+        archive_form_run itself now refuses to upload an unscrubbed run."""
         form_run, rel_path = self._make_form_run(with_files=False)
         run_dir = self._run_dir(rel_path)
         os.makedirs(run_dir, exist_ok=True)
         self._write(run_dir, "smartva_input.csv", INPUT.encode())
         form_run.disk_path = rel_path
+        form_run.archive_state = VaSmartvaFormRun.ARCHIVE_STATE_ARCHIVED
         db.session.flush()
-        archive_svc.archive_form_run(form_run, delete_local=False)
+        relative_key = archive_svc.archive_key_prefix_for(form_run) + "smartva_input.csv"
+        self.store.put_key(
+            relative_key, os.path.join(run_dir, "smartva_input.csv"), content_type="text/csv"
+        )
         key = next(k for k in self._keys() if k.endswith("smartva_input.csv"))
         return form_run, run_dir, key
 

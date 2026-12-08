@@ -77,9 +77,14 @@ Owner decisions waiting:
 
 ## Ranked next steps
 
-1. `digitva-9ai6` sync fix on main: staging deploy needs the owner's go;
-   releasing the 33 stuck KEM001MH0101 cases (next sync or per-case repair)
-   is a separate owner go.
+1. On main, not deployed: `digitva-9ai6` sync fix (`8a060e776`) and
+   `digitva-j68i` scheduled SmartVA archive (migration `e7a2c4d9b1f3`).
+   Staging deploy needs the owner's go. Separate owner gos: releasing the 33
+   stuck KEM001MH0101 cases, and `flask smartva scrub-runs --apply` on staging
+   (711 local inputs with sealed cells; until then the sweep refuses them as
+   `unscrubbed`), then `--s3 --apply` for the 377 runs already archived.
+   `digitva-cwff` (1440 legacy audit.csv rows to re-fetch from ODK) is blocked
+   on the dev ODK login (401).
 2. ICD-11 client tokens (`f09e6ec6f`) are on staging since 2026-12-07; the
    first live token needs the owner's go. `digitva-zcmg`.
 3. Dropdowns `digitva-329t`, `jhc5` (in 0.3.34): `digitva-wlfr` is reachable

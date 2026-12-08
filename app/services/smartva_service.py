@@ -310,12 +310,14 @@ def _archive_completed_form_run(form_run: VaSmartvaFormRun) -> None:
                 form_run.form_id,
                 outcome.error_code,
             )
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 - archival never fails a run
         db.session.rollback()
+        # The class only: a message could carry a path, a key or a bucket.
         log.warning(
-            "SmartVA [%s]: run archive raised; the local run directory was kept.",
+            "SmartVA [%s]: run archive raised (%s); the local run directory "
+            "was kept.",
             form_run.form_id,
-            exc_info=True,
+            type(exc).__name__,
         )
 
 

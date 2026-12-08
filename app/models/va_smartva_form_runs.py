@@ -114,4 +114,11 @@ class VaSmartvaFormRun(db.Model):
         sa.BigInteger,
         nullable=True,
     )
+    # When the archive last tried this run, whatever the outcome. A failed
+    # run is not retried by the sweep until SMARTVA_RUN_ARCHIVE_RETRY_HOURS
+    # have passed since (smartva_run_archive_service._candidate_filter).
+    archive_attempted_at: so.Mapped[datetime | None] = so.mapped_column(
+        sa.DateTime(timezone=True),
+        nullable=True,
+    )
 

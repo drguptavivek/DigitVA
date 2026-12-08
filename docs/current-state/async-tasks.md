@@ -3,7 +3,7 @@ title: Asynchronous Background Tasks
 doc_type: current-state
 status: active
 owner: maintainers
-last_updated: 2026-12-07
+last_updated: 2026-12-08
 ---
 
 # Asynchronous Background Tasks
@@ -59,6 +59,23 @@ On worker startup `make_celery.py`:
 5. Calls `ensure_sync_scheduled()` — idempotently seeds the ODK sync beat entry
 6. Calls `ensure_coding_timeout_cleanup_scheduled()` — seeds stale allocation cleanup
 7. Calls `ensure_submission_analytics_mv_refresh_scheduled()` — seeds hourly analytics MV refresh
+8. Calls `ensure_smartva_run_archive_scheduled()` — seeds the beat row "SmartVA run archive sweep"
+   (every `SMARTVA_RUN_ARCHIVE_SWEEP_MINUTES`, default 60; repointed, not duplicated,
+   when the value changes). It runs `run_smartva_run_archive` with `scheduled=True`,
+   at most `SMARTVA_ARCHIVE_TASK_LIMIT` runs per tick, under the Redis lock
+   `digitva:lock:smartva-run-archive` (shared with the admin button). A tick on the
+   local store, with no candidates, or that finds the lock held writes no
+   `va_sync_runs` row and does not raise into beat (a DB error opening or closing its
+   row is logged and returned); the admin button always gets a row, and a press that
+   finds a sweep holding the lock archives nothing and records `partial` with "another
+   sweep is running; nothing archived". A failure records the exception class only.
+   Candidates run never-archived first, archived-awaiting-disk-removal next,
+   `failed` retries last (oldest attempt first), so permanent failures cannot starve
+   the backlog. A `failed` run, or an archived run carrying an error code (a failed local
+   delete, or a refused re-archive that left its archive record intact), cools
+   off for `SMARTVA_RUN_ARCHIVE_RETRY_HOURS` (default 24) after its
+   `archive_attempted_at`, so a backlog of only cooling-off failures is idle and the
+   hourly tick writes no row.
 
 With `PUBLIC_DEMO_ENABLED` (the demo deployment, docs/policy/public-demo.md
 section 8a) step 5 onward is replaced by `app/tasks/beat_schedule.py`

@@ -1684,6 +1684,8 @@ Key fields:
 - `archive_error_code`
 - `archive_file_count`
 - `archive_bytes`
+- `archive_attempted_at` (last archive attempt, any outcome; drives the
+  `SMARTVA_RUN_ARCHIVE_RETRY_HOURS` retry cool-off)
 
 Current behavior:
 

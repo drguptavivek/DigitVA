@@ -3,7 +3,7 @@ title: SmartVA Analysis
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-16
+last_updated: 2026-12-07
 ---
 
 # SmartVA Analysis
@@ -673,7 +673,8 @@ archived and nothing is deleted.
 
 Run-archive columns on `va_smartva_form_runs`: `archive_state`
 (`local`/`archived`/`failed`/`absent`, indexed), `archive_key_prefix`,
-`archived_at`, `archive_error_code`, `archive_file_count`, `archive_bytes`.
+`archived_at`, `archive_error_code`, `archive_file_count`, `archive_bytes`,
+`archive_attempted_at`.
 Policy baseline: [SmartVA Generation Policy](../policy/smartva-generation-policy.md),
 *Run Directory Archival*.
 

@@ -11,6 +11,7 @@ import uuid
 from contextlib import contextmanager
 
 import sqlalchemy as sa
+from app.tasks.beat_signal import signal_beat_schedule_changed
 from celery import shared_task
 from celery.exceptions import SoftTimeLimitExceeded
 from celery.utils.log import get_task_logger
@@ -2279,10 +2280,7 @@ def _ensure_interval_task(name: str, task: str, every_seconds: int, expire_secon
                  NULL, false, true, 0, '',
                  'intervalschedule', :schedule_id, :expire_seconds)
         """), {"name": name, "task": task, "schedule_id": interval_id, "expire_seconds": expire_seconds})
-        conn.execute(sa.text(
-            "INSERT INTO public.celery_periodictaskchanged (last_update) "
-            "VALUES (NOW()) ON CONFLICT DO NOTHING"
-        ))
+        signal_beat_schedule_changed(conn)
     return True
 
 
@@ -2354,10 +2352,7 @@ def ensure_sync_scheduled():
                     "schedule_id": interval_id,
                 })
                 # Signal beat to reload its schedule
-                conn.execute(sa.text(
-                    "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                    "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                ))
+                signal_beat_schedule_changed(conn)
 
         log.info("Sync beat schedule seeded: every 6 hours.")
     except Exception as e:
@@ -2680,12 +2675,7 @@ def ensure_coding_timeout_cleanup_scheduled():
                     ),
                     {"schedule_id": interval_id, "id": existing.id, "name": name},
                 )
-            conn.execute(
-                sa.text(
-                    "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                    "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                )
-            )
+            signal_beat_schedule_changed(conn)
 
         log.info("Coding allocation cleanup beat schedule seeded: every %d %s.", every, period)
     except Exception as e:
@@ -2753,12 +2743,7 @@ def ensure_demo_cleanup_scheduled():
                         "schedule_id": interval_id,
                     },
                 )
-                conn.execute(
-                    sa.text(
-                        "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                        "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                    )
-                )
+                signal_beat_schedule_changed(conn)
 
         log.info("Demo coding cleanup beat schedule seeded: every 15 minutes.")
     except Exception as e:
@@ -2812,12 +2797,7 @@ def ensure_submission_analytics_mv_refresh_scheduled():
                         "schedule_id": interval_id,
                     },
                 )
-                conn.execute(
-                    sa.text(
-                        "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                        "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                    )
-                )
+                signal_beat_schedule_changed(conn)
 
         log.info("Submission analytics MV refresh beat schedule seeded: every 1 hour.")
     except Exception as e:
@@ -2922,12 +2902,7 @@ def ensure_attachment_s3_upload_scheduled():
             else:
                 return
 
-            conn.execute(
-                sa.text(
-                    "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                    "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                )
-            )
+            signal_beat_schedule_changed(conn)
 
         log.info(
             "Attachment S3 upload sweep beat schedule seeded: every %d minute(s).",
@@ -3025,12 +3000,7 @@ def ensure_smartva_run_archive_scheduled():
             else:
                 return
 
-            conn.execute(
-                sa.text(
-                    "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                    "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                )
-            )
+            signal_beat_schedule_changed(conn)
 
         log.info(
             "SmartVA run archive sweep beat schedule seeded: every %d minute(s).",

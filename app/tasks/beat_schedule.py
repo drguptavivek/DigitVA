@@ -12,6 +12,7 @@ holds whatever a row is named (the coding sweep's name follows its interval).
 import logging
 
 import sqlalchemy as sa
+from app.tasks.beat_signal import signal_beat_schedule_changed
 
 from app.tasks.public_demo_tasks import PUBLIC_DEMO_PURGE_TASK_NAME
 from app.tasks.security_event_tasks import SIGN_IN_IP_WIPE_TASK_NAME
@@ -91,10 +92,7 @@ def disable_off_allowlist() -> int:
                 {"allowed": sorted(DEMO_BEAT_TASKS)},
             ).rowcount
             if disabled:
-                conn.execute(sa.text(
-                    "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                    "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                ))
+                signal_beat_schedule_changed(conn)
     except Exception as exc:  # noqa: BLE001 - startup must not die on the beat tables
         log.warning("Could not disable main-only beat tasks: %s", exc)
         return 0

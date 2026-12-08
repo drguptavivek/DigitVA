@@ -80,8 +80,10 @@ Owner decisions waiting:
 
 1. Staging operations after the 2026-12-08 deploy, each a separate owner go,
    all in `docs/kb/staging-s3-operations-runbook.md`:
-   - release the 33 stuck KEM001MH0101 cases (`digitva-9ai6`): a per-form sync
-     of KEM001MH0101; the six-hourly sync will not release them;
+   - the SmartVA run archive sweep has never fired on staging (beat loaded
+     before it was seeded, `digitva-ns2y`): restart `minerva_celery_beat`
+     (owner approval pending in the Committer session) or deploy the ns2y
+     fix; then confirm the first tick refuses the unscrubbed runs;
    - `flask smartva scrub-runs --apply` (711 local inputs with sealed cells;
      until then the sweep refuses them as `unscrubbed`), then `--s3 --apply`
      for the 377 runs already archived; needs the owner's S3 bucket

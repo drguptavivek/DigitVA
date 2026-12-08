@@ -14,6 +14,7 @@ from types import SimpleNamespace
 log = logging.getLogger(__name__)
 
 import sqlalchemy as sa
+from app.tasks.beat_signal import signal_beat_schedule_changed
 from dateutil import parser
 from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user
@@ -6719,10 +6720,7 @@ def admin_sync_schedule():
                 WHERE name = :name
             """), {"sid": interval_id, "name": "ODK Sync — every 6 hours"})
 
-            conn.execute(sa.text(
-                "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                "VALUES (NOW()) ON CONFLICT DO NOTHING"
-            ))
+            signal_beat_schedule_changed(conn)
 
         log.info("Sync schedule updated to every %sh", hours)
         return jsonify({"interval_hours": hours})

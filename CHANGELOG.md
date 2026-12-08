@@ -5,6 +5,18 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-08
 
+- Beat now sees schedules seeded after it starts (`digitva-ns2y`): the 16
+  schedule-change signals go through `app/tasks/beat_signal.py`, which
+  upserts `celery_periodictaskchanged` id=1, the only row
+  sqlalchemy_celery_beat reads. The old inserts added sequence rows beat never
+  read, so the SmartVA run archive sweep seeded 5 s after beat loaded on
+  staging never fired. Old sequence rows left in place (harmless, no
+  migration).
+- Staging, owner go: the KEM001MH0101 backfill released the 33 complete
+  cases stuck in `attachment_sync_pending` (`digitva-9ai6`): 33 → 0,
+  `ready_for_coding` 175 → 208, no ODK downloads. The extra case selected as a
+  SmartVA gap is consent_refused and missing_in_odk, correctly unchanged;
+  the false gap count is `digitva-rkaf`.
 - Staging deploy of `60690f5c7` from `0a457becf` (owner go): migration
   `e7a2c4d9b1f3` at head, SmartVA run archive sweep seeded, web
   `expo-web-v2026.12.07.2` and APKs unchanged, `/health` 200, no log errors.

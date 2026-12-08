@@ -19,6 +19,7 @@ as the ODK sync and cleanup schedules do — see ``make_celery.py``.
 import logging
 
 import sqlalchemy as sa
+from app.tasks.beat_signal import signal_beat_schedule_changed
 from celery import shared_task
 
 log = logging.getLogger(__name__)
@@ -220,12 +221,7 @@ def seed_daily_crontab_task(schedule_name, task_name, hour, minute, label):
             else:
                 return
 
-            conn.execute(
-                sa.text(
-                    "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                    "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                )
-            )
+            signal_beat_schedule_changed(conn)
 
         log.info("%s beat schedule seeded: daily at %02d:%02d UTC.", label, hour, minute)
     except Exception as e:

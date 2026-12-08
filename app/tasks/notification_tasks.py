@@ -8,6 +8,7 @@ somewhere to call it from, with the same seeding pattern as
 import logging
 
 import sqlalchemy as sa
+from app.tasks.beat_signal import signal_beat_schedule_changed
 from celery import shared_task
 
 log = logging.getLogger(__name__)
@@ -80,12 +81,7 @@ def ensure_notification_purge_scheduled():
                         "schedule_id": interval_id,
                     },
                 )
-                conn.execute(
-                    sa.text(
-                        "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                        "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                    )
-                )
+                signal_beat_schedule_changed(conn)
         log.info("Notification purge beat schedule seeded: daily.")
     except Exception as e:
         log.warning("Could not seed notification purge schedule: %s", e)

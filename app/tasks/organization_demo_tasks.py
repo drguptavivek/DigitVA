@@ -8,6 +8,7 @@ row, so importing Celery never seeds or resets a project.
 import logging
 
 import sqlalchemy as sa
+from app.tasks.beat_signal import signal_beat_schedule_changed
 from celery import shared_task
 from flask import current_app
 
@@ -117,12 +118,7 @@ def _seed_weekly_crontab():
                     },
                 )
 
-            conn.execute(
-                sa.text(
-                    "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                    "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                )
-            )
+            signal_beat_schedule_changed(conn)
         log.info("Synthetic organization demo reset schedule seeded: Sunday 23:00 IST.")
         return True
     except Exception as exc:  # noqa: BLE001 - beat startup must remain available
@@ -144,11 +140,6 @@ def _disable_existing_schedule():
                 {"name": WEEKLY_DEMO_SCHEDULE_NAME},
             ).rowcount
             if changed:
-                conn.execute(
-                    sa.text(
-                        "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                        "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                    )
-                )
+                signal_beat_schedule_changed(conn)
     except Exception as exc:  # noqa: BLE001 - no configured schedule is safe
         log.warning("Could not disable synthetic organization demo schedule: %s", exc)

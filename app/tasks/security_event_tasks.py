@@ -9,6 +9,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
+from app.tasks.beat_signal import signal_beat_schedule_changed
 from celery import shared_task
 
 log = logging.getLogger(__name__)
@@ -108,12 +109,7 @@ def ensure_sign_in_ip_wipe_scheduled():
                         "schedule_id": interval_id,
                     },
                 )
-                conn.execute(
-                    sa.text(
-                        "INSERT INTO public.celery_periodictaskchanged (last_update) "
-                        "VALUES (NOW()) ON CONFLICT DO NOTHING"
-                    )
-                )
+                signal_beat_schedule_changed(conn)
         log.info("Sign-in IP wipe beat schedule seeded: daily.")
     except Exception as e:
         log.warning("Could not seed sign-in IP wipe schedule: %s", e)

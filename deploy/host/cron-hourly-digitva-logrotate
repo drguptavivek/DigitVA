@@ -1,0 +1,5 @@
+#!/bin/sh
+# Hourly pass over the DigitVA container logs only, so maxsize applies
+# within the hour (Ubuntu's own logrotate run is daily). Installed as
+# /etc/cron.hourly/digitva-logrotate (docs/policy/server-log-retention.md).
+exec /usr/sbin/logrotate /etc/logrotate.d/digitva

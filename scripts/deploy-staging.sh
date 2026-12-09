@@ -49,7 +49,7 @@ test "$(docker inspect -f '{{.State.Health.Status}}' minerva_app)" = healthy
 grep -qx 'DIGITVA_ANDROID_APK_DIR=/app/private/android-hosted' .env
 test "$(grep -v '^DIGITVA_IMAGE_TAG=' .env | sha256sum | cut -d' ' -f1)" = "$ENV_REST" || { echo ".env settings changed during deployment" >&2; exit 1; }
 sha256sum -c "$APK_MANIFEST"
-echo "DEPLOY_STAGING_OK previous_commit=$PREVIOUS_COMMIT previous_tag=$PREVIOUS_TAG rollback='sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh $PREVIOUS_TAG'"
+echo "DEPLOY_STAGING_OK previous_commit=$PREVIOUS_COMMIT previous_tag=$PREVIOUS_TAG logship=$(systemctl is-active digitva-logship) rollback='sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh $PREVIOUS_TAG'"
 REMOTE
 )
 

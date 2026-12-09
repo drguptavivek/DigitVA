@@ -3,7 +3,7 @@ title: Split Production Deploy Runbook
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-30
+last_updated: 2026-12-10
 ---
 
 # Split Production Deploy Runbook
@@ -255,9 +255,10 @@ stops if the dump is not a success or the checkout has local changes, runs
 `git checkout --detach <sha>` (the checkout is bind-mounted into the app,
 worker and beat, so code and image must be the same commit), updates the
 submodule, writes `DIGITVA_IMAGE_TAG=<sha>` to `.env`, runs `make prod-pull`
-(`compose pull` and `up -d --no-build`; no builder, no build cache), waits for
-`minerva_app` to be healthy, checks `flask db current` equals `flask db heads`,
-prints disk use, and removes images other than this sha and the previous one.
+(`compose pull` and `up -d --no-build`, then the host log shipping, see
+"Container logs" below; no builder, no build cache), waits for `minerva_app` to be
+healthy, checks `flask db current` equals `flask db heads`, prints disk use,
+and removes images other than this sha and the previous one.
 The app container runs `flask db upgrade` before gunicorn starts; the worker
 and beat wait for the app to be healthy. First deploy on a host: do the
 one-time GHCR login in "Registry access" below; the script sets
@@ -371,6 +372,206 @@ The first `Server images` run creates the package private and links it to the
 repository (`org.opencontainers.image.source`). Create the GitHub environment
 `server-images` (Settings, Environments) with required reviewers and the
 allowed branch (`main`) and tag (`server-v*`) before the first run.
+
+## Container logs
+
+Policy: [Server Container Log Retention](../policy/server-log-retention.md)
+(180 days, nothing dropped, `/data/logs/digitva`, `root:adm` 2750
+directory, `root:adm` 0640 files; the setgid directory gives new files the
+`adm` group without a `chown`, which neither the unit nor Ubuntu's rsyslogd
+AppArmor profile allows).
+
+How it is wired:
+
+- Containers keep Docker's `json-file` driver. `docker-compose.images.yml`
+  (servers only; dev never lists it) gives every service the same
+  `x-server-logging` options: `tag` = the compose service name, written into
+  each JSON line as `attrs.tag`, and `max-size: 50m`, `max-file: "5"` per
+  container. Nothing about how containers start depends on the shipping.
+  The app image sets `PYTHONUNBUFFERED=1` (print output is not held in a
+  block buffer that a crash loses) and `PYTHONFAULTHANDLER=1` (a segfault
+  or abort writes the Python traceback to stderr). Gunicorn's access and
+  error logs go to stdout/stderr (`boot.sh`, `boot-public-doris.sh`).
+- `digitva-logship.service` runs a second `rsyslogd` with
+  `deploy/host/rsyslog-digitva.conf` (installed as
+  `/etc/rsyslog.d/digitva/rsyslog.conf`, outside the system rsyslog's
+  `*.conf` include). It is separate because Ubuntu's own rsyslogd drops to
+  the `syslog` user, and Docker's container directories are root-only
+  (0710). It runs as root but with no capability at all
+  (`CapabilityBoundingSet=`): root owns everything it touches. The unit
+  also sets `ProtectSystem=strict` with write access only to
+  `/data/logs/digitva` and `/var/lib/digitva-logship`, read-only
+  `/data/docker/containers`, `ProtectHome`, `PrivateTmp`, `PrivateNetwork`
+  and `NoNewPrivileges`. Ubuntu's rsyslogd AppArmor profile confines it too
+  (the installer prints its label from `/proc/<pid>/attr/current`).
+- What it does: `imfile` follows `/data/docker/containers/*/*-json.log`
+  (new containers are picked up on their own), `mmjsonparse` reads `log`,
+  `stream`, `time` and `attrs.tag`, and each line is written as
+  `<time> <stream> <message>` to `/data/logs/digitva/<tag>.log`. Control
+  characters are written as `#nnn`. Docker splits an entry longer than
+  16 KB; each part is its own line, and a part that does not end the entry
+  ends in ` [cont]`. A tag that is not a plain name (letters, digits, `_`,
+  `-`) or a line that is not JSON goes to `other.log`, with the source file
+  (container id) in the line, so a tag can never name a path.
+- Public demo: containers with no tag (the demo stack,
+  `docker-compose.demo.yml`) go to `demo.log`, each line with its source
+  file. This includes the demo ingress access log with visitor IP addresses
+  (owner decision 2026-12-10). One marked line in the config, `# DEMO
+  SWITCH`, decides it; replacing it with `stop  # DEMO SWITCH` drops them.
+- Nothing buffered or dropped: the main queue is `Direct`, so imfile hands
+  each line to the file before it reads the next, and it saves its offset
+  after every line (`persistStateAfterSubmission`) in
+  `/var/lib/digitva-logship`. There is no rate limit and no sampling. A
+  `kill -9` or power cut therefore repeats lines, never skips them; when
+  the kill lands while the offset file is being rewritten, imfile cannot
+  read it ("error reading state file" in the journal) and re-reads that
+  container's current file from its start (up to 50 MB of repeats).
+  rsyslogd's own messages go to the journal (`journalctl -u
+  digitva-logship`); nothing goes to `/var/log/syslog`.
+- Gaps (lines lost, not repeated):
+  - a deploy removes a container and Docker deletes its log file; lines
+    written in the final moment and not yet read are lost (in the
+    container test, lines written and removed within the same second were
+    all shipped, but this is not guaranteed);
+  - if Docker rotates a file while digitva-logship is down, the unread end
+    of the renamed `<id>-json.log.1` is not shipped: on restart imfile
+    follows the new `<id>-json.log`. The pattern is not widened to the
+    renamed files, which would ship every line twice;
+  - rsyslog 8.2312 keys its saved offset by inode plus a hash of the
+    file's first 512 bytes, but a file still shorter than that is keyed by
+    inode alone, and the offset file is not deleted when Docker removes the
+    container (seen in the container test both with digitva-logship
+    running and stopped). If a new container's log then reuses that inode,
+    imfile starts it at the old offset and skips up to its first 511 bytes.
+    `sweep-logship-state.sh` (`/usr/local/lib/digitva-logship/sweep-state.sh`,
+    `ExecStartPre` of the unit, same sandbox) deletes every offset file
+    whose recorded path is gone or now has another inode, and never one of
+    a live file, so a start or restart never applies an orphan.
+    The deploy path has no such gap. Old containers are removed (step 5 of
+    `deploy-server.sh`, and inside `up -d` for every recreated service)
+    while digitva-logship runs, so their last lines are read. After
+    `up -d`, `make prod-pull` runs the installer with `--reread-since
+    <time just before up -d>`: it stops digitva-logship, deletes the
+    offsets of every container created since then plus all orphans, and
+    starts it again, so each new log is read from byte 0. A new log opened
+    at an orphan's offset during `up -d` is thus read again in full: its
+    first lines may appear twice, none is missing. The stop lasts a second
+    or two, with no container removed meanwhile; lines written then are
+    read on start. Left: a manual `docker compose up -d` that recreates a
+    container outside a deploy. Stop digitva-logship before such a manual
+    recreate and start it after (`sudo systemctl stop digitva-logship`,
+    the `up -d`, `sudo systemctl start digitva-logship`). The harness
+    reproduces the orphan and checks the sweep and the deploy's re-read.
+- Install: `make prod-pull` runs `sudo -n scripts/install-host-logging.sh
+  --reread-since <time>` after `up -d` (`make host-logging` runs it without
+  the option); a failure prints a warning and does not fail the deploy. The script is idempotent. It checks
+  that Docker's root is `/data/docker`, then installs `deploy/host/`: the
+  two logrotate files (checked with `logrotate -d` from a copy outside
+  `/etc/logrotate.d`), the hourly cron job, the state sweep,
+  the AppArmor addition `/etc/apparmor.d/rsyslog.d/digitva` (read-only on
+  the container logs, write on `/data/logs/digitva` and the state
+  directory; restored on a reload failure), the rsyslog config (checked
+  with `rsyslogd -N1` before it replaces the installed one) and the
+  systemd unit. A rejected file is not installed and the previous one keeps
+  running. The service restarts only when one of them changed. It then
+  fails (exit 1, a deploy warning) unless a file in `/data/logs/digitva`
+  was written in the last 2 minutes and imfile state files exist.
+  `scripts/deploy-staging.sh` prints `logship=<active|inactive|failed>` on
+  its `DEPLOY_STAGING_OK` line.
+- First rollout: the first deploy with the logging options recreates every
+  service, the ingress, both Redis instances and the bundled database
+  included. Recreating Redis loses Celery tasks waiting in its queues, so
+  check the Celery queues are empty first. Docker's copy of the old logs
+  goes with the old containers. That deploy runs the previous
+  `deploy-server.sh` (the wrapper starts it before the checkout), but
+  `make prod-pull` already comes from the new commit, so the install
+  happens in that deploy. Rolling back to a commit before this recreates
+  the containers without the tag, so their lines go to `demo.log` until the
+  next deploy with it.
+
+Read the logs on the host:
+
+```bash
+sudo ls -l /data/logs/digitva/
+sudo tail -f /data/logs/digitva/minerva_app_service.log
+sudo zgrep -h "Traceback" /data/logs/digitva/minerva_celery_worker.log-*.gz
+systemctl status digitva-logship      # is the shipping running
+sudo grep -i "killed process" /var/log/kern.log*   # kernel OOM kills (zgrep for .gz)
+```
+
+`docker logs` / `$DC logs` work as before, on Docker's copy, until the
+container is recreated.
+
+Rotation: `/etc/logrotate.d/digitva`, run daily by Ubuntu's
+`logrotate.timer` and hourly by `/etc/cron.hourly/digitva-logrotate`.
+Daily, or on the hourly run once a file passes 50 MB (`maxsize`), so a
+crash loop's output is rotated and gzipped within the hour. Suffix
+`-YYYYMMDD-<epoch>`; gzip from the second rotation on (`delaycompress`, so
+lines rsyslog writes before the HUP reaches it are not lost). Deletion is by
+age only: `maxage 180`, with `rotate 10000` above the most rotations 180
+days can produce, so there is no count or size cap. Empty files rotate too,
+so a service that stopped logging still ages out without a separate sweep.
+After rotating, logrotate sends `digitva-logship` a HUP so it reopens its
+files. The installer also puts `deploy/host/logrotate-rsyslog` in place
+of Ubuntu's `/etc/logrotate.d/rsyslog`: `/var/log/syslog` and
+`/var/log/kern.log` are kept 26 weeks (180 days), so OOM-kill records are
+kept; the other system logs keep Ubuntu's 4 weeks. Ubuntu's file is
+diverted, not overwritten: `dpkg-divert --local --rename --divert
+/etc/logrotate.d/rsyslog.disabled --add /etc/logrotate.d/rsyslog`, so a
+rsyslog package upgrade writes its copy to `rsyslog.disabled` (which
+logrotate skips) and raises no conffile prompt that would hold back
+unattended upgrades. The divert target is not `rsyslog.distrib`: logrotate
+reads that name and fails with duplicate entries.
+
+Before the first install on a host, compare the host's stock file with
+ours and carry over anything the host added:
+
+```bash
+diff /etc/logrotate.d/rsyslog deploy/host/logrotate-rsyslog
+```
+
+Roll back to Ubuntu's file:
+
+```bash
+sudo rm /etc/logrotate.d/rsyslog
+sudo dpkg-divert --rename --remove /etc/logrotate.d/rsyslog   # puts rsyslog.disabled back
+```
+
+The next `make host-logging` installs ours again; to keep Ubuntu's, remove
+that block from `scripts/install-host-logging.sh` in a commit.
+
+Disk budget: `/data` holds Docker's root and these logs; 11 GB free on
+2026-12-10. All containers together log about 14 MB/day, so 180 days is
+about 2.5 GB uncompressed and a few hundred MB gzipped. Docker's own copies
+are capped at 5 x 50 MB per server container (before this change they were
+unbounded until a recreate). Nothing caps the shipped files: a long crash
+loop grows `/data/logs/digitva` until someone acts, which is the owner's
+choice ("need to have all logs"). `/data` free space is in the deploy's
+disk report.
+
+Turn the shipping off (containers are unaffected either way):
+
+```bash
+sudo systemctl disable --now digitva-logship
+```
+
+The next deploy's `make host-logging` enables and starts it again; to keep
+it off, remove the `@$(MAKE) --no-print-directory host-logging` line from
+`prod-pull` in a commit. Files already in `/data/logs/digitva` stay until
+logrotate ages them out.
+
+Testing a change to `deploy/host/`: rsyslogd is not in the app image, so
+`tests/test_server_container_logs.py` checks only the structure. Run
+`bash deploy/host/tests/rsyslog-harness.sh` (needs Docker): it installs the
+real rsyslog in a throwaway `ubuntu:24.04` container, runs rsyslogd with
+no capabilities and checks validation, rotation, new and removed
+containers, path traversal, the demo switch both ways, split entries, a
+clean restart, `kill -9` mid-stream, a 100k-line burst, logrotate with
+HUP, and the inode-reuse orphan with and without the state sweep; exit 0
+means all PASS. AppArmor and the systemd sandbox are not
+enforced inside a container, so after the first install check
+`sudo journalctl -k | grep DENIED` and `journalctl -u digitva-logship` on
+the host.
 
 ## Notes
 

@@ -26,7 +26,7 @@ COMPOSE_HMR = docker compose -f docker-compose.yml -f docker-compose.override.ym
 
 .PHONY: dev dev-build dev-rebuild dev-down dev-restart \
         dev-hmr dev-hmr-stop \
-        prod prod-build prod-rebuild prod-down prod-pull prod-rollback \
+        prod prod-build prod-rebuild prod-down prod-pull prod-rollback host-logging \
         logs logs-app ps shell \
         migrate db-head test test-parallel test-projects \
         restart-celery backup-db ensure-secrets ensure-secrets-prod help collect-plus-local
@@ -190,9 +190,25 @@ prod: ensure-secrets-prod
 
 # Servers deploy with scripts/deploy-server.sh -> prod-pull. No build, no
 # build cache. Rollback re-runs the same script on an older sha.
+# After `up -d` (old containers were removed while the log shipping ran, so
+# their last lines were read), host-logging restarts the shipping and reads
+# every container this `up -d` created from byte 0, so none starts at an
+# offset a removed container left (docs/current-state/split-production-deploy.md,
+# "Container logs"). A failed `up -d` still fails the target. `date -d` is GNU
+# date: prod-pull runs only on the Ubuntu servers, not on macOS.
 prod-pull: ensure-secrets-prod
 	$(COMPOSE_PROD_IMAGES) pull
-	$(COMPOSE_PROD_IMAGES) up -d --no-build
+	since=$$(date -u -d '-5 sec' +%Y-%m-%dT%H:%M:%S) && \
+	$(COMPOSE_PROD_IMAGES) up -d --no-build && \
+	{ $(HOST_LOGGING) --reread-since "$$since" || echo "$(HOST_LOGGING_WARNING)" >&2; }
+
+# Host side of the container logs (docs/policy/server-log-retention.md): an
+# rsyslog that tails the containers' json-file logs. Never fails the deploy;
+# a failure stops only the shipping.
+HOST_LOGGING = sudo -n bash scripts/install-host-logging.sh
+HOST_LOGGING_WARNING = WARNING: host log shipping setup failed (scripts/install-host-logging.sh); containers are unaffected
+host-logging:
+	@$(HOST_LOGGING) || echo "$(HOST_LOGGING_WARNING)" >&2
 
 prod-rollback:
 	@test -n "$(TAG)" || { echo "usage: make prod-rollback TAG=<full git sha>" >&2; exit 1; }

@@ -5,6 +5,34 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- Server container logs now survive deploys (`digitva-uxpuj`, owner choice
+  "a simple log shipping with rsyslog"; "need to have all logs"). Containers
+  stay on Docker's `json-file` driver; `docker-compose.images.yml` tags each
+  line with its compose service and caps each container at 5 x 50 MB. A
+  second rsyslogd on the host (`digitva-logship.service`: root with no
+  capabilities, `ProtectSystem=strict`, AppArmor-confined; Ubuntu's own
+  rsyslogd runs as `syslog` and cannot read Docker's root-only container
+  directories) tails the files with imfile into
+  `/data/logs/digitva/<service>.log` (`root:adm` 0640). No in-memory queue
+  and an offset saved after every line, so a crash repeats lines rather than
+  skipping them. Kept 180 days by age only, rotated daily and hourly past
+  50 MB; untagged demo-stack lines, visitor IPs included, go to `demo.log`
+  (owner 2026-12-10, one marked switch). The host's syslog and kern.log are
+  kept 180 days for OOM-kill records. `make prod-pull` installs it after
+  `up -d` and never fails on it; `deploy-staging.sh` prints `logship=`. The
+  app image sets `PYTHONUNBUFFERED=1` and `PYTHONFAULTHANDLER=1`
+  (`digitva-32yww`). Known gaps: lines written just before a container is
+  removed, and a file Docker rotates while the shipping is down. rsyslog
+  8.2312 can start a new log that reuses the inode of a removed short log
+  at the old offset; a sweep at every start drops such orphan offsets, and
+  `make prod-pull` restarts the shipping after `up -d` and reads every new
+  container's log from byte 0 (repeats, no gap), so only a manual recreate
+  outside a deploy keeps that corner.
+  Ubuntu's `/etc/logrotate.d/rsyslog` is diverted with `dpkg-divert`, not
+  overwritten. Container test: `deploy/host/tests/rsyslog-harness.sh`,
+  last run "ALL PASS (31 checks)". Not yet on staging (owner
+  go). Policy `docs/policy/server-log-retention.md`; runbook
+  `docs/current-state/split-production-deploy.md#container-logs`.
 - Attachment sync no longer lazy-loads expired ORM state from worker
   threads: `va_odk_sync_form_attachments` reloads `va_form` and builds the
   first client in the calling thread after its rollback, fixing "session is

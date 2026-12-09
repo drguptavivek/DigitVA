@@ -187,6 +187,10 @@ COPY . .
 RUN chmod +x boot.sh boot-public-doris.sh scripts/wait-for-celery-beat-db.sh
 
 ENV FLASK_APP=run.py
+# print() output reaches docker logs (and the host log shipping) at once
+# rather than in blocks lost on a crash, and a segfault or abort writes the
+# Python traceback to stderr (digitva-32yww).
+ENV PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1
 ENV PATH="/app/.venv/bin:${PATH}"
 
 # SmartVA charts are debug-only (SMARTVA_CHARTS); when on, matplotlib's font

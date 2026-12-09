@@ -3,7 +3,7 @@ title: Runtime And Operations
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-08
+last_updated: 2026-12-10
 ---
 
 # Runtime And Operations
@@ -947,6 +947,22 @@ Current log outputs:
 - `logs/doris_calls.log` (only with `DORIS_CALL_LOG=1`; daily rotation, 7 files; see `docs/current-state/doris-cod-workflow.md`)
 
 All log files rotate every 6 hours, each rotated file is gzipped (`<name>.log.<UTC timestamp>.gz`), and 840 rotated files (210 days) are kept before the oldest is deleted (`LOG_BACKUP_COUNT` in `app/logging/va_logger.py`). Database audit records are kept permanently.
+
+### Container logs on servers
+
+On staging and production every container keeps Docker's `json-file` logs,
+tagged with its compose service and capped at 5 x 50 MB
+(`docker-compose.images.yml`). A host rsyslog (`digitva-logship.service`,
+`deploy/host/`, installed by `scripts/install-host-logging.sh` from
+`make prod-pull`) tails those files into
+`/data/logs/digitva/<compose service>.log` and keeps them 180 days, so they
+survive deploys, with nothing buffered or dropped; the public demo stack's
+untagged lines go to `demo.log`. The app image sets `PYTHONUNBUFFERED=1`
+and `PYTHONFAULTHANDLER=1`, so print output and hard-crash tracebacks reach
+these logs. Dev is unchanged. Policy:
+[Server Container Log Retention](../policy/server-log-retention.md); how to
+read, rotate and turn off:
+[Split Production Deploy Runbook](split-production-deploy.md#container-logs).
 
 ### Slow request log
 

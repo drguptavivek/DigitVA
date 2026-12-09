@@ -1,0 +1,34 @@
+# DigitVA container logs (docs/policy/server-log-retention.md): a second
+# rsyslogd, as root, that tails Docker's json-file logs. Containers do not
+# depend on it; if it stops, only the shipping stops. Installed as
+# /etc/systemd/system/digitva-logship.service.
+#
+# Root only for file ownership: the container logs and both writable
+# directories are root-owned, so it needs no capability at all, and the
+# sandbox leaves it one writable directory plus its state.
+[Unit]
+Description=DigitVA container log shipping (rsyslog imfile)
+RequiresMountsFor=/data/docker/containers /data/logs/digitva
+
+[Service]
+Type=notify
+# Drops imfile offsets of removed containers before rsyslogd reads them
+# (deploy/host/sweep-logship-state.sh).
+ExecStartPre=-/usr/local/lib/digitva-logship/sweep-state.sh
+ExecStart=/usr/sbin/rsyslogd -n -iNONE -f /etc/rsyslog.d/digitva/rsyslog.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=10
+StandardOutput=null
+StandardError=journal
+ProtectSystem=strict
+ReadWritePaths=/data/logs/digitva /var/lib/digitva-logship
+ReadOnlyPaths=/data/docker/containers
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

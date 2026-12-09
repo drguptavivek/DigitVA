@@ -14,15 +14,42 @@ x-server-image: &server-image
   build: !reset null
   pull_policy: missing
 
+# Every server container keeps Docker's json-file driver; these options only
+# tag each line with its compose service (attrs.tag) and cap the files. The
+# host's digitva-logship rsyslog tails them into /data/logs/digitva/<tag>.log
+# for 180 days (docs/policy/server-log-retention.md). 5 x 50 MB per container
+# is far more than rsyslog ever lags behind, so rotation cannot outrun it.
+x-server-logging: &server-logging
+  driver: json-file
+  options:
+    tag: '{{index .ContainerLabels "com.docker.compose.service"}}'
+    max-size: 50m
+    max-file: "5"
+
 services:
   minerva_app_service:
     <<: *server-image
+    logging: *server-logging
     environment:
       DIGITVA_BUILD_REVISION: ${DIGITVA_IMAGE_TAG:?set DIGITVA_IMAGE_TAG to the git sha of a server-images build}
-  minerva_celery_worker: *server-image
-  minerva_jobs_worker: *server-image
-  minerva_celery_beat: *server-image
-  doris_public_service: *server-image
+  minerva_celery_worker:
+    <<: *server-image
+    logging: *server-logging
+  minerva_jobs_worker:
+    <<: *server-image
+    logging: *server-logging
+  minerva_celery_beat:
+    <<: *server-image
+    logging: *server-logging
+  doris_public_service:
+    <<: *server-image
+    logging: *server-logging
+  icd_api_service: {logging: *server-logging}
+  icd_api_rust_service: {logging: *server-logging}
+  digitva_ingress: {logging: *server-logging}
+  minerva_redis_service: {logging: *server-logging}
+  minerva_icd_cache_redis_service: {logging: *server-logging}
   # Servers always set TYPESENSE_API_KEY, so a clean exit at host shutdown must
   # not leave search down after a reboot (base on-failure:5 guards keyless dev).
-  minerva_typesense_service: {restart: always}
+  minerva_typesense_service: {logging: *server-logging, restart: always}
+  minerva_db_service: {logging: *server-logging}

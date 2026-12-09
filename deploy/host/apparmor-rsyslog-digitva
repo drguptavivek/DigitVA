@@ -1,0 +1,15 @@
+# DigitVA container logs: Ubuntu's rsyslogd profile allows /var/log only. It
+# includes /etc/apparmor.d/rsyslog.d/, and it confines digitva-logship.service
+# (same binary) and the system rsyslog alike. Read-only on Docker's json-file
+# logs, write on the DigitVA log directory. Installed as
+# /etc/apparmor.d/rsyslog.d/digitva.
+/data/docker/containers/ r,
+/data/docker/containers/*/ r,
+/data/docker/containers/*/*-json.log r,
+/data/logs/digitva/ r,
+/data/logs/digitva/** rw,
+# imfile state (read offsets). Not under /var/spool/rsyslog, which is
+# syslog-owned 0700: digitva-logship runs as root with no capabilities, so
+# it can only enter directories root owns.
+/var/lib/digitva-logship/ r,
+/var/lib/digitva-logship/** rwk,

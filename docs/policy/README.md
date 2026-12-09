@@ -3,7 +3,7 @@ title: Policy Docs
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-12-10
 ---
 
 # Policy Docs
@@ -47,6 +47,7 @@ Current policy docs:
 - [Login Passwords and Passkeys](authentication-factors.md) — password/passkey web sign-in, native local unlock, and audited passkey reset
 - [Request Method Abuse Control Policy](request-method-abuse-control.md)
 - [Site Maintenance Mode Policy](site-maintenance-mode.md)
+- [Server Container Log Retention](server-log-retention.md) — container logs copied from json-file to the app host by rsyslog, 180 days, public-demo visitor IPs included, `root:adm` 0640
 - [UI String Corrections Policy](ui-strings.md) — admin corrections to Expo UI strings, served without a new build
 - [VA Cause Definitions](va-cause-definitions.md) — WHO VA codes and definitions in the database, admin rich-text editing, coder lookup
 - [Sync Dashboard Operations Policy](sync-dashboard-operations.md)

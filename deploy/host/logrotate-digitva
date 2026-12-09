@@ -1,0 +1,27 @@
+# DigitVA container logs: 180 days (docs/policy/server-log-retention.md).
+# Installed as /etc/logrotate.d/digitva. Ubuntu's logrotate.timer runs it
+# daily and /etc/cron.hourly/digitva-logrotate hourly, so a file past
+# maxsize (a crash loop) is rotated and gzipped within the hour.
+# Deletion is by age only (maxage 180): rotate is set far above the at most
+# 24 x 180 rotations a file can have in 180 days, so no count cap applies.
+# Empty files rotate too (no notifempty): logrotate applies maxage only to a
+# log it rotates, so a service that stopped logging still ages out.
+# delaycompress: rsyslog may write a few more lines to the renamed file
+# before the HUP reaches it; those are compressed on the next rotation.
+# The directory is root:adm 2750, so logrotate needs no `su`.
+/data/logs/digitva/*.log {
+	daily
+	maxsize 50M
+	rotate 10000
+	maxage 180
+	dateext
+	dateformat -%Y%m%d-%s
+	compress
+	delaycompress
+	missingok
+	create 0640 root adm
+	sharedscripts
+	postrotate
+		systemctl kill -s HUP digitva-logship.service 2>/dev/null || true
+	endscript
+}

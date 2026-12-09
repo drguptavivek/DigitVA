@@ -3,7 +3,7 @@ title: Privacy Policy, Contact Us, and Consent and Data Requests Pages
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-20
+last_updated: 2026-12-10
 ---
 
 # Privacy policy, contact us, and consent and data requests pages
@@ -123,7 +123,11 @@ placeholder. The owner's personal email is never hardcoded.
 6. **Deletion request response time** (days to complete after a verified request).
 7. **De-linking rule:** whether deleting a coder or interviewer account
    anonymises their authorship on records and audit entries, or keeps it.
-8. **Audit-log and backup retention periods.**
+8. **Audit-log and backup retention periods.** Server container logs are
+   decided (owner, 2026-12-10, [server-log-retention.md](server-log-retention.md)):
+   kept 180 days on the app host, including the public demo's access logs,
+   which contain visitor IP addresses, kept for security and abuse
+   investigation. Audit-log and backup periods remain open.
 9. **Data Protection Officer / Board of India complaint contact** wording.
 10. Legal review of the whole text.
 

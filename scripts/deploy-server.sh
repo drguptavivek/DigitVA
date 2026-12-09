@@ -8,7 +8,8 @@
 # Nothing is built here (docs/policy/server-builds.md). Steps: image exists in
 # the registry; verified DB dump; checkout the sha (compose/config and the
 # bind-mounted code must match the image); pin DIGITVA_IMAGE_TAG in .env;
-# make prod-pull; wait healthy; migrations at head; disk report; prune old
+# make prod-pull (then host log shipping, docs/policy/server-log-retention.md);
+# wait healthy; migrations at head; disk report; prune old
 # images keeping this tag and the previous one. The ingress shows the
 # maintenance page from just before the pull until migrations are at head
 # (flag file below, docs/current-state/split-production-deploy.md).
@@ -95,7 +96,7 @@ rm -f "$MAINT_FLAG"
 echo "maintenance page off"
 
 echo "== 8. disk"
-df -h / /var/lib/docker 2>/dev/null || df -h /
+df -h / /data 2>/dev/null || df -h /   # Docker root and /data/logs live on /data
 docker system df
 
 echo "== 9. prune old images (keep $TAG and ${PREV_TAG:-none})"

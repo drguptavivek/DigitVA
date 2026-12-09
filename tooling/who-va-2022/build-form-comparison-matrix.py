@@ -16,7 +16,7 @@ from openpyxl.utils import get_column_letter
 ROOT = Path(__file__).resolve().parents[2]
 web = json.loads((ROOT / "app/data/who-va-2022.composed.json").read_text())
 sources = {
-    "WHO2026": {"path": "vendor/who-va-2022/2022whova_xls_form_for_odk_multilingual.xlsx"},
+    "WHO2026": {"path": "vendor/who-va-2022/WHOVA2022_XLS_form_for_ODK_nov2026.xlsx"},
     "ICMR ND01": {"path": "docs/kb/WHO_VA_2022_Docs/ND01_ICMRVA_WHOVA2022.xlsx"},
     **{
         "UNSW " + n: {"path": f"docs/kb/WHO_VA_2022_Docs/{n}_DS_WHOVA2022.xlsx"}
@@ -200,7 +200,7 @@ for r in [
     ],
     [
         "Dates",
-        "WHO2026 is instrument V2.0 version2026081401. Project files have older settings versions; workbook comparison does not certify current Central deployment.",
+        "WHO2026 is instrument V2.0 version 2026111301 (November 2026 release). Project files have older settings versions; workbook comparison does not certify current Central deployment.",
     ],
     [
         "Sources",
@@ -305,7 +305,7 @@ out.parent.mkdir(parents=True, exist_ok=True)
 wb.save(out)
 # Full field presence/rule table for Help, escaped before being included as static HTML.
 parts = [
-    '<p class="small text-muted">WHO instrument V2.0, revision 2026081401. Optional extension fields depend on project settings. Blank question relevance still inherits its group gates. NC01 source workbook is unavailable.</p>',
+    '<p class="small text-muted">WHO instrument V2.0, revision 2026111301. Optional extension fields depend on project settings. Blank question relevance still inherits its group gates. NC01 source workbook is unavailable.</p>',
     f'<details><summary>Show the complete field matrix ({len(rows)} fields and groups)</summary><div class="table-responsive"><table class="table table-sm table-bordered align-middle small"><thead><tr>',
 ]
 parts += ['<th scope="col">' + html.escape(h) + "</th>" for h in headers]

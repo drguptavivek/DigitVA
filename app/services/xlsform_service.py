@@ -75,7 +75,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 #: dependency on ``docs/kb``, though: ``export_translations`` reads the V1.1
 #: reference workbook there (``instrument_translation_service.REFERENCE_WORKBOOK``),
 #: and works because docker-compose bind-mounts the working tree at ``/app``.
-REFERENCE_WORKBOOK = REPO_ROOT / "vendor/who-va-2022/2022whova_xls_form_for_odk_multilingual.xlsx"
+REFERENCE_WORKBOOK = REPO_ROOT / "vendor/who-va-2022/WHOVA2022_XLS_form_for_ODK_nov2026.xlsx"
 SPEC_DIR = REPO_ROOT / "resource/xlsform_extensions"
 #: Written by ``tooling/who-va-2022/build-odk-doris-rows.mjs`` (same block schema).
 DORIS_SPEC = REPO_ROOT / "vendor/who-va-2022/src/generated/odk-doris-support-rows.json"

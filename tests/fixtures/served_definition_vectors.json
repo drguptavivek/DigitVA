@@ -1,6 +1,6 @@
 {
  "rule": "app/services/served_form_service.py served_definition: filter_definition over the enabled extensions that are composed-file tags, top-level extensions sorted, then json.dumps(ensure_ascii=False, separators=(',', ':'), sort_keys=True) UTF-8; sha256 of those bytes.",
- "version": "2026081401-56d5cad0da",
+ "version": "2026111301-7fb12ea9f6",
  "cases": [
   {
    "name": "none",
@@ -9,8 +9,8 @@
     "intake_screen"
    ],
    "extensions": [],
-   "sha256": "5939fb536e74b2b22f42645bc767a2385184ab914766093a87ab5db2fe09cdb3",
-   "bytes": 600241
+   "sha256": "db9bc0833655787c2aa8fcd51272520210f7b2ba2578d334be0c1ba3ae56c951",
+   "bytes": 599971
   },
   {
    "name": "single_module",
@@ -20,8 +20,8 @@
    "extensions": [
     "social_autopsy"
    ],
-   "sha256": "366bc01b48f6475facb0e5a8c18f9380f832ac589604395a9770ae1dd2679b2b",
-   "bytes": 632227
+   "sha256": "8dd6d91d638f0381d513419b69fb0ba752c324fe077f29ceb6e2ff5671272452",
+   "bytes": 631957
   },
   {
    "name": "typical_project",
@@ -41,8 +41,8 @@
     "medical_records",
     "narration_language"
    ],
-   "sha256": "eb8ac1b5ca65a09c607c5232f0a7296dc21576afa44e9e956ac4d1948b54c109",
-   "bytes": 626488
+   "sha256": "ab6963030c3c1c9ed8f09020bf692a617f3fa7365606a0b882bf15841695a52d",
+   "bytes": 626218
   },
   {
    "name": "all",
@@ -66,8 +66,8 @@
     "narration_language",
     "social_autopsy"
    ],
-   "sha256": "fcbc4e33a29e2749465d56b03552aaf212b079cc1e8d21f1ab1bd8d8292bc6de",
-   "bytes": 682535
+   "sha256": "0c7c71f0809b713ba55f20643450a05841874bc6023f5f6056d70971dc96e355",
+   "bytes": 682265
   }
  ]
 }

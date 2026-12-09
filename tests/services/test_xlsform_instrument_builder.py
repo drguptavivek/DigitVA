@@ -27,7 +27,7 @@ from tests.base import BaseTestCase
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-XLSFORM = REPO_ROOT / "vendor/who-va-2022/2022whova_xls_form_for_odk_multilingual.xlsx"
+XLSFORM = REPO_ROOT / "vendor/who-va-2022/WHOVA2022_XLS_form_for_ODK_nov2026.xlsx"
 INSTRUMENT = REPO_ROOT / "vendor/who-va-2022/src/generated/who-va-2022.instrument.json"
 
 # The instrument moved to this workbook (V2.0, English only) 2026-09-20;
@@ -36,7 +36,7 @@ INSTRUMENT = REPO_ROOT / "vendor/who-va-2022/src/generated/who-va-2022.instrumen
 LOCALES = {"en"}
 
 # question name -> the field paths where the package departs from the workbook.
-# Every entry predates digitva-13x except the last two (see
+# Every entry predates digitva-13x (see
 # vendor/who-va-2022/README.md, "Deliberate departures from the WHO
 # XLSForm"); none are resolved by the move to V2.0 -- the raw V2.0 workbook
 # still carries the same issue each one works around. Kept in step with
@@ -61,11 +61,8 @@ DEVIATIONS = {
     "Id10477": {"choices", "validation.choiceValues"},  # package choice list differs
     "Id10478": {"choices", "validation.choiceValues"},
     "Id10479": {"choices", "validation.choiceValues"},
-    # digitva-13x, decided in docs/policy/va-form-project-configuration.md:
-    # V2.0's relevant is unsatisfiable (id10304a-v2-relevance-defect.md).
-    "Id10304_a": {"relevant.source"},
-    # digitva-13x: V2.0 narrows this to adult-only 'a'; kept wider deliberately.
-    "Id10230": {"ageGroup"},
+    # Id10304_a and Id10230 (digitva-13x) are no longer deviations: WHO
+    # 2026111301 ships the values DigitVA kept (digitva-lakv).
 }
 
 SECTION_DEVIATIONS = {

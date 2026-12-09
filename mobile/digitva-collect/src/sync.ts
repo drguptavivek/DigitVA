@@ -145,7 +145,7 @@ const BUNDLED_INSTRUMENT_CODE = "WHO_2022_VA";
 // Keep this cache identity tied to the generated instrument shipped by the
 // vendored package. The device bootstrap's instrument_version is a web
 // bundle checksum, so it is intentionally not compared to this value.
-const BUNDLED_INSTRUMENT_VERSION = "2026081401";
+const BUNDLED_INSTRUMENT_VERSION = "2026111301";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

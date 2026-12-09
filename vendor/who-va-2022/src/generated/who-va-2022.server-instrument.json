@@ -4779,7 +4779,7 @@
       "control": "singleChoice",
       "dataType": "string",
       "name": "Id10304",
-      "relevant": "(((selected(${Id10314}, 'no') or selected(${Id10314}, 'ref') or selected(${Id10314}, 'dk')) and not(selected(${Id10306}, 'yes')) and not(selected(${Id10308}, 'yes'))  and not(selected(${Id10310}, 'yes'))) or (selected(${Id10308}, 'yes') and not(selected(${Id10313}, 'yes')))) and not(selected(${Id10077_a}, 'less'))",
+      "relevant": "selected(${Id10334},'yes') or selected(${Id10305},'yes')",
       "sectionPath": [
         "consented",
         "illhistory",
@@ -7354,6 +7354,6 @@
   ],
   "source": {
     "instrumentId": "va_who_2022",
-    "instrumentVersion": "2026081401"
+    "instrumentVersion": "2026111301"
   }
 }

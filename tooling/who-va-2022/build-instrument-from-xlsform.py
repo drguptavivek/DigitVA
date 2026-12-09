@@ -17,12 +17,11 @@ section. Keeping every one of them in ``resource/who_va_2022_deviations.json``
 hand-edited JSON silently losing them the next time someone regenerates it,
 and the same file drives the ODK form.
 
-``digitva-13x`` (docs/policy/va-form-project-configuration.md, "The curated
-reference form moves to V2.0, English only") adds two more: ``Id10304_a``
-keeps V1.1's relevance (V2.0's own rule is unsatisfiable -- see
-docs/kb/WHO_VA_2022_Docs/id10304a-v2-relevance-defect.md) and ``Id10230``
-keeps agegroup ``C_A`` (V2.0 narrows it to adult-only ``a``, which the owner
-rejected; see the policy doc for the reasoning).
+``digitva-13x`` added two (``Id10304_a`` relevance, ``Id10230`` agegroup);
+``digitva-lakv`` retired both when the reference moved to WHO's November 2026
+release (``2026111301``), which ships those values itself. See
+docs/policy/va-form-project-configuration.md, "The reference form moves to WHO
+2026111301".
 """
 
 from __future__ import annotations
@@ -36,7 +35,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from app.services.xlsform_instrument_builder import build_instrument_from_xlsform  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "vendor/who-va-2022/2022whova_xls_form_for_odk_multilingual.xlsx"
+WORKBOOK = REPO_ROOT / "vendor/who-va-2022/WHOVA2022_XLS_form_for_ODK_nov2026.xlsx"
 OUTPUT = REPO_ROOT / "vendor/who-va-2022/src/generated/who-va-2022.instrument.json"
 
 # The deliberate departures from the workbook live in one data file that the

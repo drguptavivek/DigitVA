@@ -3,7 +3,7 @@ title: WHO 2022 VA reference forms and deployed project workbooks
 doc_type: reference
 status: active
 owner: DigitVA Data Collection
-last_updated: 2026-10-06
+last_updated: 2026-12-09
 ---
 
 # WHO 2022 VA reference forms and deployed project workbooks
@@ -18,13 +18,14 @@ for each language is policy, recorded in
 this README only inventories the files.
 
 Downloaded from the projects' ODK Central deployments by the owner on
-2026-09-19 (the reference form on 2026-09-17; the WHO multilingual V2.0 form on 2026-09-19). No respondent data; XLSForm
+2026-09-19 (the reference form on 2026-09-17; the WHO multilingual V2.0 form on 2026-09-19; the WHO November 2026 release added 2026-12-09). No respondent data; XLSForm
 definitions only. `sha256` is the first twelve hex characters.
 
 | File | ODK form id | Version | Title | Label languages | sha256 |
 | --- | --- | --- | --- | --- | --- |
 | `whova2022_xls_form_for_odk.xlsx` | `va_who_2022` | `2023072701` | 2022 WHO Verbal Autopsy instrument V1.1 (reference) | en, fr | `50b019ff163e` |
 | `2022whova_xls_form_for_odk_multilingual.xlsx` | `va_who_2022` | `2026081401` | 2022 WHO Verbal Autopsy instrument V2.0 (WHO multilingual release; translation source only) | en, fr, pt, ar, sw, es | `05e123884c04` |
+| `WHOVA2022_XLS_form_for_ODK_nov2026.xlsx` | `va_who_2022` | `2026111301` | 2022 WHO Verbal Autopsy instrument V2.0 (WHO November 2026 release; same title as `2026081401`). Changes from `2026081401`: `Id10304_a` relevance back to V1.1 `selected(${Id10304},'yes')` (fixes #94); `Id10304` relevance now `selected(${Id10334},'yes') or selected(${Id10305},'yes')` (new routing; owner adopts, `digitva-lakv`); `Id10230` agegroup `a` -> `C_A` (fixes #95); `Id10077_a` type whitespace only. No choices or translations changed | en, fr, pt, ar, sw, es | `9ec1f11c8f60` |
 | `ND01_ICMRVA_WHOVA2022.xlsx` | `ND01_ICMRVA_WHOVA2022` | `ND01_ICMRVA_WHOVA2022_20251203` | (ND01 ICMR VA) 2022 WHO Verbal Autopsy Instrument V1.1; the most commonly deployed ICMR form, carries the DigitVA layer fields | en, hi | `ce79eb39eed9` |
 | `RJ01_ICMRVA_WHOVA2022.xlsx` | `RJ01_ICMRVA_WHOVA2022` | `RJ01_ICMRVA_WHOVA2022_20251203` | (RJ01 ICMR VA) 2022 WHO Verbal Autopsy Instrument V1.1 | en, hi | `3519fc20295a` |
 | `KA01_DS_WHOVA2022.xlsx` | `KA01_DS_WHOVA2022` | `KA01_DS_WHOVA2022_20250726` | (KA01) 2022 WHO Verbal Autopsy Instrument V1.1 | en, hi, kn, mr | `dee58c3d9828` |
@@ -49,12 +50,13 @@ deployed project workbooks above carry the correct V1.1 rule and are
 unaffected. Analysis, diagram and reproduction:
 `id10304a-v2-relevance-defect.md`, with a re-check for future releases at
 `tooling/who-va-2022/check-id10304a-relevance.py`. Reported to WHO 2026-09-20 as
-[SwissTPH/WHO-VA#94](https://github.com/SwissTPH/WHO-VA/issues/94), awaiting
-reply; tracked as `digitva-mdj`, blocking `digitva-13x`. A second, lesser defect in the same
+[SwissTPH/WHO-VA#94](https://github.com/SwissTPH/WHO-VA/issues/94); WHO's
+November 2026 release (`2026111301`, above) restores the V1.1 rule, so the
+defect is resolved upstream (recorded 2026-12-09). A second, lesser defect in the same
 release -- `Id10230`'s `agegroup` narrowed to `a` in isolation from its own
 relevance and its follow-up chain -- is
 [SwissTPH/WHO-VA#95](https://github.com/SwissTPH/WHO-VA/issues/95), covered in
-the same document.
+the same document and also fixed in `2026111301`.
 
 ## `Id10365` birth-size constraint (dropped)
 

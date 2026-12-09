@@ -190,7 +190,7 @@ class XlsFormBase(BaseTestCase):
 
 class XlsFormContentTests(XlsFormBase):
     def test_the_vendored_reference_is_the_kb_copy(self):
-        kb = REPO / "docs/kb/WHO_VA_2022_Docs/2022whova_xls_form_for_odk_multilingual.xlsx"
+        kb = REPO / "docs/kb/WHO_VA_2022_Docs/WHOVA2022_XLS_form_for_ODK_nov2026.xlsx"
         self.assertEqual(xf.REFERENCE_WORKBOOK.read_bytes(), kb.read_bytes())
 
     def test_survey_is_who_plus_exactly_the_enabled_extensions(self):
@@ -257,8 +257,19 @@ class XlsFormContentTests(XlsFormBase):
         self.assertEqual(rows["Id10308"]["required"], "yes")  # DORIS A9
         self.assertIn("Id10077_a", rows["Id10340"]["relevant"])  # DORIS A10
         self.assertEqual(rows["Id10366"]["constraint"], ". >= 100 and . <= 9999")  # DORIS A2
-        self.assertEqual(rows["Id10304_a"]["relevant"], "selected(${Id10304},'yes')")  # digitva-13x
+        # WHO 2026111301 ships these itself; no deviation applies (digitva-lakv).
+        self.assertEqual(rows["Id10304_a"]["relevant"], "selected(${Id10304},'yes')")
         self.assertEqual(rows["Id10230"]["agegroup"], "C_A")
+
+    def test_id10304_follows_who_2026111301_in_odk_and_web(self):
+        # digitva-lakv: WHO's November 2026 rule, adopted unchanged.
+        new_rule = "selected(${Id10334},'yes') or selected(${Id10305},'yes')"
+        _form, data = self._build(self.FULL)
+        rows = {r["name"]: r for r in _sheet(data, "survey") if "name" in r}
+        web = {q["name"]: q for q in served_form_service.composed_definition()["questions"]}
+        self.assertIn("Id10304", rows)
+        self.assertEqual(rows["Id10304"]["relevant"], new_rule)
+        self.assertEqual(web["Id10304"]["relevant"]["source"], new_rule)
 
     def test_typed_narrative_override_matches_web_and_clears_localized_audio_hint(self):
         _form, data = self._build(self.FULL)

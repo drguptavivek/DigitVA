@@ -3,6 +3,27 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-10
+
+- The WHO VA 2022 reference form moves to WHO's November 2026 release
+  (`2026111301`, `digitva-lakv`, owner 2026-12-09); the composed version is
+  now `2026111301-7fb12ea9f6`. Its one routing change is adopted as WHO
+  wrote it: `Id10304` (sharp abdominal pain in early pregnancy) is asked when
+  she died pregnant or after an abortion or miscarriage in the last 6 weeks,
+  instead of the old post-delivery rule that never asked it of a woman who
+  died pregnant. WHO also fixed the two values DigitVA had kept against
+  `2026081401` (`Id10304_a` relevance, #94; `Id10230` agegroup, #95), so
+  both deviations are retired (`digitva-mdj` closed). Drafts and submissions
+  on a `2026081401-*` version keep the old rule; ODK site forms keep it until
+  republished (updated copies prepared, not published). The pre-existing
+  date constraints in `resource/who_va_2022_deviations.json` that a full
+  rebuild would bake into the base JSON were left out of this change.
+  Docs: `docs/policy/va-form-project-configuration.md`,
+  `docs/policy/digitva-who-form-overrides.md`,
+  `docs/kb/WHO_VA_2022_Docs/id10304a-v2-relevance-defect.md`.
+  Tests: `tests/services/test_xlsform_service.py`,
+  `tests/services/test_xlsform_instrument_builder.py`.
+
 ## 2026-12-09
 
 - A manually entered neonate or child now reaches SmartVA and the stored age

@@ -5999,95 +5999,6 @@
         {
           "currentValue": null,
           "data": {
-            "Id10077_a": "",
-            "Id10306": "",
-            "Id10308": "",
-            "Id10310": "",
-            "Id10313": "",
-            "Id10314": ""
-          },
-          "error": null,
-          "result": false,
-          "resultIsNaN": false,
-          "scenario": "candidate_0"
-        },
-        {
-          "currentValue": null,
-          "data": {
-            "Id10077_a": "less",
-            "Id10306": "yes",
-            "Id10308": "yes",
-            "Id10310": "yes",
-            "Id10313": "yes",
-            "Id10314": "yes"
-          },
-          "error": null,
-          "result": false,
-          "resultIsNaN": false,
-          "scenario": "candidate_1"
-        },
-        {
-          "currentValue": null,
-          "data": {
-            "Id10077_a": "more",
-            "Id10306": "no",
-            "Id10308": "no",
-            "Id10310": "yes",
-            "Id10313": "no",
-            "Id10314": "no"
-          },
-          "error": null,
-          "result": false,
-          "resultIsNaN": false,
-          "scenario": "candidate_2"
-        },
-        {
-          "currentValue": null,
-          "data": {
-            "Id10077_a": "not_a_real_choice",
-            "Id10306": "not_a_real_choice",
-            "Id10308": "not_a_real_choice",
-            "Id10310": "not_a_real_choice",
-            "Id10313": "not_a_real_choice",
-            "Id10314": "not_a_real_choice"
-          },
-          "error": null,
-          "result": false,
-          "resultIsNaN": false,
-          "scenario": "candidate_3"
-        },
-        {
-          "currentValue": null,
-          "data": {
-            "Id10077_a": "less",
-            "Id10306": "no",
-            "Id10308": "not_a_real_choice",
-            "Id10310": "",
-            "Id10313": "yes",
-            "Id10314": "no"
-          },
-          "error": null,
-          "result": false,
-          "resultIsNaN": false,
-          "scenario": "shifted"
-        }
-      ],
-      "parseError": null,
-      "source": "(((selected(${Id10314}, 'no') or selected(${Id10314}, 'ref') or selected(${Id10314}, 'dk')) and not(selected(${Id10306}, 'yes')) and not(selected(${Id10308}, 'yes'))  and not(selected(${Id10310}, 'yes'))) or (selected(${Id10308}, 'yes') and not(selected(${Id10313}, 'yes')))) and not(selected(${Id10077_a}, 'less'))"
-    },
-    {
-      "cases": [
-        {
-          "currentValue": null,
-          "data": {},
-          "error": null,
-          "result": false,
-          "resultIsNaN": false,
-          "scenario": "missing"
-        },
-        {
-          "currentValue": null,
-          "data": {
             "Id10051": "",
             "ageInMonthsByYear": "",
             "isAdult": "",
@@ -20017,6 +19928,75 @@
       ],
       "parseError": null,
       "source": "selected(${Id10334},'yes')"
+    },
+    {
+      "cases": [
+        {
+          "currentValue": null,
+          "data": {},
+          "error": null,
+          "result": false,
+          "resultIsNaN": false,
+          "scenario": "missing"
+        },
+        {
+          "currentValue": null,
+          "data": {
+            "Id10305": "",
+            "Id10334": ""
+          },
+          "error": null,
+          "result": false,
+          "resultIsNaN": false,
+          "scenario": "candidate_0"
+        },
+        {
+          "currentValue": null,
+          "data": {
+            "Id10305": "yes",
+            "Id10334": "yes"
+          },
+          "error": null,
+          "result": true,
+          "resultIsNaN": false,
+          "scenario": "candidate_1"
+        },
+        {
+          "currentValue": null,
+          "data": {
+            "Id10305": "no",
+            "Id10334": "no"
+          },
+          "error": null,
+          "result": false,
+          "resultIsNaN": false,
+          "scenario": "candidate_2"
+        },
+        {
+          "currentValue": null,
+          "data": {
+            "Id10305": "not_a_real_choice",
+            "Id10334": "not_a_real_choice"
+          },
+          "error": null,
+          "result": false,
+          "resultIsNaN": false,
+          "scenario": "candidate_3"
+        },
+        {
+          "currentValue": null,
+          "data": {
+            "Id10305": "yes",
+            "Id10334": "no"
+          },
+          "error": null,
+          "result": true,
+          "resultIsNaN": false,
+          "scenario": "shifted"
+        }
+      ],
+      "parseError": null,
+      "source": "selected(${Id10334},'yes') or selected(${Id10305},'yes')"
     },
     {
       "cases": [

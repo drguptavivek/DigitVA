@@ -1,5 +1,5 @@
-<p class="small text-muted">WHO instrument V2.0, revision 2026081401. Optional extension fields depend on project settings. Blank question relevance still inherits its group gates. NC01 source workbook is unavailable.</p>
-<details><summary>Show the complete field matrix (606 fields and groups)</summary><div class="table-responsive"><table class="table table-sm table-bordered align-middle small"><thead><tr>
+<p class="small text-muted">WHO instrument V2.0, revision 2026111301. Optional extension fields depend on project settings. Blank question relevance still inherits its group gates. NC01 source workbook is unavailable.</p>
+<details><summary>Show the complete field matrix (617 fields and groups)</summary><div class="table-responsive"><table class="table table-sm table-bordered align-middle small"><thead><tr>
 <th scope="col">Field</th>
 <th scope="col">Purpose</th>
 <th scope="col">WHO2026</th>
@@ -1574,8 +1574,8 @@
 <tr>
 <td>Id10077_a</td>
 <td>WHO / collection structure</td>
-<td>select_one  select_534; required; selected(${Id10077}, &#x27;yes&#x27;)</td>
-<td>select_one  select_534; required; selected(${Id10077}, &#x27;yes&#x27;)</td>
+<td>select_one select_534; required; selected(${Id10077}, &#x27;yes&#x27;)</td>
+<td>select_one select_534; required; selected(${Id10077}, &#x27;yes&#x27;)</td>
 <td>select_one  select_534; required; selected(${Id10077}, &#x27;yes&#x27;)</td>
 <td>select_one  select_534; required; selected(${Id10077}, &#x27;yes&#x27;)</td>
 <td>select_one  select_534; required; selected(${Id10077}, &#x27;yes&#x27;)</td>
@@ -4418,8 +4418,8 @@
 <tr>
 <td>Id10304</td>
 <td>WHO / collection structure</td>
-<td>select_one YES_NO_DK_REF; required; (((selected(${Id10314}, &#x27;no&#x27;) or selected(${Id10314}, &#x27;ref&#x27;) or selected(${Id10314}, &#x27;dk&#x27;)) and not(selected(${Id10306}, &#x27;yes&#x27;)) and not(selected(${Id10308}, &#x27;yes&#x27;))  and not(selected(${Id10310}, &#x27;yes&#x27;))) or (selected(${Id10308}, &#x27;yes&#x27;) and not(selected(${Id10313}, &#x27;yes&#x27;)))) and not(selected(${Id10077_a}, &#x27;less&#x27;))</td>
-<td>select_one YES_NO_DK_REF; required; (((selected(${Id10314}, &#x27;no&#x27;) or selected(${Id10314}, &#x27;ref&#x27;) or selected(${Id10314}, &#x27;dk&#x27;)) and not(selected(${Id10306}, &#x27;yes&#x27;)) and not(selected(${Id10308}, &#x27;yes&#x27;))  and not(selected(${Id10310}, &#x27;yes&#x27;))) or (selected(${Id10308}, &#x27;yes&#x27;) and not(selected(${Id10313}, &#x27;yes&#x27;)))) and not(selected(${Id10077_a}, &#x27;less&#x27;))</td>
+<td>select_one YES_NO_DK_REF; required; selected(${Id10334},&#x27;yes&#x27;) or selected(${Id10305},&#x27;yes&#x27;)</td>
+<td>select_one YES_NO_DK_REF; required; selected(${Id10334},&#x27;yes&#x27;) or selected(${Id10305},&#x27;yes&#x27;)</td>
 <td>select_one YES_NO_DK_REF; required; (((selected(${Id10314}, &#x27;no&#x27;) or selected(${Id10314}, &#x27;ref&#x27;) or selected(${Id10314}, &#x27;dk&#x27;)) and not(selected(${Id10306}, &#x27;yes&#x27;)) and not(selected(${Id10308}, &#x27;yes&#x27;))  and not(selected(${Id10310}, &#x27;yes&#x27;))) or (selected(${Id10308}, &#x27;yes&#x27;) and not(selected(${Id10313}, &#x27;yes&#x27;)))) and not(selected(${Id10077_a}, &#x27;less&#x27;))</td>
 <td>select_one YES_NO_DK_REF; required; (((selected(${Id10314}, &#x27;no&#x27;) or selected(${Id10314}, &#x27;ref&#x27;) or selected(${Id10314}, &#x27;dk&#x27;)) and not(selected(${Id10306}, &#x27;yes&#x27;)) and not(selected(${Id10308}, &#x27;yes&#x27;))  and not(selected(${Id10310}, &#x27;yes&#x27;))) or (selected(${Id10308}, &#x27;yes&#x27;) and not(selected(${Id10313}, &#x27;yes&#x27;)))) and not(selected(${Id10077_a}, &#x27;less&#x27;))</td>
 <td>select_one YES_NO_DK_REF; required; (((selected(${Id10314}, &#x27;no&#x27;) or selected(${Id10314}, &#x27;ref&#x27;) or selected(${Id10314}, &#x27;dk&#x27;)) and not(selected(${Id10306}, &#x27;yes&#x27;)) and not(selected(${Id10308}, &#x27;yes&#x27;))  and not(selected(${Id10310}, &#x27;yes&#x27;))) or (selected(${Id10308}, &#x27;yes&#x27;) and not(selected(${Id10313}, &#x27;yes&#x27;)))) and not(selected(${Id10077_a}, &#x27;less&#x27;))</td>
@@ -4430,7 +4430,7 @@
 <tr>
 <td>Id10304_a</td>
 <td>WHO / collection structure</td>
-<td>select_one YES_NO_DK_REF; required; selected(${Id10334},&#x27;yes&#x27;) and selected(${Id10305},&#x27;yes&#x27;)</td>
+<td>select_one YES_NO_DK_REF; required; selected(${Id10304},&#x27;yes&#x27;)</td>
 <td>select_one YES_NO_DK_REF; required; selected(${Id10304},&#x27;yes&#x27;)</td>
 <td>select_one YES_NO_DK_REF; required; selected(${Id10304},&#x27;yes&#x27;)</td>
 <td>select_one YES_NO_DK_REF; required; selected(${Id10304},&#x27;yes&#x27;)</td>
@@ -6929,6 +6929,30 @@
 <td>Core/WHO; project options still apply</td>
 </tr>
 <tr>
+<td>refusal_age_group</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one REFUSAL_AGE_GROUP; optional; selected(${Id10013}, &#x27;no&#x27;)</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>refusal_sex</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one REFUSAL_SEX; optional; selected(${Id10013}, &#x27;no&#x27;)</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
 <td>abha_number</td>
 <td>ABHA</td>
 <td>Absent</td>
@@ -6987,6 +7011,114 @@
 <td>Absent</td>
 <td>Not verified: workbook unavailable</td>
 <td>Core/WHO; project options still apply</td>
+</tr>
+<tr>
+<td>social_group</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one SOCIAL_GROUP; optional; no question-level relevance</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>residence_type</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one RESIDENCE_TYPE; optional; no question-level relevance</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>vulnerable_group</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_multiple VULNERABLE_GROUP; optional; no question-level relevance</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>vulnerable_group_child_no_care</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one EQUITY_YES_NO_DK_REF; optional; selected(${isNeonatal}, &#x27;1&#x27;) or selected(${isChild}, &#x27;1&#x27;)</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>vulnerable_group_female_head</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one EQUITY_YES_NO_DK_REF; optional; selected(${isAdult}, &#x27;1&#x27;) and selected(${Id10019}, &#x27;female&#x27;)</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>vulnerable_group_elderly_alone</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one EQUITY_YES_NO_DK_REF; optional; selected(${isAdult}, &#x27;1&#x27;)</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>vulnerable_group_gender_minority</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one EQUITY_YES_NO_DK_REF; optional; selected(${isChild}, &#x27;1&#x27;) or selected(${isAdult}, &#x27;1&#x27;)</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>vulnerable_group_custody</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_one EQUITY_YES_NO_DK_REF; optional; selected(${isChild}, &#x27;1&#x27;) or selected(${isAdult}, &#x27;1&#x27;)</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
+</tr>
+<tr>
+<td>health_coverage</td>
+<td>WHO / collection structure</td>
+<td>Absent</td>
+<td>select_multiple HEALTH_COVERAGE; optional; no question-level relevance</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Absent</td>
+<td>Not verified: workbook unavailable</td>
+<td>equity</td>
 </tr>
 <tr>
 <td>doris_hours_survived</td>

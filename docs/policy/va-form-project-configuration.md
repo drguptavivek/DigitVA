@@ -3,7 +3,7 @@ title: VA Form Project Configuration Policy (extensions, languages, geography)
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-26
+last_updated: 2026-12-10
 ---
 
 # VA Form Project Configuration Policy
@@ -261,7 +261,9 @@ only; the WHO multilingual form V2.0 (`2022whova_xls_form_for_odk_multilingual.x
 form version `2026081401`) carries the same 479 question names with full
 French, Portuguese, Arabic, Swahili and Spanish labels and hints, and is the
 source for those five. It is a translation source only; the reference form's
-own move from V1.1 to V2.0 is decided separately, below.
+own move from V1.1 to V2.0 is decided separately, below. WHO's November 2026
+release (`WHOVA2022_XLS_form_for_ODK_nov2026.xlsx`, `2026111301`) has
+identical translations, so the five locales keep this source.
 
 ### The curated reference form moves to V2.0, English only
 
@@ -295,11 +297,11 @@ labels. Every other locale already behaves that way, so this makes French
 consistent rather than adding a weakness.
 
 **`Id10304_a` keeps V1.1's relevance**, `selected(${Id10304},'yes')`, as a
-recorded `DEVIATION`. V2.0's rule is unsatisfiable and would silently drop the
+recorded `DEVIATION` (retired, see below). V2.0's rule is unsatisfiable and would silently drop the
 question. See `docs/kb/WHO_VA_2022_Docs/id10304a-v2-relevance-defect.md` and
 [SwissTPH/WHO-VA#94](https://github.com/SwissTPH/WHO-VA/issues/94).
 
-**`Id10230` keeps `agegroup` `C_A`**, also as a `DEVIATION`. V2.0 narrows it to
+**`Id10230` keeps `agegroup` `C_A`**, also as a `DEVIATION` (retired, see below). V2.0 narrows it to
 `a` — adult-only, and the only lowercase value among 508. The restriction is
 clinically arguable (the question's guidance names "the elderly and in
 diabetics"), but it was applied to one cell and nowhere else: the question's
@@ -320,6 +322,40 @@ contradiction with `${isNeonatal} != '1'`) is accepted, as are V2.0's fifteen
 English label and hint changes — which include two more V1.1 self-corrections,
 the `Id10167_units` hint naming the wrong symptom and the `age_group` hint
 leaving twelve-year-olds in no age band.
+
+### The reference form moves to WHO 2026111301 (`digitva-lakv`)
+
+Decided 2026-12-09 by the owner. WHO's November 2026 release,
+`WHOVA2022_XLS_form_for_ODK_nov2026.xlsx` (same form id `va_who_2022`, same
+title, version `2026111301`), becomes the curated reference form. It is vendored as
+`vendor/who-va-2022/WHOVA2022_XLS_form_for_ODK_nov2026.xlsx` and rebuilt the
+same way, English only. Against `2026081401` it changes four survey rows and
+nothing else (no choices, no translations):
+
+- **`Id10304`** ("sharp abdominal pain in the first 3 months of pregnancy")
+  now has the relevance `selected(${Id10334},'yes') or selected(${Id10305},'yes')`:
+  asked when she was pregnant at death or had an abortion or miscarriage in
+  the 6 weeks before. The old rule (on `Id10314`, `Id10306`, `Id10308`,
+  `Id10310`, `Id10313`, and not `Id10077_a` = `less`) never asked it of a
+  woman who died pregnant, the main ruptured-ectopic case. **Adopted as WHO
+  wrote it**, with no DigitVA deviation.
+- **`Id10304_a`** returns to `selected(${Id10304},'yes')`, WHO's fix for #94.
+- **`Id10230`** returns to `agegroup` `C_A`, WHO's fix for #95.
+- `Id10077_a`'s type loses a doubled space.
+
+The two `digitva-13x` deviations above (`Id10304_a`, `Id10230`) are
+therefore **retired**: WHO now ships the values DigitVA kept, and they leave
+`resource/who_va_2022_deviations.json`. The rest of the 13x decision
+(English only, the `Id10191` and English-text changes) stands.
+
+Effect on data: answers are judged by the rules of the form version they
+were filled on. A draft or submission on a `2026081401-*` composed version
+keeps the old `Id10304` rule (the server strips and validates by that
+version's stored rules), and the new rule applies from `2026111301-*`. So
+`Id10304` is version-dependent in analysis: across the change it moves from
+post-delivery deaths to deaths during pregnancy or after an abortion. ODK
+site forms keep the old rule until each site's form is republished; that is
+a separate owner decision.
 
 ### Packed cells: a workbook cell carrying English and the translation together
 
@@ -946,9 +982,9 @@ way to change a form; they stay as the record of what was deployed.
 JSON:
 
 - the WHO reference workbook in the repository,
-  `vendor/who-va-2022/2022whova_xls_form_for_odk_multilingual.xlsx` (V2.0, the
-  form the web instrument is rebuilt from, see "The curated reference form
-  moves to V2.0" above; byte-identical to the copy in
+  `vendor/who-va-2022/WHOVA2022_XLS_form_for_ODK_nov2026.xlsx` (WHO
+  `2026111301`, the form the web instrument is rebuilt from, see "The
+  reference form moves to WHO 2026111301" above; byte-identical to the copy in
   `docs/kb/WHO_VA_2022_Docs/`, which the Docker image does not ship), English
   columns only. Its other
   languages are ignored: translations come from the database. The two
@@ -983,8 +1019,7 @@ with `org_<level_code>_code`). The legacy `survey_state`, `survey_district`,
 
 **Deviations from the WHO reference: one list, applied to web and ODK
 (2026-10-06).** The web instrument departs from the WHO V2.0 workbook in a
-handful of places: `Id10304_a` relevance and `Id10230` age group
-(`digitva-13x`), the `Id10365` constraint drop, the `Id10382` and `Id10023_a/b`
+handful of places: the `Id10365` constraint drop, the `Id10382` and `Id10023_a/b`
 constraints and messages, the name regexes on `Id10007` and `Id10010`, the
 curated `Id10477`-`Id10479` lists, the `nmh` move into `injuries_accidents`,
 the `consented` relabel, and the English-only `language` list. They are

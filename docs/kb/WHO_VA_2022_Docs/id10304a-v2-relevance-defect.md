@@ -3,10 +3,18 @@ title: "WHO V2.0 defect — Id10304_a relevance is unsatisfiable"
 doc_type: reference
 status: active
 owner: DigitVA Data Collection
-last_updated: 2026-09-20
+last_updated: 2026-12-09
 ---
 
 # WHO V2.0 defect — `Id10304_a` relevance is unsatisfiable
+
+> **Resolved upstream (recorded 2026-12-09).** WHO's November 2026 release,
+> `WHOVA2022_XLS_form_for_ODK_nov2026.xlsx` (version `2026111301`, sha256
+> `9ec1f11c8f60`), restores V1.1's condition `selected(${Id10304},'yes')` for
+> `Id10304_a`. `tooling/who-va-2022/check-id10304a-relevance.py` reports it
+> `OK` (V1.1 rule). The same release also changes `Id10304`'s own relevance to
+> `selected(${Id10334},'yes') or selected(${Id10305},'yes')`, which the owner
+> decided to adopt (`digitva-lakv`). See *Status* below.
 
 WHO's multilingual release, `2022whova_xls_form_for_odk_multilingual.xlsx`
 (form title *2022 WHO Verbal Autopsy instrument V2.0*, version `2026081401`,
@@ -168,12 +176,25 @@ the defect that actually removes a question from interviews.
 ## Status
 
 Reported to WHO by the owner on **2026-09-20** and filed upstream as
-[SwissTPH/WHO-VA#94](https://github.com/SwissTPH/WHO-VA/issues/94); no reply
-yet. Record the outcome here when it comes -- in particular whether WHO's fix
-restores V1.1's condition or supplies a different one, since a different one
-has to be re-derived rather than assumed correct. Until a corrected release, adopting V2.0 must retain
-V1.1's condition for `Id10304_a` as a recorded `DEVIATION`. Tracked as
-`digitva-mdj`, which stays open until WHO answers and blocks `digitva-13x`.
+[SwissTPH/WHO-VA#94](https://github.com/SwissTPH/WHO-VA/issues/94).
+
+**Resolved by WHO in release `2026111301` (November 2026), recorded
+2026-12-09.** The fix restores V1.1's condition, `selected(${Id10304},'yes')`,
+exactly, so the V1.1 analysis above still holds and nothing had to be
+re-derived. Keeping V1.1's `Id10304_a` condition is therefore no longer a
+`DEVIATION` from the current WHO release.
+
+The same release also changes the relevance of `Id10304` itself, the question
+`Id10304_a` follows. The long V1.1/V2.0 condition (on `Id10314`, `Id10306`,
+`Id10308`, `Id10310`, `Id10313`, and not `Id10077_a` = `less`) becomes
+`selected(${Id10334},'yes') or selected(${Id10305},'yes')`. In effect this
+moves the V2.0 condition up a question and makes it an "or". This is a
+change in routing, not a defect fix. The owner decided to adopt it
+(`digitva-lakv`). Until that ships, every deployed form and the instrument
+bundle keep the V1.1 `Id10304` condition.
+
+The other changes in `2026111301` are: `Id10230` `agegroup` goes back to
+`C_A` (WHO's fix for #95), and `Id10077_a`'s type loses a doubled space.
 
 Re-check any newly released workbook with:
 

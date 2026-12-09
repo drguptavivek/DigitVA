@@ -35,6 +35,13 @@ which an algorithm or a reviewing physician reads as "absent", not "no".
 
 The failure is silent: the form validates, converts and deploys normally.
 
+WHO fixed it in the November 2026 release (version 2026111301), which
+restores the V1.1 rule for Id10304_a exactly; this script reports it OK. The
+same release changes the relevance of Id10304 itself to
+selected(${Id10334},'yes') or selected(${Id10305},'yes'), which is
+satisfiable, so Id10304 can still be answered "yes" and the V1.1 analysis of
+Id10304_a below holds unchanged.
+
 What this script does
 ---------------------
 1. Enumerates every combination of the seven questions the two rules depend
@@ -148,6 +155,9 @@ RELEASES = [
     ("V1.1", "2023072701", RULE_V11),
     ("V2.0", "2026081401", RULE_V20),
 ]
+
+# WHO releases that fixed the V2.0 defect by restoring the V1.1 rule.
+FIXED_VERSIONS = {"2026111301"}
 
 # "release" is a column rather than a comment line above the header, so that
 # the files load with pandas.read_csv or csv.DictReader without any argument,
@@ -286,6 +296,8 @@ def judge(workbook: dict) -> tuple[str, str]:
 
     rule = relevance["Id10304_a"]
     if rule == collapse(RULE_V11):
+        if workbook["version"] in FIXED_VERSIONS:
+            return "OK", f"Id10304_a is reachable (V1.1 rule, restored by WHO in {workbook['version']})"
         return "OK", "Id10304_a is reachable (V1.1 rule)"
     if rule == collapse(RULE_V20):
         return "AFFECTED", "Id10304_a can never be asked (V2.0 rule)"

@@ -45,7 +45,7 @@ fn composed() -> &'static Value {
     COMPOSED.get_or_init(|| serde_json::from_str(COMPOSED_JSON).expect("embedded composed definition"))
 }
 
-/// The composed definition's version (`2026081401-503d5dd1bb` style).
+/// The composed definition's version (`2026111301-7fb12ea9f6` style).
 pub fn composed_version() -> &'static str {
     composed()["version"].as_str().unwrap_or_default()
 }

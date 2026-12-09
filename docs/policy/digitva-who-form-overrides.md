@@ -3,7 +3,7 @@ title: DigitVA overrides and extensions to the WHO VA form
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-14
+last_updated: 2026-12-10
 ---
 
 # DigitVA overrides and extensions to the WHO VA form
@@ -12,7 +12,7 @@ DigitVA composes the WHO VA 2022 instrument with its own corrections and extensi
 
 ## Sources and scope
 
-- WHO comparison baseline: `vendor/who-va-2022/2022whova_xls_form_for_odk_multilingual.xlsx`, instrument V2.0, settings version `2026081401`, form ID `va_who_2022`. The older V1.1 workbook (`whova2022_xls_form_for_odk.xlsx`, version `2023072701`) is a historical reference only.
+- WHO comparison baseline: `vendor/who-va-2022/WHOVA2022_XLS_form_for_ODK_nov2026.xlsx`, instrument V2.0, settings version `2026111301`, form ID `va_who_2022` (WHO's November 2026 release, adopted 2026-12-09 as `digitva-lakv`; see [VA form project configuration](va-form-project-configuration.md), "The reference form moves to WHO 2026111301"). The `2026081401` release (`2022whova_xls_form_for_odk_multilingual.xlsx`) remains the source of the five WHO translations. The older V1.1 workbook (`whova2022_xls_form_for_odk.xlsx`, version `2023072701`) is a historical reference only.
 - ICMR comparison: `docs/kb/WHO_VA_2022_Docs/ND01_ICMRVA_WHOVA2022.xlsx`, settings version `ND01_ICMRVA_WHOVA2022_20251203`.
 - UNSW sources: local `KA01_DS_WHOVA2022.xlsx` (20250726), `KL01_DS_WHOVA2022.xlsx` (20250625), `TR01_DS_WHOVA2022.xlsx` (20250526), under `docs/kb/WHO_VA_2022_Docs`. The local mapping confirms these belong to UNSW01. `NC01_DS_WHOVA2022` is also mapped but its workbook is unavailable locally; JIPMER is not treated as UNSW.
 - Field matrix: `app/static/help/digitva-form-field-matrix.xlsx` (Field matrix, Read me, Sources, Rules and Choices sheets), displayed in Help → Data Collection. Source SHA256 values are recorded in the workbook.
@@ -377,7 +377,8 @@ The summary below applies to **DigitVA Web and DigitVA-generated XLSForms**. Bot
 | Field or feature | WHO2026 | ND01 ICMR | UNSW KA01/KL01/TR01 | DigitVA Web and DigitVA-generated XLSForms |
 |---|---|---|---|---|
 | `Id10476` | Text shown only with empty audio | Always relevant | Always relevant | Always relevant under parent consent gate; required multiline |
-| `Id10304_a` (WHO row 386) | `selected(${Id10334},'yes') and selected(${Id10305},'yes')` | `selected(${Id10304},'yes')`, row 445 | Same older rule, row 406 | Corrected to `selected(${Id10304},'yes')` through the shared deviation register (`digitva-13x`) |
+| `Id10304` (WHO row 385) | `selected(${Id10334},'yes') or selected(${Id10305},'yes')` (new in `2026111301`) | Older rule on `Id10314`/`Id10306`/`Id10308`/`Id10310`/`Id10313`, row 444 | Same older rule, row 405 | WHO `2026111301` rule, adopted unchanged (`digitva-lakv`); ODK site forms keep the older rule until republished |
+| `Id10304_a` (WHO row 386) | `selected(${Id10304},'yes')` (WHO's `2026111301` fix for #94) | Same, row 445 | Same, row 406 | Same; the `digitva-13x` deviation is retired |
 | `Id10073` (WHO row 490) | `selected(${Id10069_a}, 'yes')` | Retains WHO rule | `false()`, row 510 | Retains WHO2026 rule; project suppression not copied |
 | `Id10365` | Source constraint present | Omitted | Omitted | Omitted as documented base adaptation |
 | Social autopsy | Absent | Present | Absent from these three source workbooks | Optional `social_autopsy` layer |

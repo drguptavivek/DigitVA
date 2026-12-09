@@ -22,7 +22,7 @@ import { gzipSync } from "node:zlib";
 
 export const INITIAL_RAW_LIMIT = 3_266_788;
 export const INITIAL_GZIP_LIMIT = 813_650;
-export const CANONICAL_WHO_INSTRUMENT_MARKER = "2022whova_xls_form_for_odk_multilingual.xlsx";
+export const CANONICAL_WHO_INSTRUMENT_MARKER = "WHOVA2022_XLS_form_for_ODK_nov2026.xlsx";
 
 const MAX_FILES = 4096;
 const MAX_FILE_BYTES = 32 * 1024 * 1024;

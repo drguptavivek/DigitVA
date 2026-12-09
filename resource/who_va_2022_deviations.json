@@ -12,8 +12,6 @@
     "Id10477": "The package's own curated symptom checklist, narrower than the workbook's select_510 list.",
     "Id10478": "The package's own curated symptom checklist, narrower than the workbook's select_511 list.",
     "Id10479": "The package's own curated symptom checklist, narrower than the workbook's select_512 list.",
-    "Id10304_a": "digitva-13x: V2.0's relevant is unsatisfiable (docs/kb/WHO_VA_2022_Docs/id10304a-v2-relevance-defect.md).",
-    "Id10230": "digitva-13x: V2.0 narrows agegroup to adult-only 'a'; kept wider deliberately (policy doc).",
     "consented": "Relabelled from the workbook's 'Skip to end if not consented'."
   },
   "questions": {
@@ -365,14 +363,6 @@
           "sourceRow": 272
         }
       ]
-    },
-    "Id10304_a": {
-      "relevant": {
-        "source": "selected(${Id10304},'yes')"
-      }
-    },
-    "Id10230": {
-      "ageGroup": "C_A"
     },
     "Id10024": {
       "constraintMessage": {

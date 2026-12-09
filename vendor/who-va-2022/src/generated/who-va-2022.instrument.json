@@ -1,14 +1,14 @@
 {
   "id": "va_who_2022",
   "title": "2022 WHO Verbal Autopsy instrument V2.0",
-  "version": "2026081401",
+  "version": "2026111301",
   "defaultLanguage": "English (en)",
-  "sourceFile": "2022whova_xls_form_for_odk_multilingual.xlsx",
+  "sourceFile": "WHOVA2022_XLS_form_for_ODK_nov2026.xlsx",
   "source": {
     "formId": "va_who_2022",
     "formTitle": "2022 WHO Verbal Autopsy instrument V2.0",
-    "formVersion": "2026081401",
-    "file": "2022whova_xls_form_for_odk_multilingual.xlsx"
+    "formVersion": "2026111301",
+    "file": "WHOVA2022_XLS_form_for_ODK_nov2026.xlsx"
   },
   "sections": [
     {
@@ -6633,7 +6633,7 @@
       "name": "Id10077_a",
       "order": 138,
       "sourceRow": 140,
-      "sourceType": "select_one  select_534",
+      "sourceType": "select_one select_534",
       "dataType": "string",
       "control": "singleChoice",
       "label": {
@@ -20456,7 +20456,7 @@
       ],
       "ageGroup": "A",
       "relevant": {
-        "source": "(((selected(${Id10314}, 'no') or selected(${Id10314}, 'ref') or selected(${Id10314}, 'dk')) and not(selected(${Id10306}, 'yes')) and not(selected(${Id10308}, 'yes'))  and not(selected(${Id10310}, 'yes'))) or (selected(${Id10308}, 'yes') and not(selected(${Id10313}, 'yes')))) and not(selected(${Id10077_a}, 'less'))"
+        "source": "selected(${Id10334},'yes') or selected(${Id10305},'yes')"
       },
       "listName": "YES_NO_DK_REF",
       "choices": [

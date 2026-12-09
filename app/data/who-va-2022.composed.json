@@ -8861,7 +8861,7 @@
         "injuries_accidents_yes"
       ],
       "sourceRow": 140,
-      "sourceType": "select_one  select_534",
+      "sourceType": "select_one select_534",
       "validation": {
         "choiceValues": [
           "less",
@@ -23233,7 +23233,7 @@
       "order": 383,
       "readOnly": false,
       "relevant": {
-        "source": "(((selected(${Id10314}, 'no') or selected(${Id10314}, 'ref') or selected(${Id10314}, 'dk')) and not(selected(${Id10306}, 'yes')) and not(selected(${Id10308}, 'yes'))  and not(selected(${Id10310}, 'yes'))) or (selected(${Id10308}, 'yes') and not(selected(${Id10313}, 'yes')))) and not(selected(${Id10077_a}, 'less'))"
+        "source": "selected(${Id10334},'yes') or selected(${Id10305},'yes')"
       },
       "required": true,
       "sectionPath": [
@@ -35603,12 +35603,12 @@
     }
   ],
   "source": {
-    "file": "2022whova_xls_form_for_odk_multilingual.xlsx",
+    "file": "WHOVA2022_XLS_form_for_ODK_nov2026.xlsx",
     "formId": "va_who_2022",
     "formTitle": "2022 WHO Verbal Autopsy instrument V2.0",
-    "formVersion": "2026081401"
+    "formVersion": "2026111301"
   },
-  "sourceFile": "2022whova_xls_form_for_odk_multilingual.xlsx",
+  "sourceFile": "WHOVA2022_XLS_form_for_ODK_nov2026.xlsx",
   "title": "2022 WHO Verbal Autopsy instrument V2.0",
-  "version": "2026081401-56d5cad0da"
+  "version": "2026111301-7fb12ea9f6"
 }

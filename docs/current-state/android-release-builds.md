@@ -3,7 +3,7 @@ title: Android Release Builds
 doc_type: runbook
 status: active
 owner: engineering
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 ---
 
 # Android release builds
@@ -18,6 +18,30 @@ Version 0.3.13 introduces the manual Settings server compatibility/build check
 (`digitva-hs7e.18`); the server contract and deployed commit are distinct values.
 
 Release order: build the Android APKs (Collect and Collect Plus) and the Expo web export first, pin their tags in docker-compose.yml, and build the server image last, at the pin sha, so the image carries those APKs and that web export. A server image built before the pin still carries the previous release's APKs and web bundle; deploying it does not ship the new release to phones, and offering a release to phones is a separate owner go.
+
+## DigitVA 0.3.36 artifacts (2026-12-10)
+
+GitHub Actions built the 0.3.36 APKs from `4acca71a5`. They carry the
+hidden-answer fixes (hidden answers no longer drive skip logic,
+constraints, calculations or labels, and every finish path drops them) and
+WHO VA 2022 form `2026111301` as the reference. The web export was built
+from `9f2f94db8`, which only adds the web cache build's code-unit file-order
+check; its first attempt, `expo-web-v2026.12.10.1` (run 48391406265),
+failed on that check and published nothing.
+
+| Build | Artifact | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Collect arm64, versionCode 3362 ([run 48391412226](https://github.com/drguptavivek/DigitVA/actions/runs/48391412226)) | [`digitva-collect-0.3.36-arm64-v8a.apk`](https://github.com/drguptavivek/DigitVA/releases/tag/android-v0.3.36) | 70,176,548 | `3c396c948c741550440f19b651692bb8739e437f18990801aac595cfef4f04d0` |
+| Collect ARM 32-bit, versionCode 3361 ([run 48391412226](https://github.com/drguptavivek/DigitVA/actions/runs/48391412226)) | [`digitva-collect-0.3.36-armeabi-v7a.apk`](https://github.com/drguptavivek/DigitVA/releases/tag/android-v0.3.36) | 59,591,502 | `67f636800c102010cf762062d8dd31af6b5894ba079376ece02ef61becf7de0b` |
+| Collect Plus arm64, versionCode 3362 ([run 48391417108](https://github.com/drguptavivek/DigitVA/actions/runs/48391417108)) | [`digitva-collect-plus-0.3.36-arm64-v8a.apk`](https://github.com/drguptavivek/DigitVA/releases/tag/collect-plus-v0.3.36-plus.1) (prerelease) | 151,115,384 | `580449253d08ad1811c0a07edadeee4920b57e15f5cd1480726d500284302977` |
+| Expo web ([run 48395788486](https://github.com/drguptavivek/DigitVA/actions/runs/48395788486)) | [`expo-web-v2026.12.10.2`](https://github.com/drguptavivek/DigitVA/releases/tag/expo-web-v2026.12.10.2) | 1,628,420 | `8224019300e9f2b6c11fb5a121aa61416e982ad21acc8c84b118d83daddc2513` |
+
+Every checksum matches its release `.sha256` after download. The release APK
+verifier confirmed the packages, version codes, staging API origin
+`https://digitvav3.causeofdeathindia.com`, and release certificate
+`6d94718a0878710b8ca7f284116d13671cf39e4dd5f6eb8bb0fba7ef6d361767` for
+all three APKs. No Play bundle was built for 0.3.36. Compose pins the arm64
+APKs and this web export; offering 0.3.36 to phones is a separate owner go.
 
 ## Expo web expo-web-v2026.12.07.2 (2026-12-07)
 

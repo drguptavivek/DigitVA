@@ -11,14 +11,14 @@
 # (android-v<version>), downloaded and verified into /opt/digitva/android and
 # served at /download/android beside the GitHub releases link. Empty = none.
 x-release-pins: &release-pins
-  PLUS_ANDROID_APK_TAG: "collect-plus-v0.3.35-plus.1"
-  PLUS_ANDROID_APK_ASSET: "digitva-collect-plus-0.3.35-arm64-v8a.apk"
-  PLUS_ANDROID_APK_SHA256: "b445dcaa612efea156a435d403f5eba598821fe0b3a2b6f613517d3eb6ea68dc"
-  ANDROID_APK_TAG: "android-v0.3.35"
-  ANDROID_APK_ASSET: "digitva-collect-0.3.35-arm64-v8a.apk"
-  ANDROID_APK_SHA256: "e02482d7d464ed3c5d6112169671a1ddf352b8b050af997078e8f2c995dff867"
-  EXPO_WEB_TAG: "expo-web-v2026.12.07.2"
-  EXPO_WEB_SHA256: "344f7b01c9d3b413b7e12c10db4627eb23d0341215e72271df4b04385ee57bef"
+  PLUS_ANDROID_APK_TAG: "collect-plus-v0.3.36-plus.1"
+  PLUS_ANDROID_APK_ASSET: "digitva-collect-plus-0.3.36-arm64-v8a.apk"
+  PLUS_ANDROID_APK_SHA256: "580449253d08ad1811c0a07edadeee4920b57e15f5cd1480726d500284302977"
+  ANDROID_APK_TAG: "android-v0.3.36"
+  ANDROID_APK_ASSET: "digitva-collect-0.3.36-arm64-v8a.apk"
+  ANDROID_APK_SHA256: "3c396c948c741550440f19b651692bb8739e437f18990801aac595cfef4f04d0"
+  EXPO_WEB_TAG: "expo-web-v2026.12.10.2"
+  EXPO_WEB_SHA256: "8224019300e9f2b6c11fb5a121aa61416e982ad21acc8c84b118d83daddc2513"
   SMARTVA_RS_SOURCE: ${SMARTVA_RS_SOURCE:-release}
   SMARTVA_RS_VERSION: "v3.0.2"
   SMARTVA_RS_SHA256_ARM64: "a4f3f59f75d4b31b406b3de68f348f32a684566efc8a769b5fdf25d825d71c66"

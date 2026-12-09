@@ -91,6 +91,25 @@ test("CLI accepts the optional WHO metadata JSON path", (t) => {
   assert.equal(manifest.components.who.package_name, "@drguptavivek/who-2022-va");
 });
 
+test("WHO files are ordered by code units, as build-who-package.mjs sorts them", (t) => {
+  const { dist } = fixture(t);
+  const release = "release-order";
+  const sourceCommit = "a".repeat(40);
+  const entry = (path) => ({ path, size: 3, sha256: createHash("sha256").update("abc").digest("hex") });
+  const withFiles = (paths) => {
+    const files = paths.map(entry);
+    return whoMetadata(release, sourceCommit, {
+      files,
+      dist_sha256: createHash("sha256").update(JSON.stringify(files)).digest("hex"),
+    });
+  };
+  // 'P' (0x50) sorts before 'l' (0x6c) by code units; localeCompare puts it after.
+  const producerOrder = ["instrument-PEVEKVBE.js.map", "instrument-language-DWsYkTAe.d.ts"];
+  assert.doesNotThrow(() => buildAssetCache(dist, release, sourceCommit, withFiles(producerOrder)));
+  assert.throws(() => buildAssetCache(dist, release, sourceCommit, withFiles([...producerOrder].reverse())), /sorted and unique/);
+  assert.throws(() => buildAssetCache(dist, release, sourceCommit, withFiles(["index.js", "index.js"])), /sorted and unique/);
+});
+
 test("rejects a WHO header with invalid identity, semver or digest fields", (t) => {
   const { dist } = fixture(t);
   const release = "release-1";

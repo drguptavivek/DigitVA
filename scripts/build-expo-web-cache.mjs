@@ -54,7 +54,8 @@ function validateWhoBuildMetadata(metadata, release, sourceCommit) {
   for (const file of metadata.files) {
     exactKeys(file, WHO_FILE_KEYS, "WHO file entry");
     validateRelativeFilePath(file.path, "WHO file path");
-    if (file.path.localeCompare(previousPath) <= 0) throw new Error("WHO files must be sorted and unique");
+    // Code-unit order, as scripts/build-who-package.mjs sorts and checks it; localeCompare ignores case.
+    if (!(file.path > previousPath)) throw new Error("WHO files must be sorted and unique");
     previousPath = file.path;
     if (!Number.isSafeInteger(file.size) || file.size < 0 || file.size > 32 * 1024 * 1024) {
       throw new Error(`WHO file size is invalid: ${file.path}`);

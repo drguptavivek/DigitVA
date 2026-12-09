@@ -23,3 +23,6 @@ services:
   minerva_jobs_worker: *server-image
   minerva_celery_beat: *server-image
   doris_public_service: *server-image
+  # Servers always set TYPESENSE_API_KEY, so a clean exit at host shutdown must
+  # not leave search down after a reboot (base on-failure:5 guards keyless dev).
+  minerva_typesense_service: {restart: always}

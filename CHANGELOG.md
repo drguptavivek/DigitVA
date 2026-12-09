@@ -5,6 +5,17 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-09
 
+- A manually entered neonate or child now reaches SmartVA and the stored age
+  with the age the interviewer typed (`digitva-wo5e`, `digitva-rdo6`).
+  SmartVA prep no longer fills an empty `ageInDays` with 0 when
+  `age_neonate_days` or `age_child_*` is present: it stays blank, as in the
+  WHO form and ODK, and SmartVA reads the typed age from its own field
+  (owner 2026-12-10, no days filled in). Adults are unchanged. Stored
+  normalised age reads `age_child_days`, `age_child_months` and
+  `age_child_years` by `age_child_unit`, and the neonate fields only when
+  `isNeonatal` is not false. Existing records are not recomputed.
+  Tests: `tests/services/test_smartva_manual_young_age.py`,
+  `tests/services/test_who_age_normalization.py`.
 - A hidden answer no longer drives skip logic (`digitva-ctj9`, field
   tester's report). Changing `Id10077` from yes to no, dk or ref after
   answering "died within 7 days" left the hidden `Id10077_a` = "less" in

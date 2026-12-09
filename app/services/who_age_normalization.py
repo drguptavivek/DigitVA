@@ -81,12 +81,30 @@ def normalize_who_2022_age(va_submission: dict | None) -> NormalizedWhoAge:
     age_in_months = _parse_decimal(payload.get("ageInMonths"))
     age_in_years = _parse_decimal(payload.get("ageInYears"))
     age_in_years2 = _parse_decimal(payload.get("ageInYears2"))
+    age_child_days = _parse_decimal(payload.get("age_child_days"))
+    age_child_months = _parse_decimal(payload.get("age_child_months"))
+    age_child_years = _parse_decimal(payload.get("age_child_years"))
     final_age_years = _parse_decimal(payload.get("finalAgeInYears"))
 
     normalized_age_source = None
-    if age_neonate_hours is not None:
+    # The neonate fields count only for a neonate record (the form's isNeonatal); a stale answer left after the
+    # interviewer changed the age group must not make a child or adult a neonate.
+    # A payload without the key (older forms, site variants, web intake) is not excluded.
+    neonatal_flag = payload.get("isNeonatal")
+    flag_missing = neonatal_flag is None or str(neonatal_flag).strip().lower() in ("", "nan", "none")
+    is_neonatal = flag_missing or _flag_is_true(neonatal_flag)
+    # The child field is the one the interviewer's unit chose; a stale answer in another unit never wins. With no
+    # unit recorded, the first one present is used.
+    child_unit = str(payload.get("age_child_unit") or "").strip().lower()
+    child_fields = {"days": age_child_days, "months": age_child_months, "years": age_child_years}
+    if child_unit in child_fields:
+        child_unit_candidates = [child_unit]
+    else:
+        child_unit_candidates = list(child_fields)
+    child_unit_used = next((unit for unit in child_unit_candidates if child_fields[unit] is not None), None)
+    if is_neonatal and age_neonate_hours is not None:
         normalized_age_source = "age_neonate_hours"
-    elif age_neonate_days is not None:
+    elif is_neonatal and age_neonate_days is not None:
         normalized_age_source = "age_neonate_days"
     elif _flag_is_true(payload.get("isNeonatal")) and age_in_days is not None:
         normalized_age_source = "ageInDays"
@@ -96,6 +114,9 @@ def normalize_who_2022_age(va_submission: dict | None) -> NormalizedWhoAge:
         normalized_age_source = "ageInMonths"
     elif _flag_is_true(payload.get("isChild")) and age_in_years is not None:
         normalized_age_source = "ageInYears"
+    # A child entered by hand leaves the computed ageIn* fields empty and ageInYears2 holds 0 (digitva-rdo6).
+    elif _flag_is_true(payload.get("isChild")) and child_unit_used is not None:
+        normalized_age_source = f"age_child_{child_unit_used}"
     elif _flag_is_true(payload.get("isChild")) and age_in_years2 is not None:
         normalized_age_source = "ageInYears2"
     elif _flag_is_true(payload.get("isChild")) and final_age_years is not None:
@@ -125,6 +146,15 @@ def normalize_who_2022_age(va_submission: dict | None) -> NormalizedWhoAge:
     elif normalized_age_source == "age_neonate_days":
         normalized_age_days = age_neonate_days
         normalized_age_years = age_neonate_days / _DAYS_PER_YEAR
+    elif normalized_age_source == "age_child_days":
+        normalized_age_days = age_child_days
+        normalized_age_years = age_child_days / _DAYS_PER_YEAR
+    elif normalized_age_source == "age_child_months":
+        normalized_age_days = age_child_months * _DAYS_PER_MONTH
+        normalized_age_years = age_child_months / Decimal("12")
+    elif normalized_age_source == "age_child_years":
+        normalized_age_days = age_child_years * _DAYS_PER_YEAR
+        normalized_age_years = age_child_years
     elif normalized_age_source == "ageInDays":
         normalized_age_days = age_in_days
         normalized_age_years = age_in_days / _DAYS_PER_YEAR

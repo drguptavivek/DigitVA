@@ -171,11 +171,20 @@ def _clean_payload_for_smartva(payload_data: dict, *, va_sid: str,
         if column_name in row and _is_blank(row[column_name]):
             row[column_name] = ""
 
+    # A manually entered neonate or child leaves ageInDays empty (as an ODK export does) and finalAgeInYears "000":
+    # synthesising 0 days would hide age_neonate_days / age_child_days from SmartVA, which reads ageInDays first
+    # among the day columns; age_child_months and age_child_years return earlier (digitva-wo5e). The typed age
+    # stays in its own field and ageInDays stays blank (owner 2026-12-10).
+    manual_young_age = any(
+        not _is_blank(row.get(key))
+        for key in ("age_neonate_days", "age_child_days", "age_child_months", "age_child_years")
+    )
     if (
         "ageInDays" in row
         and "finalAgeInYears" in row
         and _is_blank(row.get("ageInDays"))
         and not _is_blank(row.get("finalAgeInYears"))
+        and not manual_young_age
     ):
         try:
             row["ageInDays"] = str(round(float(row["finalAgeInYears"]) * 365))

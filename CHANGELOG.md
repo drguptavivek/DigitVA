@@ -5,6 +5,22 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- Staging deploy of `cf24d8f8d` from `f68d139ea` (owner go): ships the
+  hidden-answer fixes (`digitva-ctj9`, `digitva-2i0y`, `digitva-1ri4`,
+  `digitva-asur`), the young-child age fix (`digitva-wo5e`, `digitva-rdo6`),
+  WHO form `2026111301` (`digitva-lakv`; composed `2026111301-7fb12ea9f6`)
+  and the ODK date-rule fixes (`digitva-ctxt`, `digitva-72ra`), with web
+  `expo-web-v2026.12.10.2` and the Collect and Collect Plus 0.3.36 APKs in the
+  image (phones are still offered 0.3.35; offering 0.3.36 is a separate owner
+  go). The first web export, `expo-web-v2026.12.10.1`, failed on the cache
+  build's file-order check, fixed in `9f2f94db8`. Old-APK audit clear (no
+  route, response, auth or migration change; the submit strip still never
+  rejects); `2026081401-56d5cad0da` stays recorded, so older drafts keep their
+  rules. Migrations unchanged at `e7a2c4d9b1f3`, `/health` 200, no log errors
+  in app, workers or beat. Image run 48397031312
+  (`sha256:c0dd0b2f6d7ab953b17b89254aa0eed7f80acf7d16ecd5cb3070110922c9205f`);
+  backup `pg_dump_minerva_20261209T205939Z.dump`; snapshots
+  `snap-0c21acf0f6bdc2b5d` and `snap-030e51218d61cac59`.
 - An answer to a hidden question now reads as blank in constraints,
   calculations and label text, not only in skip logic (`digitva-2i0y`,
   `digitva-1ri4`, `digitva-7eb3`, `digitva-s94t`), as JavaRosa reads a

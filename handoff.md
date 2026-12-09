@@ -15,19 +15,22 @@ Working sessions never commit, push, stash or deploy themselves.
 
 ## Start here
 
-Staging runs `f68d139ea` (deployed 2026-12-08, owner go) with verified web
-`expo-web-v2026.12.07.2`. Migrations are at head (`e7a2c4d9b1f3`),
+Staging runs `cf24d8f8d` (deployed 2026-12-10, owner go) with verified web
+`expo-web-v2026.12.10.2` and the hidden-answer fixes plus WHO form
+`2026111301` (composed `2026111301-7fb12ea9f6`; recorded in
+`mas_instrument_versions` on first serve, `2026081401-56d5cad0da` stays
+recorded for older drafts). Migrations are at head (`e7a2c4d9b1f3`),
 `minerva_jobs_worker` consumes only `jobs` while the main worker consumes only
-`celery`, and beat runs the hourly SmartVA run archive sweep (first run
-14:37Z; it refuses unscrubbed runs until the scrub). Staging offers
-the Collect and Collect Plus 0.3.35 arm64 APKs from
-`private/android-hosted` (owner go). The 0.3.35 Play AAB is
-an artifact of run 46949332543. Release files and checksums are in
+`celery`, and beat runs the hourly SmartVA run archive sweep (it refuses
+unscrubbed runs until the scrub). The image carries the Collect and Collect
+Plus 0.3.36 arm64 APKs, but staging still offers 0.3.35 from
+`private/android-hosted`: offering 0.3.36 to phones is a separate owner go.
+Release files and checksums are in
 `docs/current-state/android-release-builds.md`. Fresh S3 backup
-`pg_dump_minerva_20261208T133614Z.dump`; EBS snapshots
-`snap-078d4ad719e84c6ed` (OS) and `snap-0109594a120e5a871` (data). Server
-rollback to `60690f5c7`:
-`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 60690f5c74720666984be39fea56b69e86054e90`.
+`pg_dump_minerva_20261209T205939Z.dump`; EBS snapshots
+`snap-0c21acf0f6bdc2b5d` (OS) and `snap-030e51218d61cac59` (data). Server
+rollback to `f68d139ea`:
+`sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh f68d139ea3e159dced0d3e5bd7d49f29d745d760`.
 Signed-in staging pages and a physical-device check are pending.
 On dev run `docker compose up -d minerva_jobs_worker` after pulling.
 Release order: APKs and web export first, pin, then the server image.
@@ -92,10 +95,9 @@ Owner decisions waiting:
    - `digitva-cwff`, the legacy audit.csv re-fetch from ODK (1440 rows, may
      need a second run past the 30-min soft limit); UNSW01KL0101 and
      ICMR01NC0201 (370 rows) need their mappings activated first.
-2. Skip-logic fix `digitva-ctj9` (hidden answers no longer drive skips;
-   field tester's Id10077 report) is committed, not deployed. It reaches the
-   web form with the next server deploy and phones with the next APK/web
-   export (owner go for each). Then `digitva-01sf`: count staging submissions whose
+2. Skip-logic fix `digitva-ctj9` and the hidden-answer fixes are on staging's
+   web form since 2026-12-10 and in the 0.3.36 APKs, which phones get only
+   when the owner says to offer 0.3.36. Then `digitva-01sf`: count staging submissions whose
    illness history was skipped by it (read-only) and decide with the owner.
 3. ICD-11 client tokens (`f09e6ec6f`) are on staging since 2026-12-07; the
    first live token needs the owner's go. `digitva-zcmg`.

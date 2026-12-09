@@ -273,9 +273,14 @@ class XlsFormContentTests(XlsFormBase):
                 english = rows[name]["constraint_message::English (en)"]
                 self.assertIn("future", english)
                 self.assertIn("birth", english)
-                # The stale translation never reaches the form, and the cell is
-                # not left empty (pyxform would show "-"): English stands in.
-                self.assertEqual(rows[name]["constraint_message::Hindi (hi)"], english)
+                # The deviations entry's own Hindi text, never the stale
+                # "future"-only translation (HI-ONLY-FUTURE in the fixture).
+                hindi = rows[name]["constraint_message::Hindi (hi)"]
+                self.assertNotEqual(hindi, english)
+                self.assertIn("जन्म", hindi)
+                tamil = rows[name].get("constraint_message::Tamil (ta)")
+                if tamil is not None:  # Tamil is a draft locale in this fixture
+                    self.assertIn("பிறந்த", tamil)
 
     def test_registration_message_fills_languages_without_a_translation(self):
         # digitva-72ra review: Id10071 has no Hindi constraint_message, so the

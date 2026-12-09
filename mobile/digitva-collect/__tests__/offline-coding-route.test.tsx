@@ -706,7 +706,7 @@ describe("the offline coding workspace's local API", () => {
   // Synthetic answers whose attachments survive the relevance strip (the golden case adult_attachments_and_narrative).
   const answers = {
     Id10013: "yes", Id10020: "no", Id10022: "no", Id10024: "2026-07-19", age_group: "adult", isNeonatal: "0", isChild: "0",
-    isAdult: "1", Id10019: "male", ageInYears: 61, Id10476: "Narrated by the brother.",
+    isAdult: "1", Id10019: "male", age_adult: 61, ageInYears2: 61, Id10476: "Narrated by the brother.",
     Id10476_audio: "who-va-attachment:00000000-0000-4000-8000-000000000001",
   };
   const metaStore = new Map<string, unknown>();

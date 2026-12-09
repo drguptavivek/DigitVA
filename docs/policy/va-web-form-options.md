@@ -3,7 +3,7 @@ title: VA Web Form Options Contract
 doc_type: policy
 status: active
 owner: DigitVA Data Collection
-last_updated: 2026-11-26
+last_updated: 2026-12-09
 ---
 
 # VA Web Form Options Contract
@@ -386,6 +386,15 @@ Two separate behaviours, both inside `submit_draft`:
    (`who-va-attachment:*` values are client-local blob ids); a later
    attachments-upload phase must check relevance the same way before
    uploading, not treat every reference on a draft as eligible.
+   A client calculates over its whole draft, hidden answers included, so
+   the strip also recalculates: each calculated value it keeps is replaced
+   by the server's calculation over the kept answers where the two differ
+   (numerically equal values, and null against NaN, count as the same, so a
+   clean payload is unchanged). A birth date left behind when "date of
+   birth known" turns to "no" therefore no longer reaches the payload as
+   `ageInDays`/`isNeonatal` (beads digitva-7eb3). The diagnostic in step 1
+   judges relevance and constraints on the same stripped answers and still
+   reports every hidden answer that was sent (digitva-s94t).
 
 Regenerate the server instrument after any change to
 `vendor/who-va-2022/src/instrument.ts` or `digitva-extension.ts`:

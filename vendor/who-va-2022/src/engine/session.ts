@@ -7,6 +7,7 @@ import { getInstrumentRuntimeIndex } from "./instrument-index.js";
 import { compileInstrumentDefinition, getCompiledExpressionAst } from "./instrument-model.js";
 import {
   applyCalculations,
+  expressionData,
   getQuestion,
   isQuestionRelevantWithCalculatedData,
   isSectionRelevantWithCalculatedData,
@@ -259,7 +260,7 @@ class UniversalWhoVaSession implements WhoVaSession {
     const fieldIssues = validateAnswer(
       question,
       value,
-      calculatedNextData,
+      expressionData(this.instrument, question, calculatedNextData),
       this.locale,
       this.messages,
       getInstrumentRuntimeIndex(this.instrument).choiceValuesByQuestionName.get(question.name)
@@ -381,7 +382,7 @@ class UniversalWhoVaSession implements WhoVaSession {
       validateAnswer(
         question,
         this.data[question.name],
-        this.data,
+        expressionData(this.instrument, question, this.data),
         this.locale,
         this.messages,
         getInstrumentRuntimeIndex(this.instrument).choiceValuesByQuestionName.get(question.name)

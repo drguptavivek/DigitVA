@@ -65,6 +65,29 @@ describe("local SmartVA cache and options", () => {
     await db.closeAsync();
   });
 
+  it("scores the answers the server keeps, not calculations built from a hidden answer", async () => {
+    // validateSubmission's data from an engine session (tests/fixtures/ts_engine_submission_payloads.json
+    // dob_then_hidden): a birth date entered, then "date of birth known" changed to "no" for a 50-year-old.
+    const stale = {"Id10011": "2026-08-31T09:00:00.000Z", "Id10012": "2026-08-31", "Id10013": "yes", "Id10019": "male", "Id10020": "no", "Id10022": "yes", "Id10023": "2026-08-30", "Id10023_b": "2026-08-30", "Id10051": "yes", "Id10053": "-", "ageInDays": 3, "ageInDays2": null, "ageInDaysNeonate": 3, "ageInMonths": 0, "ageInMonthsByYear": 0, "ageInMonthsRemain": 3, "ageInYears": 0, "ageInYears2": 50, "ageInYearsRemain": 3, "age_adult": 50, "age_group": "adult", "isAdult": "0", "isAdult1": "0", "isAdult2": "1", "isChild": "0", "isChild1": "0", "isChild2": "0", "isNeonatal": "1", "isNeonatal1": "1", "isNeonatal2": "0"};
+    expect(stale).toMatchObject({ isNeonatal: "1", ageInDays: 3 });
+    const staleEnvelope = JSON.stringify({ instrumentId: "WHO_2022_VA", data: stale });
+    const db = memoryDb();
+    await migrate(db);
+    await db.runAsync("INSERT INTO drafts (id, site_id, completed, updated_at, envelope) VALUES (?, ?, 1, ?, ?)", ["draft-1", "site-1", at, staleEnvelope]);
+    await makeEligible(db);
+    const score = jest.fn(async () => ({ ok: true as const, text: engineResult, ms: 2, version: "smartva-test" }));
+    await runLocalSmartVa({
+      db, draftId: "draft-1", envelope: staleEnvelope, options, answersHash: async () => sha, engine: engine(score),
+      assertAllowed: async () => undefined, now: () => at,
+    });
+    const sent = (score.mock.calls[0] as unknown[])[0];
+    const request = (typeof sent === "string" ? JSON.parse(sent) : sent) as { input: Record<string, string> };
+    expect(request.input).toMatchObject({ isNeonatal: "0", isAdult: "1", ageInYears2: "50" });
+    expect(request.input.ageInDays ?? "").not.toBe("3");
+    expect(stale.isNeonatal).toBe("1"); // the stored answers are not touched
+    await db.closeAsync();
+  });
+
   it("requires explicit authorization, detects changed answers, and stores only a safe failure code", async () => {
     const db = memoryDb();
     await migrate(db);

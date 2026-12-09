@@ -89,6 +89,24 @@ describe("the answers offline coding renders (the route's serverKeptAnswers)", (
     const kept = serverKeptAnswers({ instrumentVersion: "2022-0123456789", data }, NOW);
     expect(kept).toEqual({ Id10013: "yes", md_available: "no" });
   });
+
+  // A birth date entered, then "date of birth known" changed to "no": the draft's calculations still read it.
+  const adult = { Id10013: "yes", Id10019: "male", Id10022: "yes", Id10023_b: "2024-06-12", age_group: "adult", age_adult: 50 };
+  const staleNeonate = { ageInDays: 2, isNeonatal: "1", isAdult: "0" };
+
+  it("recalculates over the kept answers, so a hidden answer's calculations do not reach the coder", () => {
+    const data = { ...adult, Id10020: "no", Id10021: "2024-06-10", ...staleNeonate };
+    const kept = serverKeptAnswers({ instrumentVersion: "2022-0123456789", data }, NOW);
+    expect(data.isNeonatal).toBe("1");
+    expect(kept).not.toHaveProperty("Id10021");
+    expect(kept).toMatchObject({ isNeonatal: "0", isAdult: "1", ageInDays: null, age_adult: 50 });
+  });
+
+  it("keeps the birth date and its calculations once its question shows again", () => {
+    const data = { ...adult, Id10020: "yes", Id10023_a: "2024-06-12", Id10021: "2024-06-10", ...staleNeonate };
+    const kept = serverKeptAnswers({ instrumentVersion: "2022-0123456789", data }, NOW);
+    expect(kept).toMatchObject({ Id10021: "2024-06-10", ageInDays: 2, isNeonatal: "1", isAdult: "0" });
+  });
 });
 
 describe("rendering rules outside the golden", () => {

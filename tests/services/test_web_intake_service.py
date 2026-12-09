@@ -1459,7 +1459,12 @@ class WebIntakeServiceTests(BaseTestCase):
         )
         submission = intake_svc.submit_draft(
             draft, self.interviewer,
-            completion=self._completion(data={"ageInYears": "47", "finalAgeInYears": None}),
+            # ageInYears with the dates it is calculated from: the server recalculates
+            # a calculated value it cannot reproduce from the kept answers.
+            completion=self._completion(data={
+                "Id10020": "yes", "Id10021": "1970-01-01", "Id10022": "yes", "Id10023_a": "2017-06-01",
+                "ageInYears": "47", "finalAgeInYears": None,
+            }),
         )
         payload = db.session.get(VaSubmissionPayloadVersion, submission.active_payload_version_id).payload_data
         self.assertEqual(payload["finalAgeInYears"], "47")

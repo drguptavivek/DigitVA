@@ -2276,7 +2276,7 @@ def write_dm_smartva_input_export_csv(
     ``raw=True`` skips the spreadsheet formula guard (no leading apostrophe) for
     SmartVA offline processing; the file must not be opened in Excel.
     """
-    from app.utils.va_smartva.va_smartva_02_prepdata import _clean_payload_for_smartva
+    from app.utils.va_smartva.va_smartva_02_prepdata import _clean_payload_for_smartva, hidden_answer_names
 
     attachment_counts, smartva_sids, smartva_failed_sids, _mv_ref, conditions = _dm_submission_query_parts(
         user,
@@ -2346,7 +2346,11 @@ def write_dm_smartva_input_export_csv(
                     # but never withhold the whole payload. See the docstring.
                     withhold_unconfirmed=False,
                 )
-                prepared = _clean_payload_for_smartva(filtered_payload, va_sid=row["va_sid"])
+                # Relevance is judged on the full payload: one can read a field the filter dropped.
+                prepared = _clean_payload_for_smartva(
+                    filtered_payload, va_sid=row["va_sid"],
+                    hidden=hidden_answer_names(row.get("payload_data") or {}, va_sid=row["va_sid"]),
+                )
                 prepared.update(
                     {
                         "project_id": row.get("project_id"),

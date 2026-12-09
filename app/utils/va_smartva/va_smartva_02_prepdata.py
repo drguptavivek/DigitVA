@@ -3,6 +3,7 @@ import logging
 import math
 import os
 import re
+from datetime import datetime, timezone
 
 import sqlalchemy as sa
 
@@ -159,13 +160,49 @@ def _prepared_payload_rows(va_form, pending_sids=None) -> list[tuple[str, dict]]
     return list(db.session.execute(stmt).all())
 
 
+def hidden_answer_names(payload_data: dict, *, va_sid: str | None = None) -> frozenset[str]:
+    """The answers of a DigitVA-engine payload (web or device, marked by
+    ``intake_source``) to questions that were hidden, judged on the full
+    payload. ODK Collect never submits them (JavaRosa drops non-relevant
+    answers on finalise), and SmartVA's age reads take any non-blank
+    age_child_* / age_adult, so a stale hidden one would set the age. Empty for
+    an ODK payload: the site forms' own rules already applied, and ours are not
+    theirs to re-judge (ICMR's telephonic_consent, digitva-66ns).
+
+    Judge before dropping PII: a relevance can read a sealed field, so a
+    filtered copy would hide answers the SmartVA run keeps."""
+    if not payload_data.get("intake_source"):
+        return frozenset()
+    from app.services.web_form_relevance_service import strip_irrelevant_answers
+
+    version = payload_data.get("FormVersion")
+    try:
+        # ponytail: judged at run time, not submit time; no relevance or calculation reads today().
+        _kept, removed = strip_irrelevant_answers(
+            payload_data, now=datetime.now(timezone.utc), version=version if isinstance(version, str) else None
+        )
+    except Exception:
+        # One odd legacy value must not stop the form's whole SmartVA batch: score the row as stored.
+        log.warning("SmartVA prep: could not judge hidden answers for %s; keeping its answers", va_sid)
+        return frozenset()
+    # Only the hidden answers go: the calculated values are the ones submit stored
+    # (recalculated there since digitva-7eb3); changing them here would rescore old records.
+    return frozenset(removed)
+
+
 def _clean_payload_for_smartva(payload_data: dict, *, va_sid: str,
-                               sealed: frozenset[str] = frozenset(PII_FIELDS)) -> dict:
+                               sealed: frozenset[str] = frozenset(PII_FIELDS),
+                               hidden: frozenset[str] | None = None) -> dict:
     """One SmartVA input row. *sealed* fields (personal data: names, places,
     the national ID, registration details) are dropped: SmartVA scores none
     of them, it only copies Id10017/Id10018/Id10057/Id10073 into its output
-    files (docs/kb/smart-va/demographic-general.md; PII policy OD7)."""
-    row = {key: value for key, value in (payload_data or {}).items() if key not in sealed}
+    files (docs/kb/smart-va/demographic-general.md; PII policy OD7).
+    *hidden*: :func:`hidden_answer_names` of the full payload, for a caller
+    that has already dropped fields from it; judged here otherwise."""
+    payload_data = payload_data or {}
+    if hidden is None:
+        hidden = hidden_answer_names(payload_data, va_sid=va_sid)
+    row = {key: value for key, value in payload_data.items() if key not in sealed and key not in hidden}
 
     for column_name in _NAN_CHECK_COLUMNS:
         if column_name in row and _is_blank(row[column_name]):

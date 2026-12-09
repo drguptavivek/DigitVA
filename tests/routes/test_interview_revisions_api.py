@@ -54,11 +54,16 @@ API = "/api/v1/intake"
 
 
 def _answers(**over):
-    return {
+    answers = {
         "Id10013": "yes", "Id10017": "Bina", "Id10018": "Sahu", "Id10019": "female",
         "Id10023": (date.today() - timedelta(days=5)).isoformat(), "finalAgeInYears": "71",
         "narr_language": "english", **over,
     }
+    # Id10023 is calculated from Id10023_b (birth date unknown, death date known):
+    # send its input with it, as the engine does, or the server recalculates it blank.
+    if "Id10023" in answers:
+        answers = {"Id10020": "no", "Id10022": "yes", "Id10023_b": answers["Id10023"], **answers}
+    return answers
 
 
 def _text(answers):

@@ -26,7 +26,8 @@
      "stridor"
     ],
     "Id10120": 3,
-    "Id10389": "yes"
+    "Id10389": "yes",
+    "Id10120_0": 3
    }
   },
   {
@@ -215,8 +216,8 @@
    "name": "numeric_json_keys_and_numeric_cleaning",
    "data": {
     "Id10013": "yes",
-    "Id10020": "no",
-    "Id10022": "no",
+    "Id10020": "yes",
+    "Id10022": "yes",
     "Id10024": "2026-08-30",
     "age_group": "adult",
     "isNeonatal": "0",
@@ -227,8 +228,12 @@
     "survey_district": "555",
     "ageInDays": 12419.0,
     "ageInYears": "34.0",
-    "ageInMonths": "407.0",
-    "Id10120": 14
+    "ageInMonths": "0.0",
+    "Id10120": 14,
+    "Id10021": "1992-08-29",
+    "Id10023_a": "2026-08-30",
+    "id10120_unit": "days",
+    "Id10120_1": 14
    }
   },
   {
@@ -286,7 +291,8 @@
     "Id10019": "female",
     "isNeonatal": "0",
     "isChild": "0",
-    "isAdult": "1"
+    "isAdult": "1",
+    "age_group": "adult"
    }
   },
   {

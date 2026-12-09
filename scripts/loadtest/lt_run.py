@@ -170,6 +170,8 @@ def interview_body(tok):
     answers = {
         "Id10013": "yes", "Id10017": random.choice(FIRST), "Id10018": random.choice(LAST),
         "Id10019": random.choice(["male", "female"]), "Id10023": died.isoformat(),
+        # Id10023 is calculated from Id10023_b: the server recalculates it from its input.
+        "Id10020": "no", "Id10022": "yes", "Id10023_b": died.isoformat(),
         "finalAgeInYears": str(random.randint(18, 90)), "narr_language": "english",
     }
     text = json.dumps(answers, separators=(",", ":"))

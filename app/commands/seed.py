@@ -582,7 +582,8 @@ def seed_test_media(project_id, count):
             )
             answers = {
                 "Id10013": "yes", "Id10017": "Synthetic", "Id10018": f"Case{n}", "Id10019": "male",
-                "Id10022": "yes", "Id10023": (date.today() - timedelta(days=10)).isoformat(),
+                "Id10020": "no", "Id10022": "yes", "Id10023_b": (date.today() - timedelta(days=10)).isoformat(),
+                "Id10023": (date.today() - timedelta(days=10)).isoformat(),
                 "finalAgeInYears": "40", "narr_language": "english", "md_available": "yes", "md_count": 1,
                 "Id10476": f"SYNTHETIC MEDIA TEST CASE {n}. Fake narrative for attachment view testing.",
             }

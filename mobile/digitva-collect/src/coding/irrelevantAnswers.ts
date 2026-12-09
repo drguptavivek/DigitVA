@@ -56,9 +56,41 @@ export function stripIrrelevantAnswers(instrument: InstrumentDefinition, data: R
         // Fail safe, as the server: an evaluation error keeps the answer.
       }
     }
-    if (!removed.length) return current;
+    if (!removed.length) return withFinalCalculations(instrument, current, calculated);
     for (const name of removed) delete current[name];
   }
+}
+
+/** NaN is what a calculation over a missing input gives; JSON sends it as null. */
+const blank = (value: unknown) =>
+  value == null || value === "" || (Array.isArray(value) && value.length === 0) || Number.isNaN(value);
+
+/** "1.0", 1 and "1" are one flag value; ODK and the two engines write it differently. */
+const sameNumber = (a: unknown, b: unknown) =>
+  (typeof a === "number" || (typeof a === "string" && a.trim() !== "")) &&
+  (typeof b === "number" || (typeof b === "string" && b.trim() !== "")) &&
+  Number(a) === Number(b);
+
+/**
+ * `kept` with each calculated value the draft holds replaced by the recalculation over the kept answers, where the
+ * two disagree, as the server's _with_final_calculations: the draft's calculations also read its hidden answers (a
+ * birth date left behind when "date of birth known" turned to "no" keeps isNeonatal at "1" for an adult).
+ */
+function withFinalCalculations(
+  instrument: InstrumentDefinition,
+  kept: Record<string, unknown>,
+  calculated: Record<string, unknown>,
+): Record<string, unknown> {
+  kept = { ...kept }; // a new object, as the server's copy
+  for (const question of instrument.questions) {
+    const name = question.name;
+    if (!question.calculation || !Object.hasOwn(kept, name)) continue;
+    const sent = kept[name];
+    const final = calculated[name];
+    if ((blank(sent) && blank(final)) || sent === final || sameNumber(sent, final)) continue;
+    kept[name] = blank(final) ? null : final;
+  }
+  return kept;
 }
 
 /**

@@ -213,10 +213,106 @@ class StripIrrelevantAnswersTests(unittest.TestCase):
         self.assertNotIn("md_count", stripped)
 
 
+    # A phone sends its whole draft: answers to hidden questions and the
+    # calculated values it derived from them (digitva hidden-answer leaks).
+    _ADULT_NO_DOB = {
+        "Id10013": "yes", "Id10019": "male", "Id10020": "no", "Id10022": "yes",
+        "Id10023_b": "2024-06-12", "age_group": "adult", "age_adult": 50,
+    }
+
+    def _as_sent(self, answers):
+        """``answers`` with the calculated values a client derives from them."""
+        from app.services.web_form_relevance_service import apply_calculations
+
+        calculated = apply_calculations(answers, now=NOW)
+        return {
+            **answers,
+            **{name: value for name, value in calculated.items()
+               if name not in answers and value == value and value not in (None, "")},
+        }
+
+    def test_calculations_from_a_hidden_answer_do_not_survive_the_strip(self):
+        # Date of birth entered, then "date of birth known" changed to "no":
+        # the hidden Id10021 made the client compute a 2-day-old neonate.
+        dirty = self._as_sent({**self._ADULT_NO_DOB, "Id10021": "2024-06-10"})
+        clean = self._as_sent(self._ADULT_NO_DOB)
+        self.assertEqual(dirty["isNeonatal"], "1")  # the stale value is really sent
+        self.assertEqual(clean["isNeonatal"], "0")
+
+        stripped, removed = strip_irrelevant_answers(dirty, now=NOW)
+        clean_stripped, _ = strip_irrelevant_answers(clean, now=NOW)
+
+        self.assertEqual(removed - set(clean), {"Id10021"})
+        self.assertEqual(stripped["isAdult"], "1")
+        self.assertEqual(stripped["isNeonatal"], "0")
+        # A stale value goes to null, which is what the client sends for NaN.
+        self.assertEqual({k: v for k, v in stripped.items() if v is not None}, clean_stripped)
+        self.assertIsNone(stripped["ageInDays"])
+        self.assertEqual(dirty["isNeonatal"], "1")  # the input is not mutated
+
+    def test_the_hidden_birth_date_counts_again_when_its_question_shows(self):
+        known = {**self._ADULT_NO_DOB, "Id10020": "yes", "Id10021": "2024-06-10",
+                 "Id10023_a": "2024-06-12"}
+        del known["Id10023_b"], known["age_group"], known["age_adult"]
+        stripped, removed = strip_irrelevant_answers(self._as_sent(known), now=NOW)
+        self.assertEqual(removed & set(known), set())
+        self.assertEqual(stripped["Id10021"], "2024-06-10")
+        self.assertEqual(stripped["isNeonatal"], "1")
+
+    def test_a_payload_without_stale_calculations_is_left_exactly_as_sent(self):
+        sent = self._as_sent(self._ADULT_NO_DOB)
+        stripped, removed = strip_irrelevant_answers(sent, now=NOW)
+        self.assertEqual(removed & set(self._ADULT_NO_DOB), set())
+        self.assertEqual(stripped, {k: v for k, v in sent.items() if k not in removed})
+
+
+    def test_engine_payloads_without_hidden_inputs_are_left_exactly_as_sent(self):
+        """Payloads the TypeScript engine produced, so representation (NaN as
+        null, 34 not 34.0) is the client's own, not this evaluator's."""
+        import json
+        from pathlib import Path
+
+        path = Path(__file__).resolve().parents[1] / "fixtures/ts_engine_submission_payloads.json"
+        cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+        now = datetime(2026, 8, 31, 9, 0, 0, tzinfo=timezone.utc)
+        for name in ("adult_age_group", "exact_dates", "neonate", "child_months"):
+            with self.subTest(name=name):
+                stripped, removed = strip_irrelevant_answers(cases[name], now=now)
+                self.assertEqual(removed, set())
+                self.assertEqual(stripped, cases[name])
+        stale = cases["dob_then_hidden"]
+        self.assertEqual((stale["isNeonatal"], stale["ageInDays"]), ("1", 3))  # what the engine sends
+        stripped, _ = strip_irrelevant_answers(stale, now=now)
+        self.assertEqual(
+            {key: stripped[key] for key in ("isNeonatal", "isAdult", "ageInDays", "ageInYears2", "ageInMonthsByYear")},
+            {"isNeonatal": "0", "isAdult": "1", "ageInDays": None, "ageInYears2": 50, "ageInMonthsByYear": 600},
+        )
+        self.assertIs(type(stripped["ageInMonthsByYear"]), int)
+
+
 class DeriveValidationErrorsTests(unittest.TestCase):
     def test_no_disagreement_on_a_clean_submission(self):
         data = {"Id10013": "yes", "Id10019": "female", "finalAgeInYears": "62", "narr_language": "english"}
         self.assertEqual(derive_validation_errors(data, now=NOW), [])
+
+    def test_a_hidden_answer_does_not_decide_what_else_is_judged_relevant(self):
+        # Id10077 changed from "yes" to "dk" hides Id10077_a; its stale "less"
+        # must not make the illness history read as answered-while-hidden.
+        clean = {"Id10013": "yes", "Id10077": "dk", "Id10123": "no"}
+        dirty = {**clean, "Id10077_a": "less"}
+        entries = derive_validation_errors(dirty, now=NOW)
+        self.assertIn({"question": "Id10077_a", "rule": "relevant"}, entries)
+        self.assertNotIn({"question": "Id10123", "rule": "relevant"}, entries)
+        self.assertEqual(
+            [entry for entry in entries if entry["question"] != "Id10077_a"],
+            derive_validation_errors(clean, now=NOW),
+        )
+
+    def test_a_shown_gate_answer_still_decides_relevance(self):
+        answered = {"Id10013": "yes", "Id10077": "yes", "Id10077_a": "less", "Id10123": "no"}
+        entries = derive_validation_errors(answered, now=NOW)
+        self.assertNotIn({"question": "Id10077_a", "rule": "relevant"}, entries)
+        self.assertIn({"question": "Id10123", "rule": "relevant"}, entries)
 
     def test_constraint_violation_is_reported_without_the_answer_value(self):
         data = {

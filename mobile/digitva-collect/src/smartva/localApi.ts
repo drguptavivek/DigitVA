@@ -1,3 +1,4 @@
+import { serverKeptAnswers } from "../coding/irrelevantAnswers";
 import { getMeta, getOfflineCodingCase, type Db } from "../drafts";
 import { consentForDraft, getConsentConfig, inheritedConsentRefused } from "../consentStore";
 import { isRefused } from "../refusalBoundary";
@@ -105,7 +106,8 @@ export async function runLocalSmartVa(input: {
   let engineVersion: string | undefined;
   try {
     const request = createSmartVaRequest(
-      cleanSmartVaInput(envelope.data, input.draftId, input.sealedFields),
+      // The answers the server keeps and scores: the completed draft's calculations can still read hidden answers.
+      cleanSmartVaInput(serverKeptAnswers(envelope, new Date(at)), input.draftId, input.sealedFields),
       options.options,
     );
     await assertAllowed();

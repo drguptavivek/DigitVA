@@ -22,8 +22,9 @@ import { WHO_VA_DRAFT_SCHEMA_VERSION, createDraftId, decodeWhoVaDraft } from "..
 import { getInstrumentRuntimeIndex } from "../engine/instrument-index.js";
 import { createWhoVaSession } from "../engine/session.js";
 import {
-  applyCalculations,
+  expressionData,
   isQuestionRelevantWithCalculatedData,
+  relevanceView,
   validateAnswer
 } from "../engine/validation.js";
 import { localeFromLanguageName, resolveUiMessages, type WhoVaUiTranslations } from "../i18n.js";
@@ -244,7 +245,7 @@ function sectionStatus({
     validateAnswer(
       question,
       snapshot.data[question.name],
-      calculated,
+      expressionData(instrument, question, calculated),
       locale,
       messages,
       runtimeIndex.choiceValuesByQuestionName.get(question.name)
@@ -269,8 +270,9 @@ function sectionStatuses({
   messages: ReturnType<typeof resolveUiMessages>;
   snapshot: SessionSnapshot;
 }): ReadonlyMap<string, SectionProgressStatus> {
-  // One calculation pass for all sections, not one per section.
-  const calculated = applyCalculations(instrument, snapshot.data);
+  // The session keeps its data calculated: passing the snapshot's own object lets relevanceView's
+  // per-object cache build one view per snapshot instead of one per render.
+  const calculated = snapshot.data;
   return new Map(
     snapshot.visibleSections.map((section) => [
       section.name,
@@ -1381,13 +1383,13 @@ export function createWhoVaForm(
       [runtimeIndex]
     );
     const assistSuggestions = useMemo(() => {
-      const found: Record<string, AgeSuggestion> = ageSuggestions(snapshot.data, shownNames);
+      const found: Record<string, AgeSuggestion> = ageSuggestions(relevanceView(instrument, snapshot.data), shownNames);
       if (shownNames.has("narr_language")) {
         const language = narrationLanguageSuggestion(snapshot.data.Id10476, locale, narrationOffered);
         if (language) found.narr_language = { value: language, kind: "suggested" };
       }
       return found;
-    }, [locale, narrationOffered, shownNames, snapshot.data]);
+    }, [instrument, locale, narrationOffered, shownNames, snapshot.data]);
     useEffect(() => {
       if (view !== "form" || draftRestoreState !== "ready") return;
       const locked = new Set(snapshot.lockedQuestionNames);
@@ -1415,7 +1417,7 @@ export function createWhoVaForm(
     };
     const assistNotices = useMemo(() => {
       const notices: Record<string, AssistNotice> = {};
-      const age = deriveAge(snapshot.data);
+      const age = deriveAge(relevanceView(instrument, snapshot.data));
       const estimateHint = age?.precision === "years" ? messages.assistEstimate : messages.assistEstimatedFromDates;
       const numberText = (name: string, value: number) =>
         unitWord(name === "age_neonate_days" || name === "age_child_days" ? "days" : name === "age_child_months" ? "months" : "years", value);
@@ -1512,9 +1514,11 @@ export function createWhoVaForm(
         (issue) => issue.question === question.name && !(draftIssue && issue.code === "required")
       );
       const issues = draftIssue ? [...sessionIssues, draftIssue] : sessionIssues;
+      // ${...} in a label reads shown answers, as JavaRosa's <output> does.
+      const reads = expressionData(instrument, question, snapshot.data);
       const { code, text: rawLabel } = splitQuestionCode(
         interviewerQuestionLabel(
-          interpolateSubmissionReferences(localizedRich(question.label, locale, question.name), snapshot.data)
+          interpolateSubmissionReferences(localizedRich(question.label, locale, question.name), reads)
         )
       );
       const { instruction, text: label } = instructionLabel(rawLabel);
@@ -1527,7 +1531,10 @@ export function createWhoVaForm(
           instructionLabel(
             splitQuestionCode(
               interviewerQuestionLabel(
-                interpolateSubmissionReferences(localizedRich(previous.label, locale, previous.name), snapshot.data)
+                interpolateSubmissionReferences(
+                  localizedRich(previous.label, locale, previous.name),
+                  expressionData(instrument, previous, snapshot.data)
+                )
               )
             ).text
           ).text
@@ -1536,7 +1543,7 @@ export function createWhoVaForm(
       const labelEnglish = englishLabel
         ? instructionLabel(
             splitQuestionCode(
-              interviewerQuestionLabel(interpolateSubmissionReferences(englishLabel, snapshot.data))
+              interviewerQuestionLabel(interpolateSubmissionReferences(englishLabel, reads))
             ).text
           ).text
         : "";
@@ -1553,11 +1560,11 @@ export function createWhoVaForm(
           errorStyle={props.compactFooter ? undefined : styles.questionError}
           guidance={
             props.showSourceGuidance
-              ? interpolateSubmissionReferences(localizedRich(question.guidance, locale, ""), snapshot.data)
+              ? interpolateSubmissionReferences(localizedRich(question.guidance, locale, ""), reads)
               : ""
           }
-          hint={interpolateSubmissionReferences(localizedRich(question.hint, locale, ""), snapshot.data)}
-          hintEnglish={englishHint ? interpolateSubmissionReferences(englishHint, snapshot.data) : ""}
+          hint={interpolateSubmissionReferences(localizedRich(question.hint, locale, ""), reads)}
+          hintEnglish={englishHint ? interpolateSubmissionReferences(englishHint, reads) : ""}
           instruction={instruction}
           repeatedPrompt={repeatedPrompt}
           condensePrompts={props.condensePrompts === true}
@@ -1622,7 +1629,7 @@ export function createWhoVaForm(
 
     const answeredQuestions = useMemo(() => {
       if (view !== "preview") return [];
-      const calculated = applyCalculations(instrument, snapshot.data);
+      const calculated = snapshot.data; // already calculated by the session; one cached view per snapshot
       return instrument.questions.filter(
         (question) =>
           !["note", "calculated", "system"].includes(question.control) &&
@@ -1712,7 +1719,7 @@ export function createWhoVaForm(
                   interviewerQuestionLabel(
                     interpolateSubmissionReferences(
                       localized(question.label, locale, question.name),
-                      snapshot.data
+                      expressionData(instrument, question, snapshot.data)
                     )
                   )
                 );

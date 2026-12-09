@@ -266,6 +266,42 @@ def _is_question_relevant(
     return True
 
 
+def _blank(value: Any) -> bool:
+    # NaN is what a calculation over a missing input gives; the client's JSON sends it as null.
+    return is_empty(value) or (isinstance(value, float) and value != value)
+
+
+def _same_number(a: Any, b: Any) -> bool:
+    # "1.0", 1 and "1" are one flag value; ODK and the two engines write it differently.
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError):
+        return False
+
+
+def _with_final_calculations(current: dict, calculated: dict, rules: _Rules) -> dict:
+    """``current`` with each kept calculated value the client sent replaced by
+    the server's recalculation over the kept answers, where the two disagree.
+
+    The client calculates over its whole draft, hidden answers included (a
+    birth date left behind when "date of birth known" turned to "no" keeps
+    ageInDays at 2 and isNeonatal at "1" for an adult). Only a value that
+    differs is replaced -- 2 and '2.0', or null and NaN, are left as sent -- so
+    a payload without stale calculations stays byte-for-byte the same."""
+    kept = dict(current)
+    for question in rules.questions:
+        name = question["name"]
+        if not question["calculation"] or name not in kept or name not in calculated:
+            continue
+        sent, final = kept[name], calculated[name]
+        if (_blank(sent) and _blank(final)) or sent == final or _same_number(sent, final):
+            continue
+        if isinstance(final, float) and final.is_integer():
+            final = int(final)  # as the client's JSON writes it: 600, not 600.0
+        kept[name] = None if _blank(final) else final
+    return kept
+
+
 def strip_irrelevant_answers(
     data: dict, *, now: datetime, version: str | None = None
 ) -> tuple[dict, set[str]]:
@@ -316,7 +352,7 @@ def strip_irrelevant_answers(
             if not relevant:
                 pass_removed.append(name)
         if not pass_removed:
-            return current, removed
+            return _with_final_calculations(current, calculated, rules), removed
         for name in pass_removed:
             del current[name]
         removed.update(pass_removed)
@@ -349,7 +385,12 @@ def derive_validation_errors(data: dict, *, now: datetime, version: str | None =
     """
     try:
         rules = _rules_for(version)
-        calculated = apply_calculations(data, now=now, rules=rules)
+        # Judge relevance and constraints on what the server keeps: a hidden
+        # answer the client still sent (Id10077_a after Id10077 changed) must
+        # not decide whether a shown question is relevant or valid. The
+        # hidden answer itself is still reported below, from ``data``.
+        kept, _removed = strip_irrelevant_answers(data, now=now, version=version)
+        calculated = apply_calculations(kept, now=now, rules=rules)
     except Exception:
         # Record the failure rather than returning []. This release exists to
         # measure how often the two engines disagree; an empty list reads as
@@ -365,7 +406,7 @@ def derive_validation_errors(data: dict, *, now: datetime, version: str | None =
         if question["control"] in _NON_ANSWER_CONTROLS_FOR_VALIDATION:
             continue
         name = question["name"]
-        value = calculated.get(name)
+        value = data.get(name)  # the raw sent value on purpose: a hidden answer that was sent is itself reported
         try:
             relevant = _is_question_relevant(
                 question, calculated, now=now, rules=rules,

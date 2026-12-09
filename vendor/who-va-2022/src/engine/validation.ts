@@ -207,6 +207,20 @@ export function relevanceView(instrument: InstrumentDefinition, calculated: Subm
   return view;
 }
 
+/**
+ * The data a question's constraint and calculation read: `relevanceView`, where a hidden answer is blank, as
+ * JavaRosa reads a non-relevant node (XPathPathExpr.getRefValue). A birth date hidden after "date of birth
+ * known" turned to "no" no longer makes ageInDays 3 and isNeonatal "1", nor fails age_group's constraint on
+ * ageInDays2. Sections in SECTIONS_READING_HIDDEN_ANSWERS read `calculated`, as their relevance does.
+ */
+export function expressionData(
+  instrument: InstrumentDefinition,
+  question: InstrumentQuestion,
+  calculated: SubmissionData
+): SubmissionData {
+  return readsHiddenAnswers(question.sectionPath) ? calculated : relevanceView(instrument, calculated);
+}
+
 /** Internal fast path for callers that already hold freshly calculated data. */
 export function isQuestionRelevantWithCalculatedData(
   instrument: InstrumentDefinition,
@@ -315,7 +329,10 @@ export function validateSubmission(
   const normalized: SubmissionData = {};
   const issues: ValidationIssue[] = [];
   for (const question of instrument.questions) {
-    if (Object.hasOwn(calculated, question.name)) normalized[question.name] = calculated[question.name];
+    // A submitted calculation is the one over shown answers, as ODK Collect submits it.
+    const reads = expressionData(instrument, question, calculated);
+    const source = question.control === "calculated" ? reads : calculated;
+    if (Object.hasOwn(source, question.name)) normalized[question.name] = source[question.name];
     if (!isQuestionRelevantWithCalculatedData(instrument, question, calculated)) {
       if (question.control !== "system") delete normalized[question.name];
       continue;
@@ -324,7 +341,7 @@ export function validateSubmission(
       ...validateAnswer(
         question,
         calculated[question.name],
-        calculated,
+        reads,
         locale,
         messages,
         choiceValuesByQuestionName.get(question.name)

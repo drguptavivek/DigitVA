@@ -296,7 +296,7 @@ class DmExportStreamingTests(BaseTestCase):
         cleaned = {"Id10001": "-5", "Id10002": "=X", "Id10003": "ok"}
         with patch(
             "app.utils.va_smartva.va_smartva_02_prepdata._clean_payload_for_smartva",
-            side_effect=lambda payload, va_sid=None: dict(cleaned),
+            side_effect=lambda payload, va_sid=None, hidden=None: dict(cleaned),
         ):
             guarded = _smartva_view(dm_smartva_input_export_csv(self.user, project=PROJECT))
             raw_handle = io.StringIO()
@@ -312,6 +312,25 @@ class DmExportStreamingTests(BaseTestCase):
         self.assertIn(("Id10001", "-5"), raw_cells)
         self.assertIn(("Id10002", "=X"), raw_cells)
         self.assertNotIn(("Id10002", "'=X"), raw_cells)
+
+    def test_smartva_input_judges_hidden_answers_on_the_unfiltered_payload(self):
+        """A relevance can read a field the PII filter drops (the visit note reads
+        Id10017), so the hidden set comes from the stored payload, as the SmartVA
+        run (va_smartva_prepdata) judges it, not from the filtered copy."""
+        import app.utils.va_smartva.va_smartva_02_prepdata as prep
+
+        judged = []
+        real = prep.hidden_answer_names
+
+        def spy(payload, **kwargs):
+            judged.append(payload)
+            return real(payload, **kwargs)
+
+        with patch.object(prep, "hidden_answer_names", side_effect=spy):
+            dm_smartva_input_export_csv(self.user, project=PROJECT)
+        first = next(payload for payload in judged if payload.get("sid") == "uuid:lj7u-1")
+        self.assertEqual(first["pii_name"], "Jane Doe")  # a field the filter drops
+        self.assertEqual(first["Id10120"], "flagged-value-xyz")
 
     def test_export_carries_the_country_stamp(self):
         """rou1: the header has the column and the row cell reads the stamp."""

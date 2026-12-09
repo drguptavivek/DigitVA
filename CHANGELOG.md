@@ -5,6 +5,21 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- An answer to a hidden question now reads as blank in constraints,
+  calculations and label text, not only in skip logic (`digitva-2i0y`,
+  `digitva-1ri4`, `digitva-7eb3`, `digitva-s94t`), as JavaRosa reads a
+  non-relevant node. A birth date left behind when "date of birth known"
+  turned to "no" no longer fails the age-group check or submits a stale
+  `ageInDays`/`isNeonatal`. The server recalculates submitted calculations
+  over the answers it keeps, which corrects stale values from older clients;
+  a clean payload is unchanged. SmartVA prep, phone SmartVA and the data
+  manager's SmartVA-input export drop hidden answers from DigitVA-engine
+  payloads only; ODK payloads are untouched. Existing records are not
+  rescored. The seed and load-test interviews now send `Id10023_b`. Policy:
+  `docs/policy/va-web-form-options.md`. Tests:
+  `tests/services/test_web_form_relevance_service.py`,
+  `tests/services/test_smartva_input_fixtures.py`,
+  `vendor/who-va-2022/tests/hidden-answer-expressions.test.ts`.
 - A generated ODK form no longer reports a death before the birth as "in
   the future" (`digitva-72ra`, owner 2026-12-10). `Id10023_b` and `Id10024`
   have one ODK constraint for both checks, so their one message now names

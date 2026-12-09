@@ -133,19 +133,87 @@ export function isQuestionRelevant(
   return isQuestionRelevantWithCalculatedData(instrument, question, calculated);
 }
 
+/**
+ * Sections judged on every recorded answer, hidden ones included. The visit note
+ * (digitva-extension.ts DIGITVA_VISIT_NOTE_SECTION) reads the identity a register case prefilled inside
+ * WHO's `consented` group, hidden once consent is no. Named here, not flagged in the definition: phones
+ * keep definitions served before this rule, and drafts keep the version they started on.
+ */
+export const SECTIONS_READING_HIDDEN_ANSWERS: ReadonlySet<string> = new Set(["digitva_visit_note"]);
+
+function readsHiddenAnswers(sectionPath: readonly string[]): boolean {
+  return sectionPath.some((name) => SECTIONS_READING_HIDDEN_ANSWERS.has(name));
+}
+
+function holdsOn(
+  instrument: InstrumentDefinition,
+  question: InstrumentQuestion,
+  calculated: SubmissionData,
+  view: SubmissionData,
+  viewSectionMemo: Map<string, boolean>
+): boolean {
+  const { sectionsByName } = getInstrumentRuntimeIndex(instrument);
+  const raw = readsHiddenAnswers(question.sectionPath);
+  const data = raw ? calculated : view;
+  const sectionMemo = raw ? new Map<string, boolean>() : viewSectionMemo;
+  for (const sectionName of question.sectionPath) {
+    let holds = sectionMemo.get(sectionName);
+    if (holds === undefined) {
+      const section = sectionsByName.get(sectionName);
+      holds = !section?.relevant || !!evaluateExpression(expressionAst(section.relevant), data);
+      sectionMemo.set(sectionName, holds);
+    }
+    if (!holds) return false;
+  }
+  return !question.relevant || !!evaluateExpression(expressionAst(question.relevant), data);
+}
+
+const relevanceViews = new WeakMap<InstrumentDefinition, WeakMap<SubmissionData, SubmissionData>>();
+
+/**
+ * The data skip logic reads: `calculated` without the answers to questions that are hidden, resolved to a
+ * fixed point and with calculations recomputed, as the server strips a submission
+ * (app/services/web_form_relevance_service.py strip_irrelevant_answers). A hidden answer stays in the draft
+ * (switching back restores it) but must not decide what else is shown: Id10077 changed from "yes" to "dk"
+ * hides Id10077_a, whose stale "less" would otherwise keep hiding the illness history. An evaluation error
+ * keeps the answer, as on the server. Cached per data object: callers never mutate data after asking.
+ * The sections in SECTIONS_READING_HIDDEN_ANSWERS are judged on `calculated` instead.
+ */
+export function relevanceView(instrument: InstrumentDefinition, calculated: SubmissionData): SubmissionData {
+  let views = relevanceViews.get(instrument);
+  if (!views) relevanceViews.set(instrument, (views = new WeakMap()));
+  const cached = views.get(calculated);
+  if (cached) return cached;
+  const current: SubmissionData = { ...calculated };
+  let view = calculated;
+  for (;;) {
+    const sectionMemo = new Map<string, boolean>();
+    const hidden: string[] = [];
+    for (const question of instrument.questions) {
+      if (question.control === "system" || question.control === "calculated") continue;
+      if (!Object.hasOwn(current, question.name)) continue;
+      try {
+        if (!holdsOn(instrument, question, calculated, view, sectionMemo)) hidden.push(question.name);
+      } catch {
+        // Keep the answer: this only ever ignores, never invents.
+      }
+    }
+    if (!hidden.length) break;
+    for (const name of hidden) delete current[name];
+    view = applyCalculations(instrument, current);
+  }
+  views.set(calculated, view);
+  views.set(view, view);
+  return view;
+}
+
 /** Internal fast path for callers that already hold freshly calculated data. */
 export function isQuestionRelevantWithCalculatedData(
   instrument: InstrumentDefinition,
   question: InstrumentQuestion,
   calculated: SubmissionData
 ): boolean {
-  const { sectionsByName } = getInstrumentRuntimeIndex(instrument);
-  for (const sectionName of question.sectionPath) {
-    const section = sectionsByName.get(sectionName);
-    if (section?.relevant && !evaluateExpression(expressionAst(section.relevant), calculated)) return false;
-  }
-  if (question.relevant && !evaluateExpression(expressionAst(question.relevant), calculated)) return false;
-  return true;
+  return holdsOn(instrument, question, calculated, relevanceView(instrument, calculated), new Map());
 }
 
 /** Evaluates an XLSForm group independently from the questions it contains. */
@@ -155,12 +223,18 @@ export function isSectionRelevantWithCalculatedData(
   calculated: SubmissionData
 ): boolean {
   const { sectionsByName } = getInstrumentRuntimeIndex(instrument);
+  const ancestry: string[] = [];
+  for (let at: InstrumentSection | undefined = section; at && !ancestry.includes(at.name); ) {
+    ancestry.push(at.name);
+    at = at.parent ? sectionsByName.get(at.parent) : undefined;
+  }
+  const data = readsHiddenAnswers(ancestry) ? calculated : relevanceView(instrument, calculated);
   let current: InstrumentSection | undefined = section;
   const visited = new Set<string>();
   while (current) {
     if (visited.has(current.name)) throw new Error(`Circular section hierarchy at '${current.name}'`);
     visited.add(current.name);
-    if (current.relevant && !evaluateExpression(expressionAst(current.relevant), calculated)) return false;
+    if (current.relevant && !evaluateExpression(expressionAst(current.relevant), data)) return false;
     current = current.parent ? sectionsByName.get(current.parent) : undefined;
   }
   return true;

@@ -15,6 +15,12 @@ module ports ``isQuestionRelevantWithCalculatedData`` / ``applyCalculations``
 / the constraint half of ``validateAnswer`` from ``validation.ts``, node for
 node, for both beads to share -- one re-derivation, not two.
 
+The browser now judges relevance the way :func:`strip_irrelevant_answers`
+does: answers to hidden questions count as blank (``relevanceView`` in
+``validation.ts``, beads digitva-ctj9, docs/policy/xform-expression-evaluator.md),
+except for the visit note (``SECTIONS_READING_HIDDEN_ANSWERS``).
+:func:`derive_validation_errors` still evaluates the raw answers in one pass.
+
 Two behaviours callers must not conflate:
 
 * :func:`strip_irrelevant_answers` -- used at final submit only (never on a

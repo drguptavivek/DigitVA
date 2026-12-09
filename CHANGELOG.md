@@ -3,6 +3,27 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-09
+
+- A hidden answer no longer drives skip logic (`digitva-ctj9`, field
+  tester's report). Changing `Id10077` from yes to no, dk or ref after
+  answering "died within 7 days" left the hidden `Id10077_a` = "less" in
+  force: `Id10077_b` stayed shown under dk/ref, and the illness history
+  (illness duration, signs and symptoms, health service use, risk factors,
+  neonatal/child) stayed skipped. The engine now judges relevance on the
+  answers that are shown, to a fixed point, as the server's submit strip
+  already did. Hidden answers stay in the draft so switching back restores
+  them. The visit note is exempt, named in the engine rather than flagged in the
+  definition, because it reads register-prefilled identity behind the consent
+  gate and phones keep definitions served before this rule. Clearing hidden
+  answers outright was rejected: correcting one controlling answer, such as
+  an age, would wipe whole sections. The audit found 147 hideable questions
+  driving about 1000 conditions, so the fix is engine-wide, not a per-question
+  patch. Policy: `docs/policy/xform-expression-evaluator.md`. The form
+  definition and its version are unchanged. Phones get it with the next APK/web
+  export; the web form with the next server deploy. Audit of affected
+  submissions: `digitva-01sf`.
+
 ## 2026-12-08
 
 - Staging deploy of `f68d139ea` from `60690f5c7` (owner go): ships

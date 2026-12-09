@@ -593,10 +593,10 @@ describe("doris_support_whova_2022", () => {
     expect(relevant("dob_precision", { Id10013: "yes", Id10020: "no" })).toBe(true);
     expect(relevant("dob_precision", { Id10013: "yes", Id10020: "ref" })).toBe(true);
     expect(relevant("dob_precision", { Id10013: "yes", Id10020: "yes" })).toBe(false);
-    expect(relevant("dob_month_year", { Id10013: "yes", dob_precision: "month_year" })).toBe(true);
-    expect(relevant("dob_month_year", { Id10013: "yes", dob_precision: "year" })).toBe(false);
-    expect(relevant("dob_year", { Id10013: "yes", dob_precision: "year" })).toBe(true);
-    expect(relevant("dob_year", { Id10013: "yes", dob_precision: "neither" })).toBe(false);
+    expect(relevant("dob_month_year", { Id10013: "yes", Id10020: "no", dob_precision: "month_year" })).toBe(true);
+    expect(relevant("dob_month_year", { Id10013: "yes", Id10020: "no", dob_precision: "year" })).toBe(false);
+    expect(relevant("dob_year", { Id10013: "yes", Id10020: "no", dob_precision: "year" })).toBe(true);
+    expect(relevant("dob_year", { Id10013: "yes", Id10020: "no", dob_precision: "neither" })).toBe(false);
     expect(q("dob_month_year").appearance).toBe("month-year");
     expect(q("dob_year").appearance).toBe("year");
   });
@@ -736,9 +736,9 @@ describe("doris_support_whova_2022", () => {
     it("replaces the relevance only with the extension", () => {
       expect(whoId10340.relevant?.source).toContain("Id10299");
       expect(q("Id10340").relevant?.source).not.toContain("Id10299");
-      expect(relevant("Id10340", { ...WOMAN, Id10312: "yes" })).toBe(true);
+      expect(relevant("Id10340", { ...WOMAN, Id10296: "no", Id10305: "no", Id10312: "yes" })).toBe(true);
       expect(
-        relevant("Id10340", { ...WOMAN, Id10305: "no", Id10312: "no", Id10313: "no", Id10334: "yes" })
+        relevant("Id10340", { ...WOMAN, Id10296: "no", Id10305: "no", Id10312: "no", Id10313: "no", Id10334: "yes" })
       ).toBe(true);
       expect(relevant("Id10340", { ...WOMAN, Id10312: "yes", Id10077: "yes", Id10077_a: "less" })).toBe(
         false

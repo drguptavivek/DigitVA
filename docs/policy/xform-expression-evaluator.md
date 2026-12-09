@@ -3,7 +3,7 @@ title: XLSForm Expression Evaluator Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-09-20
+last_updated: 2026-12-09
 ---
 
 # XLSForm Expression Evaluator Policy
@@ -130,6 +130,37 @@ Python truthiness — which would diverge on `0`, `""`, `"0"` and `None` (e.g.
 `asBoolean(0)` is `false` but `asBoolean("0")` is also `false`, while
 `equal(0, "")` is `false` because `isEmpty("")` is `true` but `isEmpty(0)` is
 not).
+
+## A hidden answer does not decide what else is shown
+
+Decided 2026-12-09 (beads digitva-ctj9). Skip logic reads only the answers to
+questions that are currently shown. An answer to a hidden question stays in
+the draft, so switching the controlling answer back restores it. But it counts
+as blank for every `relevant` until its question is shown again, and it is
+dropped at submission, as before. The browser engine
+(`vendor/who-va-2022/src/engine/validation.ts` `relevanceView`) resolves this
+to a fixed point with calculations recomputed. That is the rule
+`app/services/web_form_relevance_service.py` `strip_irrelevant_answers`
+already applied at final submit.
+
+Why: the field test changed `Id10077` from yes to dk after answering
+`Id10077_a` = "less than 7 days". The hidden "less" kept `Id10077_b` shown
+and kept the whole illness history (`illdur`, signs and symptoms, health
+service use, risk factors, neonatal/child) skipped. A record could then go
+out without the illness history. The same holds for every gated answer, for
+example a stillbirth answer (`Id10114`) left behind when the age changes.
+This matches ODK Collect: JavaRosa's `XPathPathExpr.getRefValue` reads a
+non-relevant node as empty (`node.isRelevant() ? node.getValue() : null`,
+then `null` unpacks to `""`), and the ODK XForms spec removes non-relevant
+nodes from the submission. Keeping the hidden value in the draft is ours;
+ODK Collect's own behaviour there is unverified, and it changes neither
+skip logic nor the submitted data.
+
+Exception: the visit note (`SECTIONS_READING_HIDDEN_ANSWERS` in
+`validation.ts`), named in the engine rather than flagged in the definition,
+because phones keep definitions served before this rule. It reads the identity a register case prefilled inside WHO's `consented` group,
+which is hidden once consent is no. No other relevance reads an answer from
+a gated group it is not itself inside (audit 2026-12-09).
 
 ## What did not port faithfully, and why it does not matter here
 

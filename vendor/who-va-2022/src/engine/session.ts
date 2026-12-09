@@ -10,6 +10,7 @@ import {
   getQuestion,
   isQuestionRelevantWithCalculatedData,
   isSectionRelevantWithCalculatedData,
+  relevanceView,
   validateAnswer,
   validateSubmission
 } from "./validation.js";
@@ -344,7 +345,8 @@ class UniversalWhoVaSession implements WhoVaSession {
         current.relevant
       ].filter(
         (expression): expression is NonNullable<typeof expression> =>
-          expression !== undefined && !evaluateExpression(getCompiledExpressionAst(expression), this.data)
+          expression !== undefined &&
+          !evaluateExpression(getCompiledExpressionAst(expression), relevanceView(this.instrument, this.data))
       );
       const controller = failing
         .flatMap((expression) => referencedNames(getCompiledExpressionAst(expression)))

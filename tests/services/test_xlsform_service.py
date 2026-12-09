@@ -138,6 +138,8 @@ class XlsFormBase(BaseTestCase):
             "[ऑडियो रिकॉर्ड करें या छोड़ें और अगले प्रश्न में पाठ दर्ज करें]",
         )
         cls._text("hi", "choice", "sas01/1", "label", "HI-SAS01-1")
+        # An approved translation of the old "in the future" wording (digitva-72ra).
+        cls._text("hi", "question", "Id10023_b", "constraint_message", "HI-ONLY-FUTURE")
         cls._text("hi", "choice", "YES_NO/yes", "label", "HI-YES")  # a WHO choice, from the cached reference
         cls._text("hi", "question", "Id10017", "label", "MACHINE-DRAFT", source="machine")
 
@@ -260,6 +262,45 @@ class XlsFormContentTests(XlsFormBase):
         # WHO 2026111301 ships these itself; no deviation applies (digitva-lakv).
         self.assertEqual(rows["Id10304_a"]["relevant"], "selected(${Id10304},'yes')")
         self.assertEqual(rows["Id10230"]["agegroup"], "C_A")
+
+    def test_death_date_messages_name_birth_in_every_language(self):
+        # digitva-72ra: one ODK constraint refuses a future death and a death
+        # before the birth, so its one message must name both.
+        _form, data = self._build(self.FULL)
+        rows = {r["name"]: r for r in _sheet(data, "survey") if "name" in r}
+        for name in ("Id10023_b", "Id10024"):
+            with self.subTest(question=name):
+                english = rows[name]["constraint_message::English (en)"]
+                self.assertIn("future", english)
+                self.assertIn("birth", english)
+                # The stale translation never reaches the form, and the cell is
+                # not left empty (pyxform would show "-"): English stands in.
+                self.assertEqual(rows[name]["constraint_message::Hindi (hi)"], english)
+
+    def test_registration_message_fills_languages_without_a_translation(self):
+        # digitva-72ra review: Id10071 has no Hindi constraint_message, so the
+        # cell used to be empty (pyxform's "-"); it now carries the English.
+        _form, data = self._build(self.FULL)
+        row = next(r for r in _sheet(data, "survey") if r.get("name") == "Id10071")
+        english = row["constraint_message::English (en)"]
+        self.assertEqual(english, "Date of registration cannot be before the date of death.")
+        self.assertEqual(row["constraint_message::Hindi (hi)"], english)
+
+    def test_an_odk_message_uses_its_own_locale_text_when_given(self):
+        messages = {
+            "Id10023_b": {"en": "EN-COMBINED", "hi": "HI-COMBINED"},
+            "Id10024": "EN-ONLY-STRING",  # a plain string is English
+        }
+        with patch.object(xf, "_odk_messages", return_value={k: xf._message(v) for k, v in messages.items()}):
+            _form, data = self._build(self.FULL)
+        rows = {r["name"]: r for r in _sheet(data, "survey") if "name" in r}
+        self.assertEqual(rows["Id10023_b"]["constraint_message::Hindi (hi)"], "HI-COMBINED")
+        self.assertEqual(rows["Id10024"]["constraint_message::Hindi (hi)"], "EN-ONLY-STRING")
+
+    def test_a_plain_string_odk_message_is_english(self):
+        deviations = {"odk_questions": {"Id10071": {"constraintMessage": "PLAIN"}, "Id10024": {"constraint": {"source": "."}}}}
+        with patch.object(xf, "_deviations", return_value=deviations):
+            self.assertEqual(xf._odk_messages(), {"Id10071": {"en": "PLAIN"}})
 
     def test_id10304_follows_who_2026111301_in_odk_and_web(self):
         # digitva-lakv: WHO's November 2026 rule, adopted unchanged.
@@ -411,13 +452,18 @@ class XlsFormContentTests(XlsFormBase):
         }
         deviations = xf._deviations()
         self.assertIn("Id10365", deviations["questions"])  # present before absent
+        self.assertIn("Id10071", deviations["odk_questions"])
         checked = set()
-        for name, change in deviations["questions"].items():
+        # "odk_questions" (digitva-ctxt) mirror rules the web runtime composes,
+        # so the served web definition is still the reference for them.
+        for name, change in [*deviations["questions"].items(), *deviations["odk_questions"].items()]:
             question, row = web[name], rows[name]
             with self.subTest(question=name):
                 self.assertEqual(row.get("constraint"), (question.get("constraint") or {}).get("source"))
+                # An ODK-only message names reasons the web gives separately (digitva-72ra).
+                odk_message = deviations["odk_questions"].get(name, {}).get("constraintMessage", {}).get("en")
                 self.assertEqual(
-                    row.get("constraint_message::English (en)"), question["constraintMessage"].get("en")
+                    row.get("constraint_message::English (en)"), odk_message or question["constraintMessage"].get("en")
                 )
                 self.assertEqual(row.get("relevant"), (question.get("relevant") or {}).get("source"))
                 self.assertEqual(row.get("agegroup"), question.get("ageGroup"))
@@ -425,7 +471,7 @@ class XlsFormContentTests(XlsFormBase):
                     odk = [(c["name"], c["label::English (en)"]) for c in choices if c.get("list_name") == question["listName"]]
                     self.assertEqual(odk, [(c["value"], c["label"]["en"]) for c in question["choices"]])
                 checked.add(name)
-        self.assertEqual(checked, set(deviations["questions"]))
+        self.assertEqual(checked, set(deviations["questions"]) | set(deviations["odk_questions"]))
         # Dropped, not merely unchanged (owner decision 2026-10-06: the one WHO check not kept).
         self.assertNotIn("constraint", rows["Id10365"])
         self.assertNotIn("constraint_message::English (en)", rows["Id10365"])

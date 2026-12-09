@@ -5,6 +5,31 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- A generated ODK form no longer reports a death before the birth as "in
+  the future" (`digitva-72ra`, owner 2026-12-10). `Id10023_b` and `Id10024`
+  have one ODK constraint for both checks, so their one message now names
+  both: "Date of death cannot be in the future or before the date of birth."
+  and "Year of death cannot be in the future or before the year of birth."
+  An ODK-only message fills every language column of its row with its own
+  text or the English, never an older translation or pyxform's `-`; this
+  also gives `Id10071` the English registration-date message in languages
+  that had no translation of it and showed `-`.
+  New forms only; forms on ODK Central are untouched; the web form keeps
+  its separate per-reason messages. Docs:
+  `docs/policy/va-form-project-configuration.md`. Tests:
+  `tests/services/test_xlsform_service.py`.
+- The WHO instrument JSON can be rebuilt from its sources again without
+  pulling in unreviewed changes (`digitva-ctxt`). Three ODK-only rules (the
+  death-before-birth checks on `Id10023_b` and `Id10024`, the registration
+  check on `Id10071`) move to a new `odk_questions` map in
+  `resource/who_va_2022_deviations.json`. The ODK form applies it after
+  `questions` and its output is byte-identical; the instrument build skips
+  it, because the web runtime already adds those rules in `instrument.ts`
+  and would otherwise add them twice. A test now requires a rebuild to equal
+  the checked-in `who-va-2022.instrument.json` byte for byte. Docs:
+  `docs/policy/va-form-project-configuration.md`. Tests:
+  `tests/services/test_xlsform_instrument_builder.py`,
+  `tests/services/test_xlsform_service.py`.
 - DigitVA Collect drops answers to hidden questions when an interview is
   finished, on every path: Finish, an incomplete outcome, an interviewer
   revision and a supervisor correction (`digitva-asur`). ODK Collect does the

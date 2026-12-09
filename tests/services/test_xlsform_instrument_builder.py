@@ -198,6 +198,37 @@ class WhoVa2022ConformanceTests(BaseTestCase):
         self.assertLessEqual(found, allowed, f"unexpected locales in shipped instrument: {found - allowed}")
 
 
+class ShippedInstrumentRebuildTests(BaseTestCase):
+    """digitva-ctxt: the checked-in instrument is exactly what
+    tooling/who-va-2022/build-instrument-from-xlsform.py writes from the
+    reference workbook and resource/who_va_2022_deviations.json, so a rebuild
+    can never pull in changes nobody reviewed. ODK-only entries
+    ("odk_questions") must stay out of it."""
+
+    def _script(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "build_instrument_from_xlsform_script",
+            REPO_ROOT / "tooling/who-va-2022/build-instrument-from-xlsform.py",
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_rebuild_equals_the_checked_in_instrument_byte_for_byte(self):
+        script = self._script()
+        self.assertEqual(script.render(script.build()), INSTRUMENT.read_text(encoding="utf-8"))
+
+    def test_odk_only_entries_are_not_baked_into_the_instrument(self):
+        deviations = json.loads((REPO_ROOT / "resource/who_va_2022_deviations.json").read_text(encoding="utf-8"))
+        self.assertIn("Id10071", deviations["odk_questions"])  # present before absent
+        shipped = {q["name"]: q for q in json.loads(INSTRUMENT.read_text(encoding="utf-8"))["questions"]}
+        for name, change in deviations["odk_questions"].items():
+            with self.subTest(question=name):
+                if "constraint" in change:
+                    self.assertNotEqual((shipped[name].get("constraint") or {}).get("source"), change["constraint"]["source"])
+
+
 class TypeCoverageTests(BaseTestCase):
     """The converter's type map must match the engine's QuestionControl union.
 

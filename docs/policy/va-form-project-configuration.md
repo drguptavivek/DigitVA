@@ -1035,6 +1035,32 @@ reach an interviewer), and `nmh` becomes the first row of its group. A test
 compares every deviated question of the ODK form with the web definition
 (constraint, message, relevance, age group, choices).
 
+**ODK-only entries (`digitva-ctxt`, 2026-12-10).** Some web rules are not in
+the instrument JSON at all: the web runtime composes them on top of it, always
+on, in `vendor/who-va-2022/src/instrument.ts` (the death-before-birth checks on
+`Id10023_b` and `Id10024`, and the registration-date check on `Id10071`). ODK
+has no such runtime, so the deviations file carries their ODK cells under a
+separate `odk_questions` map. `xlsform_service.py` applies it after
+`questions`; the instrument build ignores it. Putting them under `questions`
+would bake them into the base JSON, where the runtime would append its check a
+second time. A test rebuilds the instrument from the reference workbook and
+the deviations file and requires the result to equal the checked-in
+`who-va-2022.instrument.json` byte for byte, so the JSON cannot drift from
+its sources again.
+
+ODK has one `constraint_message` per question where the web names each failing
+reason separately (`constraintReasons`). So `Id10023_b` and `Id10024`, whose
+single ODK constraint refuses both a future death and a death before the birth,
+carry one message naming both reasons (`digitva-72ra`, owner 2026-12-10;
+previously a death before the birth was reported as "in the future"). An
+`odk_questions` message owns every language column of its row: it uses its own
+per-language text where the entry gives one, otherwise the English, and never
+a stored translation of different wording (nor pyxform's `-` for a missing
+one). This also applies to `Id10071`'s registration-date message: a project
+language with no translation of it, which showed `-` before, now shows the
+English "Date of registration cannot be before the date of death." This changes newly generated ODK forms only; forms already on ODK
+Central are untouched.
+
 **`Id10365`'s check stays dropped; every other WHO check stays (owner decision
 2026-10-06).** WHO's constraint on `Id10365` (`not(selected(${Id10363}, 'no')
 and selected(${Id10365}, 'no'))`) is dropped in the web instrument and the ODK

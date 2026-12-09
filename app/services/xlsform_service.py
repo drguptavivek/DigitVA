@@ -465,10 +465,14 @@ def _apply_deviations(survey: list[dict], choices: list[dict]) -> list[dict]:
     web serves English only, ODK offers the project's locales
     (``compose_project_form``), which meets the same "no placeholder" rule. A
     key this does not understand fails loudly rather than being dropped.
+    ``odk_questions`` entries are applied after ``questions``, in the same shape.
     """
     deviations = _deviations()
     rows = {row["name"]: row for row in survey if row.get("name")}
-    for name, change in deviations["questions"].items():
+    # "odk_questions" (digitva-ctxt): ODK cells for rules the web runtime
+    # composes on top of the instrument, so the instrument build skips them.
+    entries = [*deviations["questions"].items(), *deviations.get("odk_questions", {}).items()]
+    for name, change in entries:
         row = rows.get(name)
         if row is None:
             raise XlsFormError(f"The deviations name {name}, which the WHO form lacks.", status_code=500)
@@ -479,7 +483,7 @@ def _apply_deviations(survey: list[dict], choices: list[dict]) -> list[dict]:
             if key in change:
                 _set_cell(row, key, (change[key] or {}).get("source"))
         if "constraintMessage" in change:
-            _set_cell(row, "constraint_message", change["constraintMessage"].get("en"))
+            _set_cell(row, "constraint_message", _message(change["constraintMessage"]).get("en"))
         if "ageGroup" in change:
             row["agegroup"] = change["ageGroup"]
         if "choices" in change and name != "language":
@@ -492,6 +496,20 @@ def _apply_deviations(survey: list[dict], choices: list[dict]) -> list[dict]:
             raise XlsFormError(f"Section deviation {name} cannot be applied.", status_code=500)
         row["label"] = change["label"]["en"]
     return choices
+
+
+def _message(value) -> dict:
+    """A ``constraintMessage`` as ``{locale: text}``; a plain string is English."""
+    return {"en": value} if isinstance(value, str) else (value or {})
+
+
+def _odk_messages() -> dict[str, dict]:
+    """``odk_questions`` constraint messages by question name (digitva-72ra)."""
+    messages = {
+        name: _message(change.get("constraintMessage"))
+        for name, change in _deviations().get("odk_questions", {}).items()
+    }
+    return {name: message for name, message in messages.items() if message.get("en")}
 
 
 def _set_cell(row: dict, column: str, value: str | None) -> None:
@@ -726,7 +744,7 @@ def compose_project_form(
         extensions=list(extensions),
         style=str(settings.get("style") or "pages"),
     )
-    _attach_translations(form, translations, cleared_cells=cleared_cells)
+    _attach_translations(form, translations, cleared_cells=cleared_cells, odk_messages=_odk_messages())
     _drop_unserved_languages(form)
     return form
 
@@ -746,13 +764,20 @@ def _attach_translations(
     translations: dict[str, dict],
     *,
     cleared_cells: set[tuple[str, str]] | frozenset[tuple[str, str]] = frozenset(),
+    odk_messages: dict[str, dict] | None = None,
 ) -> None:
     """Add ``<field>::<code>`` keys to rows; the choice labels of project lists
     (languages, sites, narration, units) read the same in every language.
 
     A cleared English cell is an intentional override, so its localized
     translations are cleared with it rather than reintroducing the old value.
+
+    ``odk_messages`` (digitva-72ra): an ``odk_questions`` constraint message
+    owns every language column of its row -- its own text for a locale where
+    given, else the English. A stored translation translates different (web)
+    wording, and an empty cell would show pyxform's ``-``.
     """
+    odk_messages = odk_messages or {}
     for row in form.survey:
         name = row.get("name")
         if not name:
@@ -762,9 +787,13 @@ def _attach_translations(
                 if (
                     field_name in _TRANSLATED_SURVEY_FIELDS
                     and (name, field_name) not in cleared_cells
+                    and not (field_name == "constraint_message" and name in odk_messages)
                     and text
                 ):
                     row[f"{field_name}::{code}"] = text
+            if name in odk_messages:
+                message = odk_messages[name]
+                row[f"constraint_message::{code}"] = message.get(code) or message["en"]
     for row in form.choices:
         label = row.get("label")
         for code, payload in translations.items():

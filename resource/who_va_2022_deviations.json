@@ -1,10 +1,10 @@
 {
-  "_comment": "Deliberate departures of the web instrument from the WHO V2.0 workbook (policy: docs/policy/va-form-project-configuration.md, 'Deviations from the WHO reference'). One list: tooling/who-va-2022/build-instrument-from-xlsform.py applies it to the instrument JSON, app/services/xlsform_service.py applies the same entries to the ODK form. Entries use the instrument's own field shapes.",
+  "_comment": "Deliberate departures of the web instrument from the WHO V2.0 workbook (policy: docs/policy/va-form-project-configuration.md, 'Deviations from the WHO reference'). One list: tooling/who-va-2022/build-instrument-from-xlsform.py applies it to the instrument JSON, app/services/xlsform_service.py applies the same entries to the ODK form. Entries use the instrument's own field shapes. 'odk_questions' holds ODK cells for rules the web runtime composes on top of the instrument (vendor/who-va-2022/src/instrument.ts); only the ODK form applies them, after 'questions' (digitva-ctxt).",
   "notes": {
     "Id10365": "The source constraint rejects a valid normal birth-weight combination (no health card, Id10363 = No, Id10365 = No). Dropped; owner decision 2026-10-06, see docs/kb/WHO_VA_2022_Docs/id10365-birth-size-flow.md. Every other WHO check stays.",
     "Id10382": "Matches the interviewer guidance that 99 means don't know and a true 88-hour estimate is entered as 87; a clearer app-supplied message than the workbook's.",
     "Id10023_a": "Clearer app-supplied English constraint message than the workbook's.",
-    "Id10023_b": "Clearer app-supplied English constraint message than the workbook's.",
+    "Id10023_b": "Clearer app-supplied English constraint message than the workbook's. Its death-not-before-birth constraint is ODK only (odk_questions): the web runtime adds it in instrument.ts (withDeathBirthChecks). Its ODK message names both reasons (digitva-72ra).",
     "nmh": "Shown under consented > injuries_accidents so the mid-form guidance appears with the injury section instead of as a detached completion-screen item. ODK: the row moves to the top of that group.",
     "language": "The web app ships English only; the workbook's placeholder 'Language 2' / 'Language 3' choices must never reach an interviewer. ODK: the list is the project's approved and active display locales instead (xlsform_service), which meets the same rule.",
     "Id10007": "App-added name validation; the workbook carries none.",
@@ -12,7 +12,9 @@
     "Id10477": "The package's own curated symptom checklist, narrower than the workbook's select_510 list.",
     "Id10478": "The package's own curated symptom checklist, narrower than the workbook's select_511 list.",
     "Id10479": "The package's own curated symptom checklist, narrower than the workbook's select_512 list.",
-    "consented": "Relabelled from the workbook's 'Skip to end if not consented'."
+    "consented": "Relabelled from the workbook's 'Skip to end if not consented'.",
+    "Id10024": "ODK only: the web runtime adds the year-of-death-not-before-birth check in instrument.ts (withDeathBirthChecks). Its ODK message names both reasons (digitva-72ra).",
+    "Id10071": "ODK only: the web runtime adds the registration-date checks in instrument.ts (withRegistrationDateChecks)."
   },
   "questions": {
     "Id10365": {
@@ -71,14 +73,11 @@
         "required": true,
         "dataType": "date",
         "constraint": {
-          "source": ". <= today() and (not(selected(${Id10020}, 'yes')) or string-length(${Id10021}) = 0 or . >= ${Id10021}) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'month_year')) or string-length(${dob_month_year}) = 0 or . >= ${dob_month_year}) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'year')) or string-length(${dob_year}) = 0 or . >= ${dob_year})"
+          "source": ". <= today()"
         },
         "constraintMessage": {
           "en": "Date of death cannot be in the future."
         }
-      },
-      "constraint": {
-        "source": ". <= today() and (not(selected(${Id10020}, 'yes')) or string-length(${Id10021}) = 0 or . >= ${Id10021}) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'month_year')) or string-length(${dob_month_year}) = 0 or . >= ${dob_month_year}) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'year')) or string-length(${dob_year}) = 0 or . >= ${dob_year})"
       }
     },
     "nmh": {
@@ -363,20 +362,24 @@
           "sourceRow": 272
         }
       ]
+    }
+  },
+  "odk_questions": {
+    "Id10023_b": {
+      "constraintMessage": {
+        "en": "Date of death cannot be in the future or before the date of birth.",
+        "hi": "मृत्यु की तारीख भविष्य की या जन्म की तारीख से पहले की नहीं हो सकती।",
+        "ta": "இறந்த தேதி எதிர்காலத்திலோ பிறந்த தேதிக்கு முன்போ இருக்கக்கூடாது."
+      },
+      "constraint": {
+        "source": ". <= today() and (not(selected(${Id10020}, 'yes')) or string-length(${Id10021}) = 0 or . >= ${Id10021}) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'month_year')) or string-length(${dob_month_year}) = 0 or . >= ${dob_month_year}) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'year')) or string-length(${dob_year}) = 0 or . >= ${dob_year})"
+      }
     },
     "Id10024": {
       "constraintMessage": {
-        "en": "Year of Death can not be in the future"
-      },
-      "validation": {
-        "required": true,
-        "dataType": "date",
-        "constraint": {
-          "source": ". <= today() and .>= date(date('1915-01-01')) and (not(selected(${Id10020}, 'yes')) or string-length(${Id10021}) = 0 or ${Id10021} < . + if(regex(., '^(19|20)(0[48]|[2468][048]|[13579][26])-|^2000-'), 366, 365)) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'month_year')) or string-length(${dob_month_year}) = 0 or ${dob_month_year} < . + if(regex(., '^(19|20)(0[48]|[2468][048]|[13579][26])-|^2000-'), 366, 365)) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'year')) or string-length(${dob_year}) = 0 or ${dob_year} < . + if(regex(., '^(19|20)(0[48]|[2468][048]|[13579][26])-|^2000-'), 366, 365))"
-        },
-        "constraintMessage": {
-          "en": "Year of Death can not be in the future"
-        }
+        "en": "Year of death cannot be in the future or before the year of birth.",
+        "hi": "मृत्यु का वर्ष भविष्य का या जन्म के वर्ष से पहले का नहीं हो सकता।",
+        "ta": "இறந்த ஆண்டு எதிர்காலத்திலோ பிறந்த ஆண்டுக்கு முன்போ இருக்கக்கூடாது."
       },
       "constraint": {
         "source": ". <= today() and .>= date(date('1915-01-01')) and (not(selected(${Id10020}, 'yes')) or string-length(${Id10021}) = 0 or ${Id10021} < . + if(regex(., '^(19|20)(0[48]|[2468][048]|[13579][26])-|^2000-'), 366, 365)) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'month_year')) or string-length(${dob_month_year}) = 0 or ${dob_month_year} < . + if(regex(., '^(19|20)(0[48]|[2468][048]|[13579][26])-|^2000-'), 366, 365)) and (not((selected(${Id10020}, 'no') or selected(${Id10020}, 'ref')) and selected(${dob_precision}, 'year')) or string-length(${dob_year}) = 0 or ${dob_year} < . + if(regex(., '^(19|20)(0[48]|[2468][048]|[13579][26])-|^2000-'), 366, 365))"
@@ -385,16 +388,6 @@
     "Id10071": {
       "constraintMessage": {
         "en": "Date of registration cannot be before the date of death."
-      },
-      "validation": {
-        "required": true,
-        "dataType": "date",
-        "constraint": {
-          "source": ". <= today() and if(selected(${Id10022}, 'yes'), string-length(${Id10023}) = 0 or . >= ${Id10023}, string-length(${Id10024}) = 0 or . >= ${Id10024})"
-        },
-        "constraintMessage": {
-          "en": "Date of registration cannot be before the date of death."
-        }
       },
       "constraint": {
         "source": ". <= today() and if(selected(${Id10022}, 'yes'), string-length(${Id10023}) = 0 or . >= ${Id10023}, string-length(${Id10024}) = 0 or . >= ${Id10024})"

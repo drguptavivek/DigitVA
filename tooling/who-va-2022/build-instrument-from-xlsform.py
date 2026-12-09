@@ -57,7 +57,9 @@ def _apply(target: dict, overrides: dict) -> None:
             target[field] = value
 
 
-def main() -> None:
+def build() -> dict:
+    """The instrument as this script writes it. "odk_questions" in the
+    deviations file is ODK-only and deliberately not applied (digitva-ctxt)."""
     instrument = build_instrument_from_xlsform(WORKBOOK, locales={"en"})
 
     questions_by_name = {question["name"]: question for question in instrument["questions"]}
@@ -74,8 +76,16 @@ def main() -> None:
     sections_by_name = {section["name"]: section for section in instrument["sections"]}
     for name, overrides in SECTION_DEVIATIONS.items():
         _apply(sections_by_name[name], overrides)
+    return instrument
 
-    OUTPUT.write_text(json.dumps(instrument, indent=2, ensure_ascii=False) + "\n")
+
+def render(instrument: dict) -> str:
+    return json.dumps(instrument, indent=2, ensure_ascii=False) + "\n"
+
+
+def main() -> None:
+    instrument = build()
+    OUTPUT.write_text(render(instrument))
     print(
         f"wrote {OUTPUT.relative_to(REPO_ROOT)}: "
         f"{len(instrument['questions'])} questions, {len(instrument['sections'])} sections"

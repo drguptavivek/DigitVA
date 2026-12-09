@@ -5,6 +5,10 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- Attachment sync no longer lazy-loads expired ORM state from worker
+  threads: `va_odk_sync_form_attachments` reloads `va_form` and builds the
+  first client in the calling thread after its rollback, fixing "session is
+  provisioning a new connection" (`digitva-x0eb`).
 - Staging deploy of `cf24d8f8d` from `f68d139ea` (owner go): ships the
   hidden-answer fixes (`digitva-ctj9`, `digitva-2i0y`, `digitva-1ri4`,
   `digitva-asur`), the young-child age fix (`digitva-wo5e`, `digitva-rdo6`),

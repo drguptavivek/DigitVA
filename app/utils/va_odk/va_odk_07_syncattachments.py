@@ -675,6 +675,17 @@ def va_odk_sync_form_attachments(
         per_sid_refused,
     ) = _load_existing_attachment_state(list(upserted_map.keys()))
     db.session.rollback()
+    if not any(upserted_map.values()):
+        # Nothing to download (repair passes "" instance ids): build no client.
+        return {"downloaded": 0, "skipped": 0, "errors": 0}
+    # The rollback expires every ORM object. Workers read va_form attributes
+    # and client_factory() reads ORM attributes (va_form, mapping); first
+    # access from several threads would lazy-load concurrently on this
+    # thread's session ("provisioning a new connection"). Reload them here,
+    # in the calling thread, before any worker starts. The client built is
+    # handed to the first worker so per-thread clients stay unchanged.
+    va_form.form_id, va_form.odk_project_id, va_form.odk_form_id  # noqa: B018
+    spare_clients = [client_factory()]
     app = current_app._get_current_object() if has_app_context() else None
 
     thread_local = threading.local()
@@ -682,7 +693,7 @@ def va_odk_sync_form_attachments(
     def _get_client():
         client = getattr(thread_local, "odk_client", None)
         if client is None:
-            client = client_factory()
+            client = spare_clients.pop() if spare_clients else client_factory()
             thread_local.odk_client = client
         return client
 

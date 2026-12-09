@@ -5,6 +5,12 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- DigitVA Collect drops answers to hidden questions when an interview is
+  finished, on every path: Finish, an incomplete outcome, an interviewer
+  revision and a supervisor correction (`digitva-asur`). ODK Collect does the
+  same on finalise. Drafts keep them until then; the consent-refusal finish is
+  unchanged, and the server's submit strip stays authoritative. A blocked
+  Finish already strips the draft early (`digitva-njuz`, P3).
 - The WHO VA 2022 reference form moves to WHO's November 2026 release
   (`2026111301`, `digitva-lakv`, owner 2026-12-09); the composed version is
   now `2026111301-7fb12ea9f6`. Its one routing change is adopted as WHO

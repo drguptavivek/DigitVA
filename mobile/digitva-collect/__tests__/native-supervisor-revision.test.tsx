@@ -102,7 +102,8 @@ jest.mock("@drguptavivek/who-2022-va/native", () => ({
     const R = jest.requireActual("react") as typeof React;
     R.useEffect(() => {
       props.onDraftController?.({ saveDraft: mockSaveDraft, showProblems: jest.fn(), openPreview: jest.fn() });
-      props.onReady?.({ validate: () => ({ valid: false, issues: [{ code: "x" }] }) });
+      // The engine's result carries the session's answers, which the autosave writes to the store.
+      props.onReady?.({ validate: () => ({ valid: false, issues: [{ code: "x" }], get data() { return (props.draftStore as any).load("dr-1").data; } }) });
     }, []);
     return R.createElement("section", { "data-form": true });
   },
@@ -193,7 +194,12 @@ const store = () => mockFormProps.draftStore as { load(id: string): any; save(d:
 const editAnswer = (patch: Record<string, unknown>) => mockSaveDraft.mockImplementation(async () => {
   store().save({ ...store().load("dr-1"), data: { ...store().load("dr-1").data, ...patch } });
 });
-const complete = (result: { valid: boolean; issues?: unknown[] }) => act(async () => { mockFormProps.onComplete({ issues: [], ...result }); });
+/** The form's own Finish: its result carries the session's answers (read after the autosave), unless given. */
+const complete = (result: { valid: boolean; issues?: unknown[]; data?: Record<string, unknown> }) => act(async () => {
+  const finished: Record<string, unknown> = { issues: [], ...result };
+  if (!result.data) Object.defineProperty(finished, "data", { get: () => store().load("dr-1").data });
+  mockFormProps.onComplete(finished);
+});
 const sha = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const sends = () => posted.filter((call) => call.options.method === "POST");
 
@@ -331,6 +337,16 @@ describe("supervisor revision: saving", () => {
     expect(mockSaveDraft).toHaveBeenCalled();
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it("sends the finished answers, without an answer the draft still holds for a hidden question (digitva-asur)", async () => {
+    await mount();
+    editAnswer({ Id10077: "dk", Id10077_a: "less" });
+    const finished = { fromPrefill: "p", Id10013: "yes", interview_outcome: "completed", Id10077: "dk" };
+    await complete({ valid: true, data: finished });
+    expect(store().load("dr-1").data).toHaveProperty("Id10077_a", "less");
+    expect(sends()).toHaveLength(1);
+    expect(JSON.parse(sends()[0].body.answers_json)).toEqual(finished);
   });
 
   it("refuses a valid form with no consent answer, and an invalid one without a partial outcome, before any request", async () => {

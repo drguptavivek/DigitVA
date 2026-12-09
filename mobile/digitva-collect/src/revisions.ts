@@ -390,8 +390,11 @@ export function createRevisionDraftStore(db: Db, draftId: string, projectId: str
   };
 }
 
-/** Freeze one answer string and its completion time before hashing it. */
-export async function queueRevision(db: Db, draftId: string, reason: RevisionReason, completion: Completion): Promise<RevisionRow> {
+/**
+ * Freeze one answer string and its completion time before hashing it. `answers`: the submission check's answers,
+ * without those to hidden questions (see drafts.ts markCompleted).
+ */
+export async function queueRevision(db: Db, draftId: string, reason: RevisionReason, completion: Completion, answers?: SubmissionData): Promise<RevisionRow> {
   if (!isRevisionReason(reason) || !isRecord(completion) || typeof completion.valid !== "boolean" || !Array.isArray(completion.issues)) {
     throw new Error("invalid_revision_input");
   }
@@ -408,6 +411,7 @@ export async function queueRevision(db: Db, draftId: string, reason: RevisionRea
   const completedAt = localDateTimeWithOffset();
   const envelope: DeviceTimedDraft = reducedEnvelope({
     ...current.row.envelope,
+    ...(answers ? { data: answers } : {}),
     updatedAt: completedAt,
     completedAt
   });

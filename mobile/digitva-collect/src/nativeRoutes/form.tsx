@@ -1023,7 +1023,7 @@ export default function Form() {
       } catch {
         // The answer save is already durable; a concurrent milestone write must not strand it.
       }
-      await markCompleted(loaded.db, draftId, completion);
+      await markCompleted(loaded.db, draftId, completion, result.data);
       if (loaded.standalone && loaded.config.smartva === null) await freezeSmartVaFromAnswers(result.data);
       if (autoRunSmartVa && completion.valid && !isRefused(result.data, consentView.kind === "ready" ? consentView.decision : undefined)) {
         void ensureLocalSmartVa({ db: loaded.db, userId: account!.user_id, draftId }).catch(() => undefined);

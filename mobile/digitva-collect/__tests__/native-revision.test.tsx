@@ -414,7 +414,8 @@ describe("native submitted-interview revisions", () => {
     });
     await settle();
 
-    expect(mockQueue).toHaveBeenCalledWith(mockDb, "draft-1", "interviewer_correction", { valid: true, issues: [] });
+    // The finished answers are the form's result, not the store's draft (digitva-asur).
+    expect(mockQueue).toHaveBeenCalledWith(mockDb, "draft-1", "interviewer_correction", { valid: true, issues: [] }, savedAnswers);
     expect(mockRouter.dismissTo).toHaveBeenCalledWith({ pathname: "/worklist", params: { userId: "u1" } });
   });
 
@@ -446,7 +447,7 @@ describe("native submitted-interview revisions", () => {
     await settle();
 
     expect(order).toEqual(["flush", "queue"]);
-    expect(mockQueue).toHaveBeenCalledWith(mockDb, "draft-1", "interviewer_correction", completion);
+    expect(mockQueue).toHaveBeenCalledWith(mockDb, "draft-1", "interviewer_correction", completion, expect.anything());
     expect(mockRouter.dismissTo).toHaveBeenCalledWith({ pathname: "/worklist", params: { userId: "u1" } });
   });
 
@@ -491,7 +492,7 @@ describe("native submitted-interview revisions", () => {
     });
     await settle();
 
-    expect(mockQueue).toHaveBeenCalledWith(mockDb, "draft-1", "interviewer_correction", completion);
+    expect(mockQueue).toHaveBeenCalledWith(mockDb, "draft-1", "interviewer_correction", completion, expect.anything());
     await act(async () => tree!.unmount());
   });
 
@@ -512,7 +513,7 @@ describe("native submitted-interview revisions", () => {
       (mockFormProps.onComplete as (result: unknown) => void)({ valid: true, issues: [], data: { Id10013: "yes", interview_outcome: "partially_completed" } });
     });
     await settle();
-    expect(mockQueue).toHaveBeenCalledWith(mockDb, "draft-1", "finish_partial", { valid: true, issues: [] });
+    expect(mockQueue).toHaveBeenCalledWith(mockDb, "draft-1", "finish_partial", { valid: true, issues: [] }, expect.anything());
   });
 
   it("retains unfinished revisions on before-lock flush", async () => {
@@ -636,6 +637,24 @@ describe("native submitted-interview revisions", () => {
         tree.root.findAll((n) => n.props.accessibilityRole === "button" && n.props.accessibilityLabel === "formPreviewAnswers" && typeof n.props.onPress === "function")[0].props.onPress();
       });
       expect(openPreview).toHaveBeenCalledTimes(1);
+    });
+
+    it("Finish as incomplete queues the form's checked answers from validate, not the saved draft (digitva-asur)", async () => {
+      const tree = await openForm();
+      const checked = { Id10013: "yes", interview_outcome: "partially_completed" };
+      const validate = jest.fn(() => ({ valid: false, issues: [], data: checked }));
+      await act(async () => { (mockFormProps.onReady as (value: unknown) => void)({ validate }); });
+      await chooseReason(tree, "revisionReasonInterviewerCorrection");
+      await settle();
+      await press(tree, "moreActions");
+      await act(async () => {
+        tree.root.findAll((n) => n.props.accessibilityRole === "button" && n.props.accessibilityLabel === "finishIncomplete" && typeof n.props.onPress === "function")[0].props.onPress();
+      });
+      await act(async () => { (mockConfirmProps!.onConfirm as () => void)(); });
+      await settle();
+      expect(validate).toHaveBeenCalledTimes(1);
+      expect(mockQueue).toHaveBeenCalledTimes(1);
+      expect(mockQueue.mock.calls[0][4]).toEqual(validate.mock.results[0].value.data);
     });
 
     it("overflow menu runs Save now, Finish as incomplete and Help; Back leaves after a save", async () => {

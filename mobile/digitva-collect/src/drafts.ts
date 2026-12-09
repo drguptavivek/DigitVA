@@ -762,14 +762,20 @@ export async function draftForCase(db: Db, key: { deathId?: string; clientDeathI
   );
 }
 
-/** Save the verdict and completion time, clearing a previous editable hash issue. */
-export async function markCompleted(db: Db, id: string, completion: Completion): Promise<void> {
+/**
+ * Save the verdict and completion time, clearing a previous editable hash issue. `answers`, when given, are the
+ * finished interview's answers as the form's submission check returned them: without answers to questions that
+ * are not shown, as ODK Collect drops them on finalise (docs/policy/field-data-collection.md, digitva-asur). The
+ * draft kept them until now; this is the only place a finished interview's answers are cut.
+ */
+export async function markCompleted(db: Db, id: string, completion: Completion, answers?: SubmissionData): Promise<void> {
   const current = await db.getFirstAsync<{ envelope: string }>(
     "SELECT envelope FROM drafts WHERE id = ?",
     [id]
   );
   if (!current) throw new Error("draft_not_found");
   const draft = JSON.parse(current.envelope) as Record<string, unknown>;
+  if (answers) draft.data = answers;
   // A draft saved before the reduction existed still holds the full number.
   if (draft.data && typeof draft.data === "object") draft.data = reduceNationalIdData(draft.data as SubmissionData);
   const envelope = JSON.stringify({ ...draft, completedAt: localDateTimeWithOffset() });

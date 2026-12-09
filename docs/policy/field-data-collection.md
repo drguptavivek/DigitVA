@@ -3,7 +3,7 @@ title: Field Data Collection Policy (paths, device data, encryption)
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-12-01
+last_updated: 2026-12-10
 ---
 
 # Field Data Collection Policy
@@ -1112,6 +1112,32 @@ registration fields, on create and on edit. An edit is checked only when it
 changes `date_of_birth`, `date_of_birth_partial` or `age_years`, so an older row
 holding none of them (or an ODK-sourced or direct-start case) stays editable while
 they are untouched; clearing them on a row that had one is refused.
+
+## Hidden answers are dropped at submit, as ODK Collect does (`digitva-asur`)
+
+Answers to questions that are not shown are cleaned up when an interview is
+submitted. That covers Finish, Finish with an incomplete outcome, an
+interviewer revision and a supervisor correction. This matches ODK Collect:
+the XForms spec says non-relevant nodes "are removed from the primary
+instance on submission". Collect's draft saves write the instance with
+non-relevant values kept (`JavaRosaFormController.getFilledInFormXml`,
+`XFormSerializingVisitor(false)`). Finalize writes `submission.xml` without
+them (`getSubmissionXml`, relevance respected) and replaces the instance file
+with it (`SaveFormToDisk.exportData`, getodk/collect master). We clean up
+once, at that moment, on the form the interview is pinned to (the engine's
+`validateSubmission`). We never clean up again on load, resend or reopen.
+A revision frozen at Finish stays as frozen if it is resumed after an
+interrupted queue (`queueRevision` freezes the cleaned answers before hashing
+them). A consent refusal is deliberately not cleaned this way
+(`mobile/digitva-collect/src/nativeRoutes/form.tsx`, the refusal finish): its
+answers are already reduced to the refusal answers (`refusalData`), and the
+server refuses a refusal whose answers hash changes.
+Drafts may keep hidden answers until submit, but that is not a requirement
+either way. A blocked Finish already drops them from the draft
+(`digitva-njuz`), a minor departure from ODK. The server's submit strip
+(`app/services/web_intake/submission.py` `build_final_payload`) stays
+authoritative for what is stored. Skip logic already ignores hidden answers
+(`digitva-ctj9`, docs/policy/xform-expression-evaluator.md).
 
 ## Data minimization
 

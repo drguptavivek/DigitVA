@@ -515,7 +515,7 @@ export default function Revision() {
         setMessage(t("revisionUnavailable"));
         return;
       }
-      await queueRevision(current.db, current.row.draft_id, reason, completion);
+      await queueRevision(current.db, current.row.draft_id, reason, completion, result.data);
       if (!isCurrentRevision(current.generation)) return;
       router.dismissTo({ pathname: "/worklist", params: { userId } });
     } catch (error) {

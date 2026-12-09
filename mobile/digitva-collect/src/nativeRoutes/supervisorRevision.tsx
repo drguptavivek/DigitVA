@@ -128,17 +128,19 @@ export default function SupervisorRevision() {
       await controller.current?.saveDraft();
       const current = loaded.store.getCurrent();
       if (!current) throw new Error("revision_draft_missing");
-      const dataJson = JSON.stringify(current.data);
+      // The submission check's answers: none to a question that is not shown (digitva-asur).
+      const data = result.data;
+      const dataJson = JSON.stringify(data);
       if (pending.current?.dataJson !== dataJson) {
         pending.current = undefined;
-        if (!revisionOutcome(current.data, result.valid)) {
+        if (!revisionOutcome(data, result.valid)) {
           toast.show({ kind: "error", text: result.valid ? t("revisionConsentRequired") : t("serverValidation") });
           return;
         }
         const snapshot = await createRevisionSnapshot({
           vaSid,
           reasonCode: "supervisor_correction",
-          data: current.data,
+          data,
           completion: { valid: result.valid, issues: result.issues },
           draft: {
             ...(current.startedAt ? { startedAt: current.startedAt } : {}),

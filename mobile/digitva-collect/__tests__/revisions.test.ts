@@ -276,6 +276,21 @@ describe("native submitted interview revisions", () => {
     expect(ready.state).toBe("ready");
   });
 
+  it("freezes the finished answers it is given, without those to hidden questions (digitva-asur)", async () => {
+    mockRequest(async (_userId, path) => path.endsWith("?status=submitted")
+      ? { body: { drafts: [summary()] } }
+      : { body: detail() });
+    await beginRevision(USER, db, DRAFT_ID);
+    const store = createRevisionDraftStore(db, DRAFT_ID, PROJECT);
+    const saved = { interview_outcome: "partially_completed", Id10013: "yes", Id10077: "dk", Id10077_a: "less" };
+    await store.save({ ...(envelope() as WhoVaDraft), data: saved });
+    const finished = { interview_outcome: "partially_completed", Id10013: "yes", Id10077: "dk" };
+    const ready = await queueRevision(db, DRAFT_ID, "interviewer_correction", { valid: false, issues: [] }, finished);
+    expect(JSON.parse(ready.frozen_json!)).toEqual(finished);
+    expect(ready.envelope.data).not.toHaveProperty("Id10077_a");
+    expect(ready.answers_sha256).toBe(hash(ready.frozen_json!));
+  });
+
   it("keeps the full national ID off the device through seed, autosave and freeze", async () => {
     const seeded = envelope({ interview_outcome: "completed", Id10013: "yes", Id10073: "123456789012" });
     mockRequest(async (_userId, path) => path.endsWith("?status=submitted")

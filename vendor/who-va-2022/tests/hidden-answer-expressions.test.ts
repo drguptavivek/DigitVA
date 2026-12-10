@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createWhoVaSession, whoVa2022Instrument } from "../src/index.js";
-import { expressionData } from "../src/engine/validation.js";
+import { applyCalculations, expressionData, isQuestionRelevant, relevanceView, validateSubmission } from "../src/engine/validation.js";
+import type { InstrumentDefinition, InstrumentQuestion } from "../src/index.js";
+import corpus from "./fixtures/hidden-answer-strip-corpus.json";
 
 // JavaRosa reads a non-relevant node as blank in every expression (XPathPathExpr.getRefValue), so a hidden
 // answer must not feed a constraint, a submitted calculation or a label. The draft keeps it for switching back.
@@ -65,5 +67,68 @@ describe("a submitted calculation reads shown answers only", () => {
     const data = session(answers).getSnapshot().data;
     expect(data.ageInDays).toBe(3);
     expect(Number.isNaN(expressionData(whoVa2022Instrument, question("displayAgeNeonate"), data).ageInDays)).toBe(true);
+  });
+});
+
+describe("hidden answers are judged to a fixed point, never dropped on stale data (digitva-68b7u)", () => {
+  // A woman of 26 (pregnancy_women reads isAdult and Id10019).
+  const woman = { Id10013: "yes", Id10019: "female", Id10020: "yes", Id10021: "2000-12-01", Id10022: "no", Id10024: "2026", age_group: "adult", age_adult: 26 };
+  // Id10077 "yes" -> "less" -> "no": Id10077_a/_b are hidden but stay in the draft.
+  const staleInjury = { Id10077: "no", Id10077_a: "less", Id10077_b: "yes" };
+  const submitted = (answers: Record<string, string | number>) =>
+    validateSubmission(whoVa2022Instrument, answers).data as Record<string, unknown>;
+  const shown = (answers: Record<string, string | number>, name: string) =>
+    isQuestionRelevant(whoVa2022Instrument, question(name), answers);
+
+  it("keeps Id10296, Id10302 and Id10305 once the stale Id10077_a reads blank, and drops Id10077_a/_b", () => {
+    const answers = { ...woman, ...staleInjury, Id10296: "yes", Id10302: "no", Id10305: "yes" };
+    expect(shown(answers, "Id10302")).toBe(true);
+    expect(shown(answers, "Id10305")).toBe(true);
+    const data = submitted(answers);
+    expect(data).toMatchObject({ Id10296: "yes", Id10302: "no", Id10305: "yes" });
+    expect(data).not.toHaveProperty("Id10077_a");
+    expect(data).not.toHaveProperty("Id10077_b");
+  });
+
+  it("keeps a two-level chain behind the stale answer: Id10296 -> Id10302 -> Id10303", () => {
+    const answers = { ...woman, ...staleInjury, Id10296: "yes", Id10302: "yes", Id10303: 4, Id10305: "no" };
+    expect(shown(answers, "Id10303")).toBe(true);
+    expect(submitted(answers)).toMatchObject({ Id10296: "yes", Id10302: "yes", Id10303: 4 });
+  });
+
+  it("still drops a chain that is really hidden: Id10296 no hides Id10302, which hides Id10303", () => {
+    const answers = { ...woman, Id10077: "no", Id10296: "no", Id10302: "yes", Id10303: 4 };
+    expect(shown(answers, "Id10302")).toBe(false);
+    expect(shown(answers, "Id10303")).toBe(false);
+    const data = submitted(answers);
+    expect(data).toMatchObject({ Id10296: "no" });
+    expect(data).not.toHaveProperty("Id10302");
+    expect(data).not.toHaveProperty("Id10303");
+  });
+});
+
+describe("the shared hidden-answer corpus (server strip_irrelevant_answers, Collect stripIrrelevantAnswers)", () => {
+  type Synthetic = { sections: Array<{ name: string }>; questions: Array<Partial<InstrumentQuestion> & { name: string }> };
+  // A synthetic corpus form carries only what relevance reads; fill in what a full definition has.
+  const synthetic = (form: Synthetic, id: string): InstrumentDefinition => ({
+    id, title: id, version: "1", defaultLanguage: "English (en)", sourceFile: "corpus.json",
+    sections: form.sections.map((section, index) => ({ sourceRow: index + 1, order: index + 1, label: { en: section.name }, ...section })),
+    questions: form.questions.map((item, index) => ({
+      order: index + 1, sourceRow: index + 1, sourceType: "text", dataType: "string", control: "text", label: { en: item.name },
+      hint: {}, guidance: {}, required: false, readOnly: false, constraintMessage: {}, sectionPath: [], ...item
+    })) as InstrumentQuestion[]
+  });
+
+  it.each(corpus.cases.map((item) => [item.name, item] as const))("keeps what the server keeps: %s", (_name, item) => {
+    const answers = item.answers as Record<string, string | number>;
+    const instrument = "instrument" in item && item.instrument ? synthetic(item.instrument as Synthetic, item.name) : whoVa2022Instrument;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const view = relevanceView(instrument, applyCalculations(instrument, answers));
+      expect(Object.keys(answers).filter((name) => Object.hasOwn(view, name)).sort()).toEqual(item.kept);
+      expect(warn).toHaveBeenCalledTimes(instrument === whoVa2022Instrument ? 0 : 1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

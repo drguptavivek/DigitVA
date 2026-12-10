@@ -1776,6 +1776,33 @@ class WebIntakeServiceTests(BaseTestCase):
         self.assertEqual(payload["dob_month_year"], "1950-07-01")
         self.assertNotIn("Id10021", payload)
 
+    def test_submit_keeps_answers_a_stale_hidden_answer_would_hide(self):
+        # digitva-68b7u: Id10077 "yes" -> "less" -> "no" leaves Id10077_a
+        # "less" in the raw answers (a browser draft, or an APK before the
+        # finish-path strip). Judged on it in one pass, Id10296 ("not less")
+        # and what reads it were stripped from the stored payload.
+        death = self._register_death()
+        draft = intake_svc.start_draft(
+            self.interviewer, project_id=self.PROJECT_ID, site_id=self.SITE_ID, death_id=death.death_id,
+        )
+        answers = {
+            "Id10013": "yes", "Id10019": "female", "Id10020": "yes", "Id10021": "2000-12-01",
+            "Id10022": "no", "Id10024": "2026", "age_group": "adult", "age_adult": 26,
+            "Id10077": "no", "Id10077_a": "less", "Id10077_b": "yes",
+            "Id10296": "yes", "Id10302": "no", "Id10305": "yes",
+        }
+        submission = intake_svc.submit_draft(draft, self.interviewer, completion=self._completion(data=answers))
+        version = db.session.get(VaSubmissionPayloadVersion, submission.active_payload_version_id)
+        payload = version.payload_data
+        self.assertEqual(
+            {name: payload.get(name) for name in ("Id10296", "Id10302", "Id10305")},
+            {"Id10296": "yes", "Id10302": "no", "Id10305": "yes"},
+        )
+        self.assertNotIn("Id10077_a", payload)
+        self.assertNotIn("Id10077_b", payload)
+        reported = {entry["question"] for entry in version.validation_err if entry["rule"] == "relevant"}
+        self.assertEqual(reported, {"Id10077_a", "Id10077_b"})
+
     # ── locked prefill enforced on the server (digitva-p6fs.9) ──────────────
 
     def _locked_case_draft(self):

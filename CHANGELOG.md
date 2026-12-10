@@ -5,6 +5,16 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- Answered pregnancy questions are no longer dropped when a stale hidden
+  answer hides them (`digitva-68b7u`, P1). With `Id10077` changed yes -> no,
+  the leftover `Id10077_a` "less" hid `Id10296`, so Collect hid the required
+  `Id10302`/`Id10305` and the engine and server removed them from the
+  submission. The engine (`validation.ts`), the server
+  (`strip_irrelevant_answers`) and the Collect coding strip now drop only
+  what is hidden at the fixed point, judging each pass on all answers minus
+  the previous pass's hidden set; a shared corpus
+  (`vendor/who-va-2022/tests/fixtures/hidden-answer-strip-corpus.json`)
+  keeps the three in step.
 - Server container logs now survive deploys (`digitva-uxpuj`, owner choice
   "a simple log shipping with rsyslog"; "need to have all logs"). Containers
   stay on Docker's `json-file` driver; `docker-compose.images.yml` tags each

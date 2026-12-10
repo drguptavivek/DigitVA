@@ -107,6 +107,31 @@ describe("the answers offline coding renders (the route's serverKeptAnswers)", (
     const kept = serverKeptAnswers({ instrumentVersion: "2022-0123456789", data }, NOW);
     expect(kept).toMatchObject({ Id10021: "2024-06-10", ageInDays: 2, isNeonatal: "1", isAdult: "0" });
   });
+
+  // digitva-68b7u: Id10077 "yes" -> "less" -> "no" leaves Id10077_a "less"; judged on it in one pass, Id10296
+  // ("not less") and what reads it would be lost. Only what is hidden at the fixed point goes.
+  const woman = { Id10013: "yes", Id10019: "female", Id10020: "yes", Id10021: "2000-12-01", Id10022: "no", Id10024: "2026", age_group: "adult", age_adult: 25 };
+  const staleInjury = { Id10077: "no", Id10077_a: "less", Id10077_b: "yes" };
+  const kept = (data: Record<string, unknown>) => serverKeptAnswers({ instrumentVersion: "2022-0123456789", data }, NOW);
+
+  it("keeps Id10296, Id10302 and Id10305 behind a stale hidden Id10077_a, and drops Id10077_a/_b", () => {
+    const result = kept({ ...woman, ...staleInjury, Id10296: "yes", Id10302: "no", Id10305: "yes" });
+    expect(result).toMatchObject({ Id10296: "yes", Id10302: "no", Id10305: "yes" });
+    expect(result).not.toHaveProperty("Id10077_a");
+    expect(result).not.toHaveProperty("Id10077_b");
+  });
+
+  it("keeps a two-level chain behind the stale answer: Id10296 -> Id10302 -> Id10303", () => {
+    expect(kept({ ...woman, ...staleInjury, Id10296: "yes", Id10302: "yes", Id10303: 4, Id10305: "no" }))
+      .toMatchObject({ Id10296: "yes", Id10302: "yes", Id10303: 4 });
+  });
+
+  it("still drops a chain that is really hidden: Id10296 no hides Id10302, which hides Id10303", () => {
+    const result = kept({ ...woman, Id10077: "no", Id10296: "no", Id10302: "yes", Id10303: 4 });
+    expect(result).toMatchObject({ Id10296: "no" });
+    expect(result).not.toHaveProperty("Id10302");
+    expect(result).not.toHaveProperty("Id10303");
+  });
 });
 
 describe("rendering rules outside the golden", () => {

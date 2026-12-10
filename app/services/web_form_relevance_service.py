@@ -19,7 +19,9 @@ The browser now judges relevance the way :func:`strip_irrelevant_answers`
 does: answers to hidden questions count as blank (``relevanceView`` in
 ``validation.ts``, beads digitva-ctj9, docs/policy/xform-expression-evaluator.md),
 except for the visit note (``SECTIONS_READING_HIDDEN_ANSWERS``).
-:func:`derive_validation_errors` still evaluates the raw answers in one pass.
+:func:`derive_validation_errors` judges relevance and constraints on what
+:func:`strip_irrelevant_answers` keeps, and reports a hidden answer the
+client sent from the raw answers.
 
 Two behaviours callers must not conflate:
 
@@ -325,20 +327,35 @@ def strip_irrelevant_answers(
     Returns ``(stripped_data, removed_question_names)``.
     """
     rules = _rules_for(version)
-    questions = rules.questions
+    answered = [
+        question for question in rules.questions
+        if question["control"] not in _NON_ANSWER_CONTROLS and question["name"] in data
+    ]
+    # Each pass judges every answer against the previous pass's data and
+    # rebuilds from *all* the answers minus that pass's hidden set, until the
+    # set stops changing: JavaRosa reads a hidden node as blank and drops only
+    # what is hidden at the fixed point. Deleting for good in a pass judged on
+    # stale data loses answers (digitva-68b7u): Id10077 "yes" -> "less" ->
+    # "no" leaves Id10077_a "less", which in pass 1 also hides Id10296
+    # ("not less"); once Id10077_a reads blank Id10296 shows again, so it and
+    # what reads it stay. The relevance graph has no cycles, so each pass
+    # settles one more level. The bound only guards a cyclic definition: then
+    # only the answers hidden in both of the last two passes are dropped,
+    # keeping every answer a cycle flips (none is lost to an undecidable rule).
+    def without(names: list[str]) -> dict:
+        dropped = set(names)
+        return {name: value for name, value in data.items() if name not in dropped}
+
+    hidden: list[str] = []
+    previous: list[str] = []
     current = dict(data)
-    removed: set[str] = set()
-    while True:
-        calculated = apply_calculations(current, now=now, rules=rules)
-        pass_removed: list[str] = []
+    calculated = apply_calculations(current, now=now, rules=rules)
+    for _ in range(len(answered) + 1):
+        pass_hidden: list[str] = []
         options = ExpressionEvaluationOptions(now=now)
         section_memo: dict[str, bool] = {}
-        for question in questions:
+        for question in answered:
             name = question["name"]
-            if question["control"] in _NON_ANSWER_CONTROLS:
-                continue
-            if name not in current:
-                continue
             try:
                 relevant = _is_question_relevant(
                     question, calculated, now=now, rules=rules,
@@ -350,12 +367,20 @@ def strip_irrelevant_answers(
                 log.exception("web_form_relevance: relevance check for %s failed", name)
                 continue
             if not relevant:
-                pass_removed.append(name)
-        if not pass_removed:
-            return _with_final_calculations(current, calculated, rules), removed
-        for name in pass_removed:
-            del current[name]
-        removed.update(pass_removed)
+                pass_hidden.append(name)
+        if pass_hidden == hidden:
+            break
+        previous, hidden = hidden, pass_hidden
+        current = without(hidden)
+        calculated = apply_calculations(current, now=now, rules=rules)
+    else:
+        log.warning(
+            "web_form_relevance: relevance did not settle; dropping only answers hidden in both of the last two passes"
+        )
+        hidden = [name for name in hidden if name in set(previous)]
+        current = without(hidden)
+        calculated = apply_calculations(current, now=now, rules=rules)
+    return _with_final_calculations(current, calculated, rules), set(hidden)
 
 
 def derive_validation_errors(data: dict, *, now: datetime, version: str | None = None) -> list[dict]:

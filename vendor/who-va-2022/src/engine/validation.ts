@@ -178,29 +178,56 @@ const relevanceViews = new WeakMap<InstrumentDefinition, WeakMap<SubmissionData,
  * hides Id10077_a, whose stale "less" would otherwise keep hiding the illness history. An evaluation error
  * keeps the answer, as on the server. Cached per data object: callers never mutate data after asking.
  * The sections in SECTIONS_READING_HIDDEN_ANSWERS are judged on `calculated` instead.
+ *
+ * Each pass judges every answer against the previous pass's view and rebuilds the view from all the answers
+ * minus that pass's hidden set, until the set stops changing (JavaRosa's reading: a hidden node is blank, and
+ * only what is hidden at the fixed point is dropped). Removing for good in a pass judged on stale data would
+ * lose answers: Id10077 "yes" -> "less" -> "no" leaves Id10077_a "less", which in the first pass also hides
+ * Id10296 ("not less"); Id10296 shows once Id10077_a reads blank, so it, and what reads it, must stay. The
+ * relevance graph has no cycles, so each pass settles one more level. The bound only guards a cyclic
+ * definition: if it is reached, only the answers hidden in both of the last two passes are dropped, keeping
+ * every answer a cycle flips (an answer is never lost to an undecidable rule), as the server does.
  */
 export function relevanceView(instrument: InstrumentDefinition, calculated: SubmissionData): SubmissionData {
   let views = relevanceViews.get(instrument);
   if (!views) relevanceViews.set(instrument, (views = new WeakMap()));
   const cached = views.get(calculated);
   if (cached) return cached;
-  const current: SubmissionData = { ...calculated };
+  const answered = instrument.questions.filter(
+    (question) => question.control !== "system" && question.control !== "calculated" && Object.hasOwn(calculated, question.name)
+  );
+  const without = (hidden: readonly string[]) => {
+    if (!hidden.length) return calculated;
+    const current: SubmissionData = { ...calculated };
+    for (const name of hidden) delete current[name];
+    return applyCalculations(instrument, current);
+  };
   let view = calculated;
-  for (;;) {
+  let last: string[] = [];
+  let previous: string[] = [];
+  let settled = false;
+  for (let pass = 0; pass <= answered.length; pass++) {
     const sectionMemo = new Map<string, boolean>();
     const hidden: string[] = [];
-    for (const question of instrument.questions) {
-      if (question.control === "system" || question.control === "calculated") continue;
-      if (!Object.hasOwn(current, question.name)) continue;
+    for (const question of answered) {
       try {
         if (!holdsOn(instrument, question, calculated, view, sectionMemo)) hidden.push(question.name);
       } catch {
         // Keep the answer: this only ever ignores, never invents.
       }
     }
-    if (!hidden.length) break;
-    for (const name of hidden) delete current[name];
-    view = applyCalculations(instrument, current);
+    if (hidden.join("\u0000") === last.join("\u0000")) {
+      settled = true;
+      break;
+    }
+    previous = last;
+    last = hidden;
+    view = without(hidden);
+  }
+  if (!settled) {
+    const both = last.filter((name) => previous.includes(name));
+    console.warn(`relevanceView: relevance did not settle in ${instrument.id}; dropping only answers hidden in both of the last two passes`);
+    view = without(both);
   }
   views.set(calculated, view);
   views.set(view, view);

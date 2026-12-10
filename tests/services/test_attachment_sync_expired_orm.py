@@ -15,7 +15,7 @@ from unittest.mock import patch
 import sqlalchemy as sa
 
 from app import db
-from app.models import VaForms, VaResearchProjects, VaSites, VaStatuses
+from app.models import VaForms, VaStatuses
 from app.utils.va_odk.va_odk_07_syncattachments import (
     SubmissionAttachmentSyncResult,
     va_odk_sync_form_attachments,
@@ -76,27 +76,7 @@ class AttachmentSyncExpiredOrmTests(BaseTestCase):
         # The rollback in the sync expires va_form; a worker touching it would
         # lazy-load on the shared session. It must already be refreshed.
         now = datetime.now(timezone.utc)
-        db.session.add_all([
-            VaResearchProjects(
-                project_id=self.BASE_PROJECT_ID,
-                project_code=self.BASE_PROJECT_ID,
-                project_name="x0eb",
-                project_nickname="x0eb",
-                project_status=VaStatuses.active,
-                project_registered_at=now,
-                project_updated_at=now,
-            ),
-            VaSites(
-                site_id=self.BASE_SITE_ID,
-                project_id=self.BASE_PROJECT_ID,
-                site_name="x0eb",
-                site_abbr=self.BASE_SITE_ID,
-                site_status=VaStatuses.active,
-                site_registered_at=now,
-                site_updated_at=now,
-            ),
-        ])
-        db.session.flush()
+        self._ensure_base_research_project_and_site()
         va_form = VaForms(
             form_id=f"{self.BASE_PROJECT_ID}X0EB01",
             project_id=self.BASE_PROJECT_ID,

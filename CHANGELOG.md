@@ -5,6 +5,24 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- Staging deploy of `06ae57702` from `cf24d8f8d` (owner go): ships the
+  relevance fixed-point fix (`digitva-68b7u`), the SmartVA age guard
+  (`digitva-5pcu5`), the attachment-sync fix (`digitva-x0eb`), the Typesense
+  restart, container log shipping (`digitva-uxpuj`, first install on the host)
+  and the translation corrections command (not run on staging; `digitva-0l6o`),
+  with web `expo-web-v2026.12.10.3` and the Collect and Collect Plus 0.3.37
+  APKs in the image (phones are still offered 0.3.35; offering 0.3.37 is a
+  separate owner go). Old-APK audit clear (no route, response, auth or
+  migration change; the submit strip still never rejects and only drops
+  hidden answers; Celery queues empty before the deploy). Migrations
+  unchanged at `e7a2c4d9b1f3`, `/health` 200, no log errors in app, workers
+  or beat; `2026111301-7fb12ea9f6` is recorded. `digitva-logship` active,
+  rsyslogd AppArmor profile enforced, `/etc/logrotate.d/rsyslog` diverted,
+  `/data/logs/digitva/<service>.log` written for every service, `logrotate
+  -d` clean. Image run 48479831678
+  (`sha256:a3dce83bf3a3eb7fad003f2d24a1c886f97293cbe42823717580ae7855023163`);
+  backup `pg_dump_minerva_20261210T053330Z.dump`; snapshots
+  `snap-0534f566681428646` and `snap-0c1fa6370ace68b9c`.
 - SmartVA no longer reads a stale hidden age answer as the record's age
   (`digitva-5pcu5`). The ageInDays-blank rule for a manual neonate or child
   (`digitva-wo5e`) now counts only the fields of the record's own group

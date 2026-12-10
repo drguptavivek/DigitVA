@@ -1,0 +1,390 @@
+{
+  "description": "Answer sets and the answers each keeps after the hidden-answer fixed point (digitva-68b7u). The server (strip_irrelevant_answers), the phone (stripIrrelevantAnswers) and the engine (relevanceView) must keep exactly these. Cases with an instrument use that synthetic form; the rest use the composed WHO VA 2022 instrument. Generated from the server once, checked by hand.",
+  "now": "2026-10-31T06:30:00Z",
+  "cases": [
+    {
+      "name": "stale_injury_keeps_pregnancy",
+      "note": "Id10077 yes -> less -> no: the stale hidden Id10077_a goes; Id10296, Id10302, Id10305 stay",
+      "answers": {
+        "Id10013": "yes",
+        "Id10019": "female",
+        "Id10020": "yes",
+        "Id10021": "2000-12-01",
+        "Id10022": "no",
+        "Id10024": "2026",
+        "age_group": "adult",
+        "age_adult": 25,
+        "Id10077": "no",
+        "Id10077_a": "less",
+        "Id10077_b": "yes",
+        "Id10296": "yes",
+        "Id10302": "no",
+        "Id10305": "yes"
+      },
+      "kept": [
+        "Id10013",
+        "Id10019",
+        "Id10020",
+        "Id10021",
+        "Id10022",
+        "Id10024",
+        "Id10077",
+        "Id10296",
+        "Id10302",
+        "Id10305",
+        "age_adult",
+        "age_group"
+      ]
+    },
+    {
+      "name": "stale_injury_two_level_keep",
+      "note": "the chain behind the stale answer stays: Id10296 -> Id10302 -> Id10303",
+      "answers": {
+        "Id10013": "yes",
+        "Id10019": "female",
+        "Id10020": "yes",
+        "Id10021": "2000-12-01",
+        "Id10022": "no",
+        "Id10024": "2026",
+        "age_group": "adult",
+        "age_adult": 25,
+        "Id10077": "no",
+        "Id10077_a": "less",
+        "Id10077_b": "yes",
+        "Id10296": "yes",
+        "Id10302": "yes",
+        "Id10303": 4,
+        "Id10305": "no"
+      },
+      "kept": [
+        "Id10013",
+        "Id10019",
+        "Id10020",
+        "Id10021",
+        "Id10022",
+        "Id10024",
+        "Id10077",
+        "Id10296",
+        "Id10302",
+        "Id10303",
+        "Id10305",
+        "age_adult",
+        "age_group"
+      ]
+    },
+    {
+      "name": "real_two_level_drop",
+      "note": "Id10296 no hides Id10302, whose stale yes must not keep Id10303",
+      "answers": {
+        "Id10013": "yes",
+        "Id10019": "female",
+        "Id10020": "yes",
+        "Id10021": "2000-12-01",
+        "Id10022": "no",
+        "Id10024": "2026",
+        "age_group": "adult",
+        "age_adult": 25,
+        "Id10077": "no",
+        "Id10296": "no",
+        "Id10302": "yes",
+        "Id10303": 4
+      },
+      "kept": [
+        "Id10013",
+        "Id10019",
+        "Id10020",
+        "Id10021",
+        "Id10022",
+        "Id10024",
+        "Id10077",
+        "Id10296",
+        "age_adult",
+        "age_group"
+      ]
+    },
+    {
+      "name": "injury_yes_less_hides_illness",
+      "note": "a shown Id10077_a less really hides Id10296",
+      "answers": {
+        "Id10013": "yes",
+        "Id10019": "female",
+        "Id10020": "yes",
+        "Id10021": "2000-12-01",
+        "Id10022": "no",
+        "Id10024": "2026",
+        "age_group": "adult",
+        "age_adult": 25,
+        "Id10077": "yes",
+        "Id10077_a": "less",
+        "Id10077_b": "yes",
+        "Id10296": "yes"
+      },
+      "kept": [
+        "Id10013",
+        "Id10019",
+        "Id10020",
+        "Id10021",
+        "Id10022",
+        "Id10024",
+        "Id10077",
+        "Id10077_a",
+        "Id10077_b",
+        "age_adult",
+        "age_group"
+      ]
+    },
+    {
+      "name": "injury_dk_keeps_illness",
+      "note": "Id10077 dk: the stale Id10077_a less no longer hides Id10296",
+      "answers": {
+        "Id10013": "yes",
+        "Id10019": "female",
+        "Id10020": "yes",
+        "Id10021": "2000-12-01",
+        "Id10022": "no",
+        "Id10024": "2026",
+        "age_group": "adult",
+        "age_adult": 25,
+        "Id10077": "dk",
+        "Id10077_a": "less",
+        "Id10296": "yes",
+        "Id10301": "no"
+      },
+      "kept": [
+        "Id10013",
+        "Id10019",
+        "Id10020",
+        "Id10021",
+        "Id10022",
+        "Id10024",
+        "Id10077",
+        "Id10296",
+        "Id10301",
+        "age_adult",
+        "age_group"
+      ]
+    },
+    {
+      "name": "stale_birth_date_and_stale_injury",
+      "note": "Id10020 no leaves Id10021; the age comes from age_adult; both stale answers go, the pregnancy answers stay",
+      "answers": {
+        "Id10013": "yes",
+        "Id10019": "female",
+        "Id10020": "no",
+        "Id10021": "2000-12-01",
+        "Id10022": "no",
+        "Id10024": "2026",
+        "age_group": "adult",
+        "age_adult": 25,
+        "Id10077": "no",
+        "Id10077_a": "less",
+        "Id10077_b": "yes",
+        "Id10296": "yes",
+        "Id10302": "no",
+        "Id10305": "yes"
+      },
+      "kept": [
+        "Id10013",
+        "Id10019",
+        "Id10020",
+        "Id10022",
+        "Id10024",
+        "Id10077",
+        "Id10296",
+        "Id10302",
+        "Id10305",
+        "age_adult",
+        "age_group"
+      ]
+    },
+    {
+      "name": "male_drops_pregnancy",
+      "note": "pregnancy_women hides for a man",
+      "answers": {
+        "Id10013": "yes",
+        "Id10019": "male",
+        "Id10020": "yes",
+        "Id10021": "2000-12-01",
+        "Id10022": "no",
+        "Id10024": "2026",
+        "age_group": "adult",
+        "age_adult": 25,
+        "Id10077": "no",
+        "Id10296": "yes",
+        "Id10302": "no"
+      },
+      "kept": [
+        "Id10013",
+        "Id10019",
+        "Id10020",
+        "Id10021",
+        "Id10022",
+        "Id10024",
+        "Id10077",
+        "age_adult",
+        "age_group"
+      ]
+    },
+    {
+      "name": "post_delivery_drops_abortion",
+      "note": "died after delivery: the stale Id10334 yes and Id10304 go",
+      "answers": {
+        "Id10013": "yes",
+        "Id10019": "female",
+        "Id10020": "yes",
+        "Id10021": "2000-12-01",
+        "Id10022": "no",
+        "Id10024": "2026",
+        "age_group": "adult",
+        "age_adult": 25,
+        "Id10077": "no",
+        "Id10296": "yes",
+        "Id10302": "no",
+        "Id10305": "no",
+        "Id10312": "no",
+        "Id10313": "yes",
+        "Id10314": "no",
+        "Id10306": "yes",
+        "Id10334": "yes",
+        "Id10304": "no"
+      },
+      "kept": [
+        "Id10013",
+        "Id10019",
+        "Id10020",
+        "Id10021",
+        "Id10022",
+        "Id10024",
+        "Id10077",
+        "Id10296",
+        "Id10302",
+        "Id10305",
+        "Id10306",
+        "Id10312",
+        "Id10313",
+        "Id10314",
+        "age_adult",
+        "age_group"
+      ]
+    },
+    {
+      "name": "synthetic_two_node_cycle",
+      "note": "a and b hide each other: relevance never settles, both are kept",
+      "instrument": {
+        "sections": [
+          {
+            "name": "main"
+          }
+        ],
+        "questions": [
+          {
+            "name": "a",
+            "control": "text",
+            "sectionPath": [
+              "main"
+            ],
+            "relevant": {
+              "source": "string-length(${b}) = 0"
+            }
+          },
+          {
+            "name": "b",
+            "control": "text",
+            "sectionPath": [
+              "main"
+            ],
+            "relevant": {
+              "source": "string-length(${a}) = 0"
+            }
+          },
+          {
+            "name": "gate",
+            "control": "text",
+            "sectionPath": [
+              "main"
+            ]
+          },
+          {
+            "name": "c",
+            "control": "text",
+            "sectionPath": [
+              "main"
+            ],
+            "relevant": {
+              "source": "${gate} = 'yes'"
+            }
+          }
+        ]
+      },
+      "answers": {
+        "a": "x",
+        "b": "y"
+      },
+      "kept": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "synthetic_cycle_with_real_drop",
+      "note": "the cycle is kept, but c, hidden in every pass, still goes",
+      "instrument": {
+        "sections": [
+          {
+            "name": "main"
+          }
+        ],
+        "questions": [
+          {
+            "name": "a",
+            "control": "text",
+            "sectionPath": [
+              "main"
+            ],
+            "relevant": {
+              "source": "string-length(${b}) = 0"
+            }
+          },
+          {
+            "name": "b",
+            "control": "text",
+            "sectionPath": [
+              "main"
+            ],
+            "relevant": {
+              "source": "string-length(${a}) = 0"
+            }
+          },
+          {
+            "name": "gate",
+            "control": "text",
+            "sectionPath": [
+              "main"
+            ]
+          },
+          {
+            "name": "c",
+            "control": "text",
+            "sectionPath": [
+              "main"
+            ],
+            "relevant": {
+              "source": "${gate} = 'yes'"
+            }
+          }
+        ]
+      },
+      "answers": {
+        "a": "x",
+        "b": "y",
+        "gate": "no",
+        "c": "z"
+      },
+      "kept": [
+        "a",
+        "b",
+        "gate"
+      ]
+    }
+  ]
+}

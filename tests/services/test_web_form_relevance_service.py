@@ -5,8 +5,10 @@ digitva-aiy.1). No database is needed here -- everything reads the generated
 """
 from __future__ import annotations
 
+import json
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 
 from app.services.web_form_relevance_service import (
     derive_validation_errors,
@@ -288,6 +290,74 @@ class StripIrrelevantAnswersTests(unittest.TestCase):
             {"isNeonatal": "0", "isAdult": "1", "ageInDays": None, "ageInYears2": 50, "ageInMonthsByYear": 600},
         )
         self.assertIs(type(stripped["ageInMonthsByYear"]), int)
+
+
+class FixedPointNeverDropsOnStaleDataTests(unittest.TestCase):
+    """digitva-68b7u: JavaRosa reads a hidden node as blank and drops only
+    what is hidden at the fixed point. Id10077 "yes" -> "less" -> "no" leaves
+    Id10077_a "less" in the answers; judged on that stale value in one pass,
+    Id10296 ("not less") and everything reading it would be lost."""
+
+    # A woman of 26 (pregnancy_women reads isAdult and Id10019).
+    _WOMAN = {"Id10013": "yes", "Id10019": "female", "Id10020": "yes",
+              "Id10021": "1998-06-01", "Id10022": "no", "Id10024": "2024",
+              "age_group": "adult", "age_adult": 26}
+    _STALE_INJURY = {"Id10077": "no", "Id10077_a": "less", "Id10077_b": "yes"}
+
+    def test_keeps_the_answers_the_stale_hidden_answer_would_hide(self):
+        answers = {**self._WOMAN, **self._STALE_INJURY,
+                   "Id10296": "yes", "Id10302": "no", "Id10305": "yes"}
+        stripped, removed = strip_irrelevant_answers(answers, now=NOW)
+        self.assertEqual(removed, {"Id10077_a", "Id10077_b"})
+        self.assertEqual(
+            {k: stripped[k] for k in ("Id10296", "Id10302", "Id10305")},
+            {"Id10296": "yes", "Id10302": "no", "Id10305": "yes"},
+        )
+        # Only the stale answers themselves are reported as sent while hidden.
+        reported = {e["question"] for e in derive_validation_errors(answers, now=NOW) if e["rule"] == "relevant"}
+        self.assertEqual(reported, {"Id10077_a", "Id10077_b"})
+
+    def test_keeps_a_two_level_chain_behind_the_stale_answer(self):
+        answers = {**self._WOMAN, **self._STALE_INJURY,
+                   "Id10296": "yes", "Id10302": "yes", "Id10303": 4, "Id10305": "no"}
+        stripped, removed = strip_irrelevant_answers(answers, now=NOW)
+        self.assertEqual(removed, {"Id10077_a", "Id10077_b"})
+        self.assertEqual((stripped["Id10296"], stripped["Id10302"], stripped["Id10303"]), ("yes", "yes", 4))
+
+    def test_still_drops_a_chain_that_is_really_hidden(self):
+        # Id10296 "no" hides Id10302, whose stale "yes" must not keep Id10303.
+        answers = {**self._WOMAN, "Id10077": "no", "Id10296": "no", "Id10302": "yes", "Id10303": 4}
+        stripped, removed = strip_irrelevant_answers(answers, now=NOW)
+        self.assertEqual(removed, {"Id10302", "Id10303"})
+        self.assertEqual(stripped["Id10296"], "no")
+        self.assertNotIn("Id10302", stripped)
+        self.assertNotIn("Id10303", stripped)
+
+
+class HiddenAnswerStripCorpusTests(unittest.TestCase):
+    """The shared corpus the phone (Jest) and the engine (vitest) also check:
+    every layer must keep exactly the same answers (digitva-68b7u)."""
+
+    _CORPUS = Path(__file__).resolve().parents[2] / "vendor/who-va-2022/tests/fixtures/hidden-answer-strip-corpus.json"
+
+    def test_the_server_keeps_what_the_corpus_says(self):
+        from unittest import mock
+
+        from app.services import web_form_relevance_service as relevance
+
+        corpus = json.loads(self._CORPUS.read_text())
+        now = datetime.fromisoformat(corpus["now"].replace("Z", "+00:00"))
+        self.assertGreaterEqual(len(corpus["cases"]), 10)
+        for case in corpus["cases"]:
+            with self.subTest(case=case["name"]):
+                if "instrument" in case:
+                    rules = relevance._build_rules(case["instrument"])
+                    with mock.patch.object(relevance, "_rules_for", lambda _version: rules), \
+                            self.assertLogs(relevance.log, level="WARNING"):
+                        kept, _ = strip_irrelevant_answers(case["answers"], now=now)
+                else:
+                    kept, _ = strip_irrelevant_answers(case["answers"], now=now)
+                self.assertEqual(sorted(name for name in case["answers"] if name in kept), case["kept"])
 
 
 class DeriveValidationErrorsTests(unittest.TestCase):

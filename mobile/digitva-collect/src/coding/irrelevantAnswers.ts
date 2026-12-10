@@ -27,9 +27,8 @@ export function stripIrrelevantAnswers(instrument: InstrumentDefinition, data: R
   };
   const sections = new Map(instrument.sections.map((section) => [section.name, section]));
   const options = { now };
-  const current: Record<string, unknown> = { ...data };
-  for (;;) {
-    const calculated = { ...current } as Record<string, AnswerValue | undefined>;
+  const recalculate = (answers: Record<string, unknown>) => {
+    const calculated = { ...answers } as Record<string, AnswerValue | undefined>;
     for (const question of instrument.questions) {
       if (!question.calculation) continue;
       try {
@@ -38,11 +37,28 @@ export function stripIrrelevantAnswers(instrument: InstrumentDefinition, data: R
         // The server logs and goes on with the next calculation.
       }
     }
-    const holds = (source: string | undefined) => !source || !!evaluateExpression(ast(source), calculated, options);
+    return calculated;
+  };
+  // As the server (digitva-68b7u): each pass judges every answer against the previous pass and rebuilds from all
+  // the answers minus that pass's hidden set, until the set stops changing. Dropping for good in a pass judged on
+  // stale data loses answers (a stale hidden Id10077_a "less" would take Id10296 and what reads it along). The bound
+  // only guards a cyclic definition: then only what the last two passes both hid is dropped, keeping what a cycle flips.
+  const answered = instrument.questions.filter((question) => question.control !== "system" && Object.hasOwn(data, question.name));
+  const without = (hidden: readonly string[]) => {
+    const dropped = new Set(hidden);
+    return Object.fromEntries(Object.entries(data).filter(([name]) => !dropped.has(name)));
+  };
+  let current: Record<string, unknown> = { ...data };
+  let calculated = recalculate(current);
+  let last: string[] = [];
+  let previous: string[] = [];
+  let settled = false;
+  for (let pass = 0; pass <= answered.length; pass++) {
+    const view = calculated;
+    const holds = (source: string | undefined) => !source || !!evaluateExpression(ast(source), view, options);
     const sectionHolds = new Map<string, boolean>();
     const removed: string[] = [];
-    for (const question of instrument.questions) {
-      if (question.control === "system" || !Object.hasOwn(current, question.name)) continue;
+    for (const question of answered) {
       try {
         let relevant = true;
         for (const name of question.sectionPath) {
@@ -56,9 +72,21 @@ export function stripIrrelevantAnswers(instrument: InstrumentDefinition, data: R
         // Fail safe, as the server: an evaluation error keeps the answer.
       }
     }
-    if (!removed.length) return withFinalCalculations(instrument, current, calculated);
-    for (const name of removed) delete current[name];
+    if (removed.join("\u0000") === last.join("\u0000")) {
+      settled = true;
+      break;
+    }
+    previous = last;
+    last = removed;
+    current = without(removed);
+    calculated = recalculate(current);
   }
+  if (!settled) {
+    console.warn(`stripIrrelevantAnswers: relevance did not settle in ${instrument.id}; dropping only answers hidden in both of the last two passes`);
+    current = without(last.filter((name) => previous.includes(name)));
+    calculated = recalculate(current);
+  }
+  return withFinalCalculations(instrument, current, calculated);
 }
 
 /** NaN is what a calculation over a missing input gives; JSON sends it as null. */

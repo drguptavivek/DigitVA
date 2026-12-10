@@ -10,6 +10,7 @@ import sqlalchemy as sa
 from app import db
 from app.models import VaSubmissionPayloadVersion, VaSubmissions
 from app.services.pii_field_registry import PII_FIELDS, sealed_field_ids
+from app.services.who_age_normalization import flag_is_true
 
 log = logging.getLogger(__name__)
 
@@ -190,6 +191,22 @@ def hidden_answer_names(payload_data: dict, *, va_sid: str | None = None) -> fro
     return frozenset(removed)
 
 
+_NEONATE_AGE_KEYS = ("age_neonate_days",)
+_CHILD_AGE_KEYS = ("age_child_days", "age_child_months", "age_child_years")
+
+
+def _young_age_keys(row: dict) -> tuple[str, ...]:
+    """The manual-age fields that belong to the record's own group: by the form's isNeonatal / isChild flags,
+    else by age_group; with neither recorded, every young field (an unclassified payload)."""
+    flags = (row.get("isNeonatal"), row.get("isChild"))
+    if not all(_is_blank(flag) for flag in flags):
+        return (_NEONATE_AGE_KEYS if flag_is_true(flags[0]) else ()) + (_CHILD_AGE_KEYS if flag_is_true(flags[1]) else ())
+    group = str(row.get("age_group") or "").strip().lower()
+    if not group:
+        return _NEONATE_AGE_KEYS + _CHILD_AGE_KEYS
+    return {"neonate": _NEONATE_AGE_KEYS, "child": _CHILD_AGE_KEYS}.get(group, ())
+
+
 def _clean_payload_for_smartva(payload_data: dict, *, va_sid: str,
                                sealed: frozenset[str] = frozenset(PII_FIELDS),
                                hidden: frozenset[str] | None = None) -> dict:
@@ -211,11 +228,12 @@ def _clean_payload_for_smartva(payload_data: dict, *, va_sid: str,
     # A manually entered neonate or child leaves ageInDays empty (as an ODK export does) and finalAgeInYears "000":
     # synthesising 0 days would hide age_neonate_days / age_child_days from SmartVA, which reads ageInDays first
     # among the day columns; age_child_months and age_child_years return earlier (digitva-wo5e). The typed age
-    # stays in its own field and ageInDays stays blank (owner 2026-12-10).
-    manual_young_age = any(
-        not _is_blank(row.get(key))
-        for key in ("age_neonate_days", "age_child_days", "age_child_months", "age_child_years")
-    )
+    # stays in its own field and ageInDays stays blank (owner 2026-12-10). Only the fields of the record's own
+    # group count (isNeonatal / isChild, else age_group). A guard only (digitva-5pcu5): ODK Collect and every DigitVA
+    # submit path drop hidden answers, but a payload stored before that stripping must not let a leftover
+    # age_child_days turn an adult or older child into a young record.
+    young_keys = _young_age_keys(row)
+    manual_young_age = any(not _is_blank(row.get(key)) for key in young_keys)
     if (
         "ageInDays" in row
         and "finalAgeInYears" in row

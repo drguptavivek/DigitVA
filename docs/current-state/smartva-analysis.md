@@ -3,7 +3,7 @@ title: SmartVA Analysis
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 ---
 
 # SmartVA Analysis
@@ -160,7 +160,8 @@ Any form integration that adds non-`Id####` columns risks this same failure if t
 
 ### Age Field Computation in `who_prep.py`
 
-`who_prep.py::calculate_age()` tries each age source in priority order, stopping at the first non-empty value:
+`who_prep.py::calculate_age()` tries each age source in priority order, stopping at the first usable value
+(verified against `vendor/smartva-analyze/src/smartva/who_prep.py:91-155`, 2026-12-10):
 
 | Priority | Source columns | Output |
 |---|---|---|
@@ -169,6 +170,11 @@ Any form integration that adds non-`Id####` columns risks this same failure if t
 | 3 | `ageInDays`, `ageInDaysNeonate`, `age_neonate_days`, `age_child_days` | `gen_5_4c` (days) |
 | 4 | `isAdult`, `isChild`, `isNeonate` (+ variants `1`, `2`) | `gen_5_4d` only (age group, no value) |
 | 5 | nothing | `gen_5_4d = 9` (unknown) — `common_prep.py` will error |
+
+Parsing differs by priority. Years and months use `safe_int`: `"55.0"` reads as 55, and a value below 1
+is skipped. Days use plain `int()`: `0` is accepted and stops the search, but a decimal string such as
+`"3.0"` or `"45.0"` raises and is skipped. SmartVA never reads `ageInYears2`, `finalAgeInYears` or
+`age_neonate_hours`.
 
 Priority 4 is a degraded path: SmartVA knows the age module (adult/child/neonate) but not the actual age value. Causes are still scored but age-weighted precision is lost.
 
@@ -208,8 +214,10 @@ active payload versions in DB
 va_smartva_prepdata()
   - drop non-standard columns (sa*, survey_block, telephonic_consent)
   - replace "nan" strings with "" in age columns
-  - derive ageInDays = round(finalAgeInYears × 365) when ageInDays is blank
-  - synthesize age_neonate_days for date-derived neonates when needed
+  - drop hidden answers of DigitVA-engine payloads (web, device)
+  - derive ageInDays = round(finalAgeInYears × 365) when ageInDays is blank,
+    except for a neonate or child whose own typed age field is filled
+  - synthesize age_neonate_days (whole number) for date-derived neonates when needed
   - append sid = va_sid
   - write → temp workspace smartva_input.csv
     │
@@ -279,6 +287,12 @@ To keep full age precision, prepdata derives `ageInDays` when missing:
 ```python
 ageInDays = round(float(finalAgeInYears) * 365)
 ```
+
+Not for a manually entered neonate or child: their `finalAgeInYears` is `"000"`, and a synthesised
+`ageInDays = 0` would stop SmartVA's day search before `age_neonate_days` / `age_child_days`
+(digitva-wo5e). The skip counts only the young-age fields of the record's own group (`isNeonatal` /
+`isChild`, else `age_group`), so a leftover hidden answer cannot make an adult or older child young
+(digitva-5pcu5). That is a guard: ODK Collect and every DigitVA submit path drop hidden answers.
 
 ### `nan` cleanup
 

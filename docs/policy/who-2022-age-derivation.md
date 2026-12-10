@@ -3,7 +3,7 @@ title: WHO 2022 Age Derivation Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-10-23
+last_updated: 2026-12-10
 ---
 
 # WHO 2022 Age Derivation Policy
@@ -243,9 +243,17 @@ These fields:
 
 ### Problem
 
-SmartVA WHO 2022 uses `age_neonate_days` and `age_neonate_hours` to classify neonate
-cases and derive its internal age-group flags (`gen_5_4*`). It does not fall back to
-`ageInDays` alone for very young deaths (≤ 28 days).
+SmartVA reads age in this order (`who_prep.calculate_age`): years (`ageInYears`,
+`age_adult`, `age_child_years`), months (`ageInMonths`, `age_child_months`), then days
+(`ageInDays`, `ageInDaysNeonate`, `age_neonate_days`, `age_child_days`), then the
+age-group flags. The day fields are parsed with plain `int()`, so a decimal string such
+as `"3.0"` is skipped, while `0` is accepted. It never reads `age_neonate_hours`.
+
+Correction (2026-12-10): this section used to say SmartVA does not fall back to
+`ageInDays` for neonates. It does; `ageInDays` is the first day field it reads. The
+rejections below fit a decimal `ageInDays` (for example `"3.0"`) that `int()` could
+not parse, with no other usable age. The synthesis rule below works because it writes
+a whole number.
 
 When submissions go through the **date-derived path**, `ageInDays` is correctly
 populated (e.g. 3, 13 days) but `age_neonate_days`, `age_neonate_hours`, and
@@ -275,9 +283,17 @@ Synthesis rule:
 age_neonate_days = int(ageInDays)
 ```
 
-Zero-day cases (`ageInDays = 0`) are synthesized the same way. SmartVA may still
+Write it as a whole-number string. Zero-day cases (`ageInDays = 0`) are synthesized the same way. SmartVA may still
 reject them as stillbirths — this is acceptable and should be recorded as
 `smartva_rejected` failure with reason from `report.txt`, not as a missing-row failure.
+
+### Manually Entered Neonates and Children
+
+A manually entered neonate or child has no `ageInDays` and `finalAgeInYears = "000"`.
+Prep must leave `ageInDays` blank for them, so SmartVA reaches the typed
+`age_neonate_days` / `age_child_days` (a synthesised 0 would be read first,
+digitva-wo5e). Only the record's own group counts (`isNeonatal` / `isChild`, else
+`age_group`), as a guard against leftover hidden answers (digitva-5pcu5).
 
 ### Non-neonate Cases
 

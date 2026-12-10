@@ -5,6 +5,12 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-10
 
+- SmartVA no longer reads a stale hidden age answer as the record's age
+  (`digitva-5pcu5`). The ageInDays-blank rule for a manual neonate or child
+  (`digitva-wo5e`) now counts only the fields of the record's own group
+  (`isNeonatal`/`isChild`, else `age_group`); an ODK adult or older child with
+  a leftover `age_child_days` or `age_neonate_days` again gets ageInDays from
+  finalAgeInYears.
 - Answered pregnancy questions are no longer dropped when a stale hidden
   answer hides them (`digitva-68b7u`, P1). With `Id10077` changed yes -> no,
   the leftover `Id10077_a` "less" hid `Id10296`, so Collect hid the required

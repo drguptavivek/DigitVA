@@ -67,7 +67,7 @@ def derive_final_age_in_years(payload: dict | None) -> str:
     return "000"
 
 
-def _flag_is_true(value) -> bool:
+def flag_is_true(value) -> bool:
     return str(value).strip() in _TRUE_VALUES
 
 
@@ -92,7 +92,7 @@ def normalize_who_2022_age(va_submission: dict | None) -> NormalizedWhoAge:
     # A payload without the key (older forms, site variants, web intake) is not excluded.
     neonatal_flag = payload.get("isNeonatal")
     flag_missing = neonatal_flag is None or str(neonatal_flag).strip().lower() in ("", "nan", "none")
-    is_neonatal = flag_missing or _flag_is_true(neonatal_flag)
+    is_neonatal = flag_missing or flag_is_true(neonatal_flag)
     # The child field is the one the interviewer's unit chose; a stale answer in another unit never wins. With no
     # unit recorded, the first one present is used.
     child_unit = str(payload.get("age_child_unit") or "").strip().lower()
@@ -106,26 +106,26 @@ def normalize_who_2022_age(va_submission: dict | None) -> NormalizedWhoAge:
         normalized_age_source = "age_neonate_hours"
     elif is_neonatal and age_neonate_days is not None:
         normalized_age_source = "age_neonate_days"
-    elif _flag_is_true(payload.get("isNeonatal")) and age_in_days is not None:
+    elif flag_is_true(payload.get("isNeonatal")) and age_in_days is not None:
         normalized_age_source = "ageInDays"
-    elif _flag_is_true(payload.get("isChild")) and age_in_days is not None:
+    elif flag_is_true(payload.get("isChild")) and age_in_days is not None:
         normalized_age_source = "ageInDays"
-    elif _flag_is_true(payload.get("isChild")) and age_in_months is not None:
+    elif flag_is_true(payload.get("isChild")) and age_in_months is not None:
         normalized_age_source = "ageInMonths"
-    elif _flag_is_true(payload.get("isChild")) and age_in_years is not None:
+    elif flag_is_true(payload.get("isChild")) and age_in_years is not None:
         normalized_age_source = "ageInYears"
     # A child entered by hand leaves the computed ageIn* fields empty and ageInYears2 holds 0 (digitva-rdo6).
-    elif _flag_is_true(payload.get("isChild")) and child_unit_used is not None:
+    elif flag_is_true(payload.get("isChild")) and child_unit_used is not None:
         normalized_age_source = f"age_child_{child_unit_used}"
-    elif _flag_is_true(payload.get("isChild")) and age_in_years2 is not None:
+    elif flag_is_true(payload.get("isChild")) and age_in_years2 is not None:
         normalized_age_source = "ageInYears2"
-    elif _flag_is_true(payload.get("isChild")) and final_age_years is not None:
+    elif flag_is_true(payload.get("isChild")) and final_age_years is not None:
         normalized_age_source = "finalAgeInYears"
-    elif _flag_is_true(payload.get("isAdult")) and age_in_years is not None:
+    elif flag_is_true(payload.get("isAdult")) and age_in_years is not None:
         normalized_age_source = "ageInYears"
-    elif _flag_is_true(payload.get("isAdult")) and age_in_years2 is not None:
+    elif flag_is_true(payload.get("isAdult")) and age_in_years2 is not None:
         normalized_age_source = "ageInYears2"
-    elif _flag_is_true(payload.get("isAdult")) and final_age_years is not None:
+    elif flag_is_true(payload.get("isAdult")) and final_age_years is not None:
         normalized_age_source = "finalAgeInYears"
     elif age_in_years is not None:
         normalized_age_source = "ageInYears"

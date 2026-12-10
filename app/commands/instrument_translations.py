@@ -13,7 +13,12 @@ import click
 import sqlalchemy as sa
 
 from app import db
-from app.models.mas_instrument_locales import LIFECYCLE_APPROVED, SOURCE_EDITED, SOURCE_IMPORTED
+from app.models.mas_instrument_locales import (
+    LIFECYCLE_APPROVED,
+    SOURCE_EDITED,
+    SOURCE_IMPORTED,
+    MapInstrumentTranslations,
+)
 from app.models.va_users import VaUsers
 from app.services.instrument_translation_service import (
     BASE_INSTRUMENT_CODE,
@@ -26,6 +31,7 @@ from app.services.instrument_translation_service import (
     locale_status,
     set_locale_active,
     set_locale_lifecycle_state,
+    update_string,
 )
 from app.services.instrument_translation_source_catalog import bootstrap_missing_sources
 
@@ -446,3 +452,62 @@ def fix_label_codes(instrument_code, locale, apply_, backup_path, restore_path):
 
 def init_app(app):
     app.cli.add_command(instrument_translations_group)
+
+
+def classify_correction(current: str | None, before: str | None, after: str) -> str:
+    """What ``apply-corrections`` does with one row: apply, already, or changed."""
+    now = (current or "").strip() or None
+    if now == after.strip():
+        return "already"
+    return "apply" if now == ((before or "").strip() or None) else "changed"
+
+
+@instrument_translations_group.command("apply-corrections")
+@click.argument("instrument_code")
+@click.argument("corrections_file", type=click.Path(exists=True, dir_okay=False))
+@click.option("--apply", "write", is_flag=True, help="Write the changes. Without it, only report (dry run).")
+@click.option("--actor", default=None, help="User id or email recorded as the editor (required with --apply).")
+def apply_corrections(instrument_code, corrections_file, write, actor):
+    """Apply reviewed corrections (a JSON list with locale, item_kind, item_key,
+    field, db_now, proposed) only where the stored text still equals db_now.
+
+    Skips and reports a row someone changed since, so a newer edit is never
+    overwritten. Safe to re-run: a row already at the proposed text is left alone.
+    Each write goes through update_string, which logs the old and new text and
+    records --actor as the editor. A row that fails is reported and the rest go on.
+    """
+    if write and not (actor or "").strip():
+        raise click.ClickException("--actor is required with --apply: name the user making the edits.")
+    actor_id = _resolve_approver(actor) if write else None
+    with open(corrections_file, encoding="utf-8") as handle:
+        rows = json.load(handle)
+    counts = {"apply": 0, "already": 0, "changed": 0, "failed": 0}
+    for row in rows:
+        field = row.get("field", "label")
+        label = f"{row['locale']}/{row['item_key']}"
+        stored = db.session.get(
+            MapInstrumentTranslations,
+            (instrument_code.upper(), row["locale"], row["item_kind"], row["item_key"], field),
+        )
+        verdict = classify_correction(stored.text if stored else None, row.get("db_now"), row["proposed"])
+        if verdict == "apply" and write:
+            try:
+                update_string(
+                    instrument_code, row["locale"], item_kind=row["item_kind"],
+                    item_key=row["item_key"], field=field, text=row["proposed"],
+                    actor_id=actor_id,
+                )
+            except InstrumentTranslationError as exc:
+                # update_string raises before it writes, so earlier rows stay pending.
+                verdict = "failed"
+                click.echo(f"FAILED  {label}: {exc}")
+        counts[verdict] += 1
+        if verdict != "failed":
+            click.echo(f"{verdict.upper():8}{label}")
+    if write:
+        db.session.commit()
+    click.echo(
+        ("Applied " if write else "Dry run: would apply ")
+        + f"{counts['apply']}, already {counts['already']}, skipped (changed since) "
+        f"{counts['changed']}, failed {counts['failed']}."
+    )

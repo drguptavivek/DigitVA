@@ -3,7 +3,7 @@ title: CLI Reference
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-08
+last_updated: 2026-12-10
 ---
 
 # CLI Reference
@@ -164,6 +164,7 @@ docker compose exec minerva_app_service uv run flask instrument-translations dea
 docker compose exec minerva_app_service uv run flask instrument-translations fix-label-codes [WHO_2022_VA] [--locale hi]   # dry run: lists mismatches
 docker compose exec minerva_app_service uv run flask instrument-translations fix-label-codes --apply --backup /path/new-backup.json
 docker compose exec minerva_app_service uv run flask instrument-translations fix-label-codes --restore /path/backup.json
+docker compose exec minerva_app_service uv run flask instrument-translations apply-corrections WHO_2022_VA <corrections.json> [--apply --actor <email-or-id>]   # dry run by default; writes only where the stored text still equals db_now; --actor (required with --apply) is recorded as the editor
 docker compose exec minerva_app_service uv run flask instrument-translations export WHO_2022_VA hi [--output hi.json]
 docker compose exec minerva_app_service uv run flask instrument-translations export-xliff WHO_2022_VA hi [--output hi.xlf]
 docker compose exec minerva_app_service uv run flask instrument-translations import-xliff WHO_2022_VA hi hi.xlf [--as imported|edited] [--acknowledge-demotion]

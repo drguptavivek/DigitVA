@@ -84,6 +84,20 @@ What landed, newest first. Details live in the commits and the linked docs;
   `tests/services/test_web_form_relevance_service.py`,
   `tests/services/test_smartva_input_fixtures.py`,
   `vendor/who-va-2022/tests/hidden-answer-expressions.test.ts`.
+- Applied 25 site-confirmed corrections to the WHO_2022_VA instrument
+  translations (hi 11, kn 7, mr 5, ta 2) on dev; recorded in
+  `resource/translation_review_2026_12_08/site_translation_corrections_2026-12-08.json`.
+  Added `flask instrument-translations apply-corrections` (dry run by
+  default; applies a row only while its stored text still equals the
+  recorded previous text). hi `Id10487` completed after the site text proved
+  cut off. By owner decision, three hi rows (`Id10334`, `Id10308`,
+  `Id10182_units`) use the language reviewers' wording instead of the site
+  text, which changed their meaning; the site text is kept in the record.
+  Staging pending an owner go (`digitva-0l6o`).
+- The ta/kn/ml/bn/or UI language packs were committed unwired inside
+  unrelated earlier commits (for example the Collect 0.3.35 release). They
+  are not shown to users and are tracked under `digitva-0l6o`; gu/mr/te are
+  still untracked.
 - A generated ODK form no longer reports a death before the birth as "in
   the future" (`digitva-72ra`, owner 2026-12-10). `Id10023_b` and `Id10024`
   have one ODK constraint for both checks, so their one message now names

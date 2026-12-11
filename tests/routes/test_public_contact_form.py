@@ -196,7 +196,7 @@ class PublicContactFormTest(BaseTestCase):
             token = self._submit()
         pending_calls = [c for c in cache_set.call_args_list if c.args[0].startswith("contact_pending:")]
         self.assertEqual(len(pending_calls), 1)
-        self.assertEqual(pending_calls[0].kwargs["timeout"], 24 * 60 * 60)
+        self.assertEqual(pending_calls[0].kwargs["timeout"], 3 * 24 * 60 * 60)
         self.assertNotIn(token, pending_calls[0].args[0])
 
     def test_per_sender_cap_counts_sent_confirmations_only(self):

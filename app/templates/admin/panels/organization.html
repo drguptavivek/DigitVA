@@ -1989,7 +1989,7 @@
     if (b.dataset.act === 'edit') { openWorkerForm(w, null); return; }
     if (b.dataset.act === 'qr') { showExpoQrModalForWorker(w); return; }
     if (b.dataset.act === 'enrol-email') {
-      askConfirm('Email ' + w.worker_name + ' a new app enrolment QR? It works for one phone for 24 hours.', function () {
+      askConfirm('Email ' + w.worker_name + ' a new app enrolment QR? It works for one phone for 3 days.', function () {
         b.disabled = true;
         api(base() + '/workers/' + encodeURIComponent(w.worker_id) + '/enrolment-email', 'POST', {}).then(function (res) {
           b.disabled = false;
@@ -2404,7 +2404,7 @@
     if (onboarding.enrolment_email === 'sent') {
       var enrolSent = document.createElement('p');
       enrolSent.className = 'mb-2 text-success';
-      enrolSent.textContent = 'App enrolment email sent (QR valid for one phone, 24 hours).';
+      enrolSent.textContent = 'App enrolment email sent (QR valid for one phone, 3 days).';
       body.appendChild(enrolSent);
     }
     (onboarding.invite_warnings || []).forEach(function (warning) {
@@ -2430,7 +2430,7 @@
       body.appendChild(codeEl);
       var warning = document.createElement('p');
       warning.className = 'text-danger mb-0';
-      warning.textContent = 'Copy this code before closing. It will be shown only once and expires in 90 minutes.';
+      warning.textContent = 'Copy this code before closing. It will be shown only once and expires in 6 hours.';
       body.appendChild(warning);
       copy.classList.remove('d-none');
     }
@@ -3215,7 +3215,7 @@
         var codes = res.data.sign_in_codes || [];
         if (codes.length) {
           // Shown once: give each person their code in person or by phone.
-          lines.push('Sign-in codes for new mobile-only accounts (shown once, valid 90 minutes):');
+          lines.push('Sign-in codes for new mobile-only accounts (shown once, valid 6 hours):');
           codes.forEach(function (c) { lines.push('Row ' + c.row + ': ' + c.name + ' (' + c.mobile + ') — ' + c.sign_in_code); });
         }
       } else { lines.push('Preview only. No accounts or grants changed.'); }

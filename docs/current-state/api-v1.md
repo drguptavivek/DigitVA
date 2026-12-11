@@ -3,7 +3,7 @@ title: API v1 Reference
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-12-11
 ---
 
 # API v1 Reference
@@ -1011,7 +1011,7 @@ projects, a data manager the holders of an active grant in their subtree.
   `no_device_role`); out of scope 404. Show: 201 `{code, qr_payload,
   qr_png (base64 PNG), project_id, expires_at, max_uses}`, the code shown
   once and never logged. Email: 201 `{emailed: true}` (the enrolment
-  email's 24-hour code); no email 400 `no_email`, a failed send 502
+  email's 3-day code); no email 400 `no_email`, a failed send 502
   `email_failed`. Both audit `device_enrolment_code_created` with the
   issued-for user (mobile-sign-in.md section 6).
 - `POST /users/<user_id>/enrolment-codes/<code_id>/revoke` (30/min, CSRF;

@@ -29,7 +29,7 @@ TOKEN_PURPOSES = {
     },
     "email_verify": {
         "salt": "digitva-email-verify",
-        "max_age": 86400,      # 24 hours
+        "max_age": 3 * 86400,  # 3 days
     },
     "factor_reset": {
         "salt": "digitva-factor-reset",

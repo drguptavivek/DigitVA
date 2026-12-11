@@ -117,7 +117,7 @@ class RosterSignInCodeTests(BaseTestCase):
                     self.assertEqual(response.status_code, 200, response.get_json())
                     body = response.get_json()
                     self.assertRegex(body["sign_in_code"], CODE_RE)
-                    self.assertEqual(body["expires_in_minutes"], 90)
+                    self.assertEqual(body["expires_in_minutes"], 360)
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
         self._login(self.base_admin_id)
         verified = self._person(email="rsc.verified@test.local", verified=True)

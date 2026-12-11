@@ -234,7 +234,7 @@ class EnrolmentEmailTests(_OrgProjectCase):
             AuthDeviceEnrolmentCode.project_id == self.PROJECT).order_by(AuthDeviceEnrolmentCode.created_at.desc())).first()
         self.assertEqual(row.max_uses, 1)
         hours = (row.expires_at - row.created_at).total_seconds() / 3600
-        self.assertAlmostEqual(hours, 24, delta=0.1)
+        self.assertAlmostEqual(hours, 72, delta=0.1)
 
     def test_qr_payload_matches_devices_page(self):
         from app.services import device_auth_service as devices

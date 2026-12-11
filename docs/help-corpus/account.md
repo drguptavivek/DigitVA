@@ -3,7 +3,7 @@ title: How-Do-I Corpus - Account and Sign-in
 doc_type: help-corpus
 status: draft
 owner: engineering
-last_updated: 2026-11-16
+last_updated: 2026-12-11
 ---
 
 # How-Do-I Corpus - Account and Sign-in
@@ -44,7 +44,7 @@ questionnaire translation suggestions. Format and truth rules:
 - steps:
   1. Open the verification email DigitVA sent when your account was created and press **Verify my email** on its page.
   2. If you cannot find it or the link expired, press **Resend verification email** on the login page, enter your email and send.
-- notes: Verification links expire after 24 hours and work once. Check spam. The resend form always replies "If that email address needs verification, we've sent a new link." and allows 3 requests an hour per address.
+- notes: Verification links expire after 3 days and work once. Check spam. The resend form always replies "If that email address needs verification, we've sent a new link." and allows 3 requests an hour per address.
 - sources: email-verification; `app/templates/va_frontpages/va_resend_verification.html`; `app/templates/va_frontpages/va_login.html`; `app/routes/va_auth.py`
 - checked: 2026-11-06
 
@@ -82,7 +82,7 @@ questionnaire translation suggestions. Format and truth rules:
   1. Ask the person who created your account (for example your data manager or an administrator) for your sign-in code (8 letters and digits, like K7PQ-M3XR).
   2. On the login page press **I have a code**, enter your mobile number (or email) and the code, accept the terms and continue.
   3. Write down the new password shown once, then continue to sign in.
-- notes: The code works once and expires after 90 minutes (policy). The password is shown only on that page.
+- notes: The code works once and expires after 6 hours (policy). The password is shown only on that page.
 - sources: `app/templates/va_frontpages/va_login_code.html`; `app/templates/va_frontpages/va_login_code_password.html`; docs/policy/account-onboarding-and-passwords.md; password-reset
 - checked: 2026-11-06
 

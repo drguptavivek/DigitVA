@@ -20,6 +20,14 @@ What landed, newest first. Details live in the commits and the linked docs;
   additive, no backfill): a model hook stamps it on every ORM status change
   to deactive and clears it on reactivation. It is blank for accounts
   deactivated before 2026-12-11. Docs: `docs/current-state/data-model.md`.
+- Longer expiries: sign-in code 90 minutes to 6 hours; verify-email link,
+  worker enrolment email code and public contact-form confirm 24 hours to 3
+  days. The issue-code response now reports `expires_in_minutes: 360` and
+  `expires_in_hours: 6.0`. Docs: `docs/policy/mobile-sign-in.md`,
+  `account-onboarding-and-passwords.md`, `public-privacy-and-data-requests.md`,
+  `docs/current-state/authentication-and-onboarding.md`, `api-v1.md`,
+  `workflow-and-permissions.md`, and the help corpus (`account.md`,
+  `administration.md`).
 
 ## 2026-12-10
 

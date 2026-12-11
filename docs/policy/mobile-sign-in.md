@@ -3,7 +3,7 @@ title: Sign-in by Mobile Number
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-24
+last_updated: 2026-12-11
 ---
 
 # Sign-in by Mobile Number
@@ -196,8 +196,8 @@ passes a short one-time code to the person instead.
   mistaken for a numeric PIN (2026-11-16). It is accepted in any case, with
   or without the dash or spaces; a 6-digit code issued before then still
   redeems until it expires. The issuer gives it to
-  the person in person or by phone. It expires after 90 minutes (72 hours
-  before 2026-11-16), so issue it at the session, is stored
+  the person in person or by phone. It expires after 6 hours (owner decision 2026-12-11; 90 minutes
+  from 2026-11-16 to 2026-12-11, 72 hours before), so issue it at the session, is stored
   only as a hash, and issuing a new one voids the old. Who may issue: an admin,
   or someone who may manage **every** active grant the person holds
   (`can_grant`); nobody but an admin issues a code for an admin, a project
@@ -387,7 +387,7 @@ them. Coders and other roles get no such email.
 - **Same QR as the Devices page.** The email carries the same QR the
   project's Devices page shows (owner decision): a project enrolment code
   issued through the same service, with the same payload, plus the code as
-  text. Each email gets its own code, valid for **24 hours and one device**
+  text. Each email gets its own code, valid for **3 days and one device** (owner decision 2026-12-11; 24 hours before)
   (within the Devices page's 5 minutes to 7 days). The QR enrols a device;
   the person still signs in with their own email or mobile number and
   password and then sets the device PIN.
@@ -424,11 +424,12 @@ them. Coders and other roles get no such email.
     server keeps its hash only. Only an admin may widen it: a PI or data
     manager gets one device within at most 60 minutes, since the code
     enrols any phone into the whole project (`code_too_wide` otherwise).
-  - **Email**: the section above's email (its own 24-hour, one-device code).
+  - **Email**: the section above's email (its own 3-day, one-device code).
   Every issue is audited as `device_enrolment_code_created` with the actor
   and the user it was issued for. 10 requests a minute.
 - **Risk.** Anyone who reads the email can enrol a device to the project
-  within the 24 hours. Enrolment alone gives no data: every session still
+  within the 3 days (a wider window than the 60-minute PI and data-manager
+  codes, accepted by the owner on 2026-12-11). Enrolment alone gives no data: every session still
   needs the person's password. An admin can revoke any device on the
   Devices page, which ends its sessions.
 - **Revoking from the Users page (owner 2026-10-22, `digitva-342x`).** The

@@ -5,7 +5,7 @@ docs/policy/account-onboarding-and-passwords.md.
 A data manager, In-charge or admin issues an 8-character code (capitals and digits, shown XXXX-XXXX) for a person; the
 person redeems it with their email or mobile number and gets a generated
 password, shown once. ``set_new_password`` is the one place any other path
-(email verification, reset link, Profile, CLI) generates a password. Codes are stored only as keyed hashes, expire after 90 minutes,
+(email verification, reset link, Profile, CLI) generates a password. Codes are stored only as keyed hashes, expire after 6 hours,
 are voided by a newer code or by five wrong attempts, and work once. Every
 issue, void, redemption and regeneration is audited in
 ``auth_security_events`` without the code, password or number.
@@ -48,7 +48,7 @@ from app.utils.password_policy import (
     password_breach_error_message,
 )
 
-CODE_TTL = timedelta(minutes=90)
+CODE_TTL = timedelta(hours=6)
 
 
 def code_lifetime():

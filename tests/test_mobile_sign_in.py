@@ -365,7 +365,7 @@ class RedeemCodeTests(MobileSignInTestBase):
         user = self._mobile_user()
         self._issue(user)
         row = db.session.scalar(sa.select(AuthMobileCode).where(AuthMobileCode.user_id == user.user_id))
-        self.assertEqual(row.expires_at - row.issued_at, timedelta(minutes=90))
+        self.assertEqual(row.expires_at - row.issued_at, timedelta(hours=6))
 
     def test_a_new_code_voids_the_old(self):
         user = self._mobile_user()
@@ -678,7 +678,7 @@ class MobileCreatePathTests(AuthzFixtureMixin, MobileSignInTestBase):
         self.assertEqual(allowed.status_code, 200, allowed.get_json())
         self.assertRegex(allowed.get_json()["sign_in_code"], r"^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$")
         self.assertEqual((allowed.get_json()["expires_in_minutes"], allowed.get_json()["expires_in_hours"]),
-                         (90, 1.5))
+                         (360, 6.0))
         self.assertEqual(issue(outside).status_code, 404)
         self._as("admin")
         self.assertEqual(issue(outside).status_code, 200)

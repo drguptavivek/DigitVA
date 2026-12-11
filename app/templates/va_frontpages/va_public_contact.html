@@ -15,7 +15,7 @@
 
     {% if sent %}
       <div class="alert alert-success" role="status">
-        Thank you. If the address you gave can receive email, a confirmation link is on its way to it. Open the link within 24 hours and press the button there to send your message.
+        Thank you. If the address you gave can receive email, a confirmation link is on its way to it. Open the link within 3 days and press the button there to send your message.
       </div>
     {% elif refused %}
       <div class="alert alert-secondary" role="status">
@@ -23,7 +23,7 @@
       </div>
     {% elif form %}
       <h2 class="h4" id="contact-form-heading">Write to us</h2>
-      <p class="small text-muted">We email you a link to confirm before the message is sent. Your message is held for 24 hours until you confirm, then deleted.</p>
+      <p class="small text-muted">We email you a link to confirm before the message is sent. Your message is held for 3 days until you confirm, then deleted.</p>
       {% if error %}<div class="alert alert-warning" role="alert">{{ error }}</div>{% endif %}
       <noscript>
         <div class="alert alert-warning" role="alert">JavaScript is required to send this form. Please enable it, or write to your project administrator.</div>

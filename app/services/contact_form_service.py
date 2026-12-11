@@ -2,7 +2,7 @@
 then deliver it once to ``PUBLIC_CONTACT_EMAIL``.
 
 Baseline: docs/policy/public-privacy-and-data-requests.md section 7. The
-pending message sits in the application cache for 24 hours, keyed by the
+pending message sits in the application cache for 3 days, keyed by the
 SHA-256 of a random token so the store never holds a live link; the emailed
 link carries only the token. Logs name the event, the topic and a keyed hash
 of the sender's address, never the name, address or message.
@@ -22,7 +22,7 @@ from app.services import email_service
 
 log = logging.getLogger(__name__)
 
-PENDING_TTL_SECONDS = 24 * 60 * 60
+PENDING_TTL_SECONDS = 3 * 24 * 60 * 60
 
 # secrets.token_urlsafe(32) is 43 characters.
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")

@@ -3,7 +3,7 @@ title: Account Onboarding and Password Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-23
+last_updated: 2026-12-11
 ---
 
 # Account Onboarding and Password Policy
@@ -118,7 +118,7 @@ every row or none (any refused row blocks the apply). Per row:
   random unknown password, `created_via = "import"`, `account_created`
   audit), with English as its coding language. An email account gets the
   verification email of section 5.1 after the apply. A mobile-only account
-  gets **no sign-in code at upload**: codes last 90 minutes, so the trainer
+  gets **no sign-in code at upload**: codes last 6 hours, so the trainer
   issues one later from the roster row. An admin, or a **project-scope
   data manager of this project** (owner 2026-11-16, digitva-dcdb: they
   already create accounts on the data-management Users panel), creates
@@ -190,7 +190,7 @@ before creating the account; no placeholder email is required or generated.
 
 1. The creator saves the account. The page shows a **one-time code** once
    (8 capitals and digits, `XXXX-XXXX`, no 0 O 1 I L); the creator gives it to
-   the person in person or by phone. It expires after 90 minutes, so issue or
+   the person in person or by phone. It expires after 6 hours, so issue or
    reissue it at the training session.
 2. The person opens the sign-in page (web or app), chooses "I have a code",
    enters their mobile number and the code, and ticks "I accept the terms

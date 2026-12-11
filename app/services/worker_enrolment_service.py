@@ -21,8 +21,8 @@ from app.services.totp_service import provisioning_qr_png
 log = logging.getLogger(__name__)
 
 DATA_COLLECTOR_ROLES = frozenset({"interviewer", "death_reporter"})
-#: 24 hours, one device: inside the Devices page's 5 minutes to 7 days.
-ENROLMENT_EMAIL_MINUTES = 24 * 60
+#: 3 days, one device: inside the Devices page's 5 minutes to 7 days.
+ENROLMENT_EMAIL_MINUTES = 3 * 24 * 60
 SEND_FAILED_WARNING = "Enrolment email could not be sent."
 
 
@@ -68,7 +68,7 @@ def newly_collecting_user_ids(changed_grants) -> list:
 
 
 def send_enrolment_email(project_id: str, user, *, actor) -> str:
-    """Issue a 24-hour single-use enrolment code for *project_id*, commit it,
+    """Issue a 3-day single-use enrolment code for *project_id*, commit it,
     and email *user* its QR. Call after the save's own commit.
 
     Returns ``"sent"``, ``"no_email"`` (nothing to send to; the Devices page

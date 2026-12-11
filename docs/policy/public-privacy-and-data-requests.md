@@ -3,7 +3,7 @@ title: Privacy Policy, Contact Us, and Consent and Data Requests Pages
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 ---
 
 # Privacy policy, contact us, and consent and data requests pages
@@ -158,7 +158,8 @@ Confirming delivers the message once to `PUBLIC_CONTACT_EMAIL` with Reply-To
 set to the sender, and deletes the pending entry. A second confirm, or an
 expired or unknown link, gets the same neutral "no longer valid" page.
 
-**Retention.** Pending messages expire from the cache after 24 hours and are
+**Retention.** Pending messages expire from the cache after 3 days (owner decision 2026-12-11; 24 hours
+before) and are
 then gone. A delivered message lives only in the receiving mailbox, under that
 mailbox's retention.
 While being sent, the message also passes through the Celery broker (Redis)

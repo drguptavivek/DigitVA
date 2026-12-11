@@ -12,7 +12,7 @@ You have been added as a data collector in DigitVA. Set up the DigitVA Collect a
 
 Enrolment code: {{ code }}
 
-This QR works for one phone and for 24 hours. If it has expired, ask your supervisor to send a new one.
+This QR works for one phone and for 3 days. If it has expired, ask your supervisor to send a new one.
 Do not share it. If you did not expect this email, tell your supervisor.
 
 DigitVA Team

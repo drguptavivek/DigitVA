@@ -5,6 +5,20 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-11
 
+- Staging deploy of `009b29b91` from `06ae57702` (owner go): ships the MIS
+  export (`digitva-anqvm`, migration `f3b8d2a6c1e9` adds the nullable
+  `va_users.user_deactivated_at`) and the longer expiries (`digitva-he0on`).
+  Old-APK audit clear: no mobile code reads `expires_in_minutes` or
+  `expires_in_hours` (only the admin pages show them), the expiries are
+  enforced only on the server, and the migration is one nullable column.
+  Celery idle before the deploy. Migrations at `f3b8d2a6c1e9` (head),
+  `/health` 200, no log errors in app, workers or beat, `digitva-logship`
+  active. Image run 48765495533
+  (`sha256:7eb041fe361c1583b4ed37b9eabdcb3c562ad134522f99bdfe2a3d57175ef920`);
+  backup `pg_dump_minerva_20261211T104138Z.dump`; snapshots
+  `snap-06bbf99b6cb5a591a` and `snap-0ad2d9fda9f8beba8`. The 25 translation
+  corrections (`digitva-0l6o`) were applied on staging before it, after a
+  verified backup; a re-run reports all 25 already applied.
 - Project Setup, All Users tab: **Export MIS** opens a dialog and downloads
   `GET /admin/api/projects/<id>/users-grid/members/mis.csv` (admin, project
   PI, project-scope data manager; same export permission and 30 per hour as

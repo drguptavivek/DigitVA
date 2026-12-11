@@ -9,7 +9,7 @@ import io
 import logging
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 from flask import abort, current_app, jsonify, render_template, request, url_for
@@ -2020,6 +2020,154 @@ def admin_project_members_export(project_id):
     return current_app.response_class(
         out.getvalue(), mimetype="text/csv",
         headers={"Content-Disposition": f'attachment; filename="project_members_{project_id}.csv"'},
+    )
+
+
+MIS_HEADERS = [
+    "Name", "Email", "Phone", "Status", "Date created", "Email verified", "Date email verified",
+    "Mobile onboarded", "Date onboarded", "Date deactivated", "Date removed from project", "Units and roles",
+]
+
+
+def _mis_unit_roles(user: dict) -> str:
+    """``[Unit (CODE): Role, Role]; ...`` from one users-grid row, project
+    and site grants first. A PII coder or reviewer says so, since the grid's
+    label alone does not."""
+    by_place: dict[str, list[str]] = {}
+    for g in user["project_grants"]:
+        by_place.setdefault(g["site_name"] or g["site_id"] or "Project", []).append(g["label"])
+    for group in user["grouped_unit_roles"]:
+        label = group["label"] + (" (PII)" if group["role_key"] in ("coder_pii", "reviewer_pii") else "")
+        for unit in group["units"]:
+            by_place.setdefault(f"{unit['unit_name']} ({unit['unit_code']})", []).append(label)
+    return "; ".join(f"[{place}: {', '.join(roles)}]" for place, roles in by_place.items())
+
+
+@admin.get("/api/projects/<project_id>/users-grid/members/mis.csv")
+@export_required(placement_scoped=False)
+@role_required("admin", "project_pi", "data_manager")
+@limiter.limit("30 per hour")
+def admin_project_members_mis(project_id):
+    """Export MIS: roster people with account dates and units-and-roles, from the users grid
+    (``get_project_users_grid``). Email verified date is the last
+    ``email_verified`` security event (none for accounts verified before that
+    event existed); mobile onboarded means the person has ever opened a
+    device session, dated by the first one. Date deactivated is
+    ``user_deactivated_at`` (blank before 2026-12-11); date removed is the last
+    ``removed_from_project`` event for this project, shown only while the
+    person holds no active grant or membership here (a re-added person has
+    none). Query: ``include_deactivated=1`` and ``include_removed=1`` add
+    those people (off by default); ``added`` = ``all`` (default) or ``1`` /
+    ``3`` / ``7``, accounts created today or in the last 3 or 7 days counting
+    today, in the viewer's timezone. Dates in the viewer's timezone. Audited as
+    ``project_members_mis_exported`` with the row count only."""
+    from app.models import AuthDeviceSession, MapProjectMember, VaUsers
+    from app.models.auth_factors import AuthSecurityEvent
+    from app.services.case_export_service import safe_cell
+    from app.services.security_event_service import record_security_event
+    from app.template_helpers import user_timezone_filter
+
+    if err := _guard(project_id, roster=True):
+        return err
+    include_deactivated = request.args.get("include_deactivated") == "1"
+    include_removed = request.args.get("include_removed") == "1"
+    added = request.args.get("added", "all")
+    if added not in ("all", "1", "3", "7"):
+        return _json_error("added must be all, 1, 3 or 7.", 400)
+    added_days = 0 if added == "all" else int(added)
+    try:
+        users = org.get_project_users_grid(project_id, viewer=current_user)["users"]
+    except org.OrganizationError as exc:
+        return _json_error(str(exc), 404)
+    # People removed from the project with no grant left here are no longer in
+    # the grid; the MIS still lists them, with no roles.
+    removed_at = dict(db.session.execute(
+        sa.select(AuthSecurityEvent.user_id, sa.func.max(AuthSecurityEvent.occurred_at))
+        .where(AuthSecurityEvent.event_type == "removed_from_project",
+               AuthSecurityEvent.detail["project_id"].astext == project_id)
+        .group_by(AuthSecurityEvent.user_id)
+    ).all())
+    in_grid = {u["user_id"] for u in users}
+    gone = [uid for uid in removed_at if str(uid) not in in_grid]
+    for u_obj in db.session.scalars(sa.select(VaUsers).where(VaUsers.user_id.in_(gone))).all() if gone else []:
+        users.append({
+            "user_id": str(u_obj.user_id), "name": u_obj.name or u_obj.email or "", "email": u_obj.email,
+            "phone": u_obj.phone or u_obj.mobile_login, "is_active": u_obj.user_status == VaStatuses.active,
+            "user_created_at": u_obj.user_created_at, "email_verified": bool(u_obj.email_verified),
+            "active_grant_count": 0, "project_grants": [], "grouped_unit_roles": [],
+        })
+    user_ids = [uuid.UUID(u["user_id"]) for u in users]
+    members = set(db.session.scalars(
+        sa.select(MapProjectMember.user_id).where(MapProjectMember.project_id == project_id)
+    ).all())
+    removed = {uid for uid, u in zip(user_ids, users)
+               if uid in removed_at and uid not in members and not u["active_grant_count"]}
+    since = None
+    if added_days:
+        from app import _current_user_timezone
+
+        tz = _current_user_timezone()
+        since = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=added_days - 1)
+
+    def created(u):
+        value = u["user_created_at"]
+        value = datetime.fromisoformat(value) if isinstance(value, str) else value
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+    keep = [
+        (u, uid) for u, uid in zip(users, user_ids)
+        if (include_deactivated or u["is_active"])
+        and (include_removed or uid not in removed)
+        and (since is None or created(u) >= since)
+    ]
+    users, user_ids = [u for u, _ in keep], [uid for _, uid in keep]
+    verified_at = dict(db.session.execute(
+        sa.select(AuthSecurityEvent.user_id, sa.func.max(AuthSecurityEvent.occurred_at))
+        .where(AuthSecurityEvent.user_id.in_(user_ids), AuthSecurityEvent.event_type == "email_verified")
+        .group_by(AuthSecurityEvent.user_id)
+    ).all()) if user_ids else {}
+    onboarded_at = dict(db.session.execute(
+        sa.select(AuthDeviceSession.user_id, sa.func.min(AuthDeviceSession.created_at))
+        .where(AuthDeviceSession.user_id.in_(user_ids))
+        .group_by(AuthDeviceSession.user_id)
+    ).all()) if user_ids else {}
+    deactivated_at = dict(db.session.execute(
+        sa.select(VaUsers.user_id, VaUsers.user_deactivated_at).where(VaUsers.user_id.in_(user_ids))
+    ).all()) if user_ids else {}
+
+    def day(value):
+        return user_timezone_filter(value, "%Y-%m-%d")
+
+    out = io.StringIO(newline="")
+    writer = csv.writer(out, lineterminator="\r\n")
+    writer.writerow(MIS_HEADERS)
+    for user, uid in zip(users, user_ids):
+        # Removed people: no email or phone (owner 2026-12-11). Their current
+        # contact details are not the project's to hand on.
+        gone_here = uid in removed
+        writer.writerow([
+            safe_cell(user["name"]), "" if gone_here else safe_cell(user["email"] or ""),
+            "" if gone_here else (canonical_mobile(user["phone"]) or safe_cell(user["phone"] or "")),
+            "Active" if user["is_active"] else "Deactivated",
+            day(user["user_created_at"]),
+            ("Yes" if user["email_verified"] else "No") if user["email"] else "",
+            day(verified_at.get(uid)),
+            "Yes" if uid in onboarded_at else "No",
+            day(onboarded_at.get(uid)),
+            day(deactivated_at.get(uid)) if not user["is_active"] else "",
+            day(removed_at.get(uid)) if gone_here else "",
+            safe_cell(_mis_unit_roles(user)),
+        ])
+    record_security_event(
+        user_id=None, actor_user_id=current_user.user_id, event_type="project_members_mis_exported",
+        detail={"project_id": project_id, "rows": len(users), "include_deactivated": include_deactivated,
+                "include_removed": include_removed, "added": added},
+    )
+    db.session.commit()
+    log.info("project members MIS export | project=%s by=%s rows=%s", project_id, current_user.user_id, len(users))
+    return current_app.response_class(
+        out.getvalue(), mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="project_users_mis_{project_id}.csv"'},
     )
 
 

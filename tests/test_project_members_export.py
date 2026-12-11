@@ -135,3 +135,91 @@ class ProjectMembersExportTests(BaseTestCase):
             AuthSecurityEvent.event_type == "project_members_exported")), before + 1)
         self.assertEqual(str(event.actor_user_id), self.pi_id)
         self.assertEqual(event.detail, {"project_id": self.A, "rows": count})
+
+    # Export MIS: .../users-grid/members/mis.csv, every roster person with
+    # account dates, verification, onboarding and units with roles.
+    def _mis(self, project_id=None, query="include_deactivated=1&include_removed=1"):
+        return self.client.get(f"/admin/api/projects/{project_id or self.A}/users-grid/members/mis.csv?{query}")
+
+    def test_mis_header_rows_and_audit(self):
+        from app.routes.admin_organization import MIS_HEADERS
+
+        self._login(self.pi_id)
+        response = self._mis()
+        self.assertEqual(response.status_code, 200)
+        rows = self._rows(response)
+        self.assertEqual(rows[0], MIS_HEADERS)
+        by_email = {row[1]: row for row in rows[1:]}
+        self.assertIn("exp.pi@test.local", by_email)
+        self.assertEqual(by_email["exp.pi@test.local"][-1], "[Project: Project PI]")
+        self.assertEqual(by_email["exp.member@test.local"][0], "'=SUM(A1) Member")
+        self.assertEqual(by_email["exp.member@test.local"][7], "No")
+        # A deactivated roster person is listed with that status; an outsider is not.
+        self.assertEqual(by_email["exp.gone@test.local"][3], "Deactivated")
+        # Deactivated in setUpClass, so the model hook stamped a date.
+        self.assertRegex(by_email["exp.gone@test.local"][9], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual(by_email["exp.member@test.local"][9], "")
+        self.assertNotIn("exp.outsider@test.local", by_email)
+        event = db.session.scalars(sa.select(AuthSecurityEvent).where(
+            AuthSecurityEvent.event_type == "project_members_mis_exported")).all()[-1]
+        self.assertEqual(event.detail, {"project_id": self.A, "rows": len(rows) - 1, "include_deactivated": True,
+                                        "include_removed": True, "added": "all"})
+
+    def test_mis_refuses_coder_and_other_projects_pi(self):
+        self._login(self.coder_id)
+        self.assertEqual(self._mis().status_code, 403)
+        self._login(self.pi_b_id)
+        self.assertEqual(self._mis().status_code, 403)
+
+    def test_mis_removal_date_shown_until_re_added(self):
+        from app.services import organization_service as org
+
+        leaver = self._make_user("exp.leaver@test.local", "ExpLeaver123")
+        db.session.add(MapProjectMember(project_id=self.A, user_id=leaver.user_id))
+        db.session.commit()
+        org.remove_from_project(self.A, leaver, actor=self.pi)
+        db.session.commit()
+        self._login(self.pi_id)
+        by_email = {row[0]: row for row in self._rows(self._mis())[1:]}  # test names are the emails
+        self.assertIn("exp.leaver@test.local", by_email)
+        self.assertRegex(by_email["exp.leaver@test.local"][10], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual(by_email["exp.leaver@test.local"][1:3], ["", ""])  # no contact details once removed
+        db.session.add(MapProjectMember(project_id=self.A, user_id=leaver.user_id))
+        db.session.commit()
+        by_email = {row[0]: row for row in self._rows(self._mis())[1:]}
+        self.assertEqual(by_email["exp.leaver@test.local"][10], "")
+        self.assertEqual(by_email["exp.leaver@test.local"][1], "exp.leaver@test.local")
+
+    def test_mis_filters_deactivated_removed_and_created_window(self):
+        from datetime import timedelta
+
+        from app.services import organization_service as org
+
+        old = self._make_user("exp.old@test.local", "ExpOld123")
+        old.user_created_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=10)
+        left = self._make_user("exp.left@test.local", "ExpLeft123")
+        db.session.add_all([MapProjectMember(project_id=self.A, user_id=old.user_id),
+                            MapProjectMember(project_id=self.A, user_id=left.user_id)])
+        db.session.commit()
+        org.remove_from_project(self.A, left, actor=self.pi)
+        db.session.commit()
+        self._login(self.pi_id)
+
+        def emails(query):
+            response = self._mis(query=query)
+            self.assertEqual(response.status_code, 200)
+            # Email, or name for removed rows (their email is blank; test names are the emails).
+            return {row[1] or row[0] for row in self._rows(response)[1:]}
+
+        default = emails("")
+        self.assertIn("exp.member@test.local", default)
+        self.assertIn("exp.old@test.local", default)
+        self.assertNotIn("exp.gone@test.local", default)
+        self.assertNotIn("exp.left@test.local", default)
+        self.assertIn("exp.gone@test.local", emails("include_deactivated=1"))
+        self.assertIn("exp.left@test.local", emails("include_removed=1"))
+        for added in ("1", "3", "7"):
+            recent = emails(f"added={added}")
+            self.assertIn("exp.member@test.local", recent)
+            self.assertNotIn("exp.old@test.local", recent)
+        self.assertEqual(self._mis(query="added=30").status_code, 400)

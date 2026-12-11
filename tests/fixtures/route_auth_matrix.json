@@ -1230,6 +1230,17 @@
   "interview_supervisor_cookie": "403 application/json code=forbidden",
   "none": "401 application/json code=unauthorized"
  },
+ "GET /admin/api/projects/<project_id>/users-grid/members/mis.csv": {
+  "bearer": "401 application/json code=unauthorized",
+  "coder_bearer": "401 application/json code=unauthorized",
+  "coder_cookie": "403 application/json code=forbidden",
+  "cookie": "403 application/json code=forbidden",
+  "data_manager_cookie": "403 application/json error=You do not have access to that project.",
+  "endpoint": "admin.admin_project_members_mis",
+  "interview_supervisor_bearer": "401 application/json code=unauthorized",
+  "interview_supervisor_cookie": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
  "GET /admin/api/projects/<project_id>/users-grid/members/template.csv": {
   "bearer": "401 application/json code=unauthorized",
   "coder_bearer": "401 application/json code=unauthorized",

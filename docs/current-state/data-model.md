@@ -3,7 +3,7 @@ title: Current Data Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-07
+last_updated: 2026-12-11
 ---
 
 # Current Data Model
@@ -909,6 +909,15 @@ access. `last_signed_in_at` (timezone-aware) is set by
 opening. The `web_sign_in` event in `auth_security_events` now also carries
 the client IP in `detail.ip` (no schema change; stored only when it parses as an address; the daily
 `wipe_sign_in_ips_task` removes it from events older than 210 days).
+
+Migration `f3b8d2a6c1e9` (project users Export MIS; policy
+`docs/policy/dm-user-grant-management.md`): one nullable column,
+`va_users.user_deactivated_at` (timezone-aware), the time the account was
+last deactivated. The `before_insert` / `before_update` hook
+`va_users._stamp_deactivation` sets it whenever `user_status` becomes
+`deactive` and clears it on reactivation; a bulk `update()` skips the hook.
+No backfill: it is NULL for accounts deactivated before 2026-12-11. The
+downgrade drops the column.
 
 ### `auth_account_deletion_requests`
 

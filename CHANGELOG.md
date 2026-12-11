@@ -3,6 +3,24 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-11
+
+- Project Setup, All Users tab: **Export MIS** opens a dialog and downloads
+  `GET /admin/api/projects/<id>/users-grid/members/mis.csv` (admin, project
+  PI, project-scope data manager; same export permission and 30 per hour as
+  the roster export). Columns: name, email, phone, status, date created,
+  email verified and its date, mobile onboarded and its date, date
+  deactivated, date removed from project, and units and roles. Options:
+  include deactivated, include removed, accounts created all, today, last 3
+  or last 7 days. Removed users keep their name but their email and phone
+  are blank. Audited as `project_members_mis_exported` (row count and
+  options only). Docs: `docs/policy/dm-user-grant-management.md`,
+  `docs/current-state/admin-and-setup.md`.
+- New nullable `va_users.user_deactivated_at` (migration `f3b8d2a6c1e9`,
+  additive, no backfill): a model hook stamps it on every ORM status change
+  to deactive and clears it on reactivation. It is blank for accounts
+  deactivated before 2026-12-11. Docs: `docs/current-state/data-model.md`.
+
 ## 2026-12-10
 
 - Staging deploy of `06ae57702` from `cf24d8f8d` (owner go): ships the

@@ -3,7 +3,7 @@ title: Data-Manager User and Grant Management Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-30
+last_updated: 2026-12-11
 ---
 
 # Data-Manager User and Grant Management Policy
@@ -431,6 +431,26 @@ Cells that a spreadsheet would run as a formula get a leading apostrophe.
 The import takes at most 150 rows per upload, so a larger export is split.
 Audited as `project_members_exported` (actor, project id, row count; no
 person data). 30 requests an hour per caller.
+
+**Export MIS** (`.../users-grid/members/mis.csv`, same guard, export
+permission and rate limit) is a report, not an import file. The button
+opens a dialog: "Include deactivated users" and "Include users removed from
+the project" (both off by default; `include_deactivated=1`,
+`include_removed=1`), and accounts created All, Today, Last 3 days or Last 7
+days (`added=all|1|3|7`, counting today, in the downloader's timezone). Columns: Name, Email, Phone,
+Status, Date created, Email verified, Date email verified (the last
+`email_verified` security event; blank for accounts verified before that
+event was recorded), Mobile onboarded and Date onboarded (the person's first
+device session, ever), Date deactivated (`va_users.user_deactivated_at`,
+stamped by a model hook on every status change; blank for deactivations
+before 2026-12-11), Date removed from project (the last
+`removed_from_project` event here, for a person with no active grant or
+membership left; such people are listed even though the users grid drops
+them, with Email and Phone left blank: owner decision 2026-12-11, since
+their current contact details are not the project's to hand on), and Units and roles (`[Place: Role, Role]; ...`,
+project and site grants first, a PII coder or reviewer marked `(PII)`).
+Dates are in the downloader's timezone. Audited as
+`project_members_mis_exported` with the row count and the options chosen.
 
 ## CSRF
 

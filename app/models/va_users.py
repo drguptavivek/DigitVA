@@ -112,6 +112,12 @@ class VaUsers(UserMixin, db.Model):
         nullable=False,
         index=True,
     )
+    # When the account was last deactivated; cleared on reactivation. Kept by
+    # _stamp_deactivation below, so every path that sets user_status keeps
+    # it. NULL for accounts deactivated before 2026-12-11 (never recorded).
+    user_deactivated_at: so.Mapped[datetime | None] = so.mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
     user_created_at: so.Mapped[datetime] = so.mapped_column(
         sa.DateTime,
         default=lambda: datetime.now(timezone.utc),
@@ -668,3 +674,16 @@ def load_user_from_device_token(request):
         return None
     g.device_session, user = resolved
     return user
+
+
+@sa.event.listens_for(VaUsers, "before_insert")
+@sa.event.listens_for(VaUsers, "before_update")
+def _stamp_deactivation(mapper, connection, target) -> None:
+    """Stamp ``user_deactivated_at`` when ``user_status`` becomes deactive and
+    clear it on reactivation. ORM writes only: a bulk ``update()`` skips it."""
+    if not sa.inspect(target).attrs.user_status.history.has_changes():
+        return
+    if target.user_status == VaStatuses.deactive:
+        target.user_deactivated_at = datetime.now(UTC)
+    else:
+        target.user_deactivated_at = None

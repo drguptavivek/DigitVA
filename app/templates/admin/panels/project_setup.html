@@ -411,6 +411,31 @@
                     <a class="btn btn-sm btn-outline-primary" id="setup-ug-export-btn" href="/admin/api/projects/{{ project.project_id|urlencode }}/users-grid/members/export.csv" title="Active people as name, email, phone, ready to upload to another project">
                       <i class="fa-solid fa-file-arrow-down me-1"></i>Export CSV
                     </a>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="setup-ug-mis-btn" aria-haspopup="dialog" title="People with account dates, email verification, mobile onboarding and units with roles">
+                      <i class="fa-solid fa-table-list me-1"></i>Export MIS
+                    </button>
+                    <dialog id="setup-ug-mis-dialog" aria-labelledby="setup-ug-mis-title" class="border rounded p-3">
+                      <form method="get" action="/admin/api/projects/{{ project.project_id|urlencode }}/users-grid/members/mis.csv" id="setup-ug-mis-form">
+                        <h3 class="h6" id="setup-ug-mis-title">Export MIS</h3>
+                        <div class="form-check">
+                          <input class="form-check-input" type="checkbox" name="include_deactivated" value="1" id="setup-ug-mis-deactivated">
+                          <label class="form-check-label" for="setup-ug-mis-deactivated">Include deactivated users</label>
+                        </div>
+                        <div class="form-check mb-2">
+                          <input class="form-check-input" type="checkbox" name="include_removed" value="1" id="setup-ug-mis-removed">
+                          <label class="form-check-label" for="setup-ug-mis-removed">Include users removed from the project</label>
+                        </div>
+                        <fieldset class="mb-3">
+                          <legend class="small fw-semibold mb-1">Accounts created</legend>
+                          <div class="form-check"><input class="form-check-input" type="radio" name="added" value="all" id="setup-ug-mis-all" checked><label class="form-check-label" for="setup-ug-mis-all">All</label></div>
+                          <div class="form-check"><input class="form-check-input" type="radio" name="added" value="1" id="setup-ug-mis-today"><label class="form-check-label" for="setup-ug-mis-today">Today</label></div>
+                          <div class="form-check"><input class="form-check-input" type="radio" name="added" value="3" id="setup-ug-mis-3"><label class="form-check-label" for="setup-ug-mis-3">Last 3 days</label></div>
+                          <div class="form-check"><input class="form-check-input" type="radio" name="added" value="7" id="setup-ug-mis-7"><label class="form-check-label" for="setup-ug-mis-7">Last 7 days</label></div>
+                        </fieldset>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="setup-ug-mis-cancel">Cancel</button>
+                        <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-file-arrow-down me-1"></i>Download CSV</button>
+                      </form>
+                    </dialog>
                     {% endif %}
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="setup-ug-fullscreen-btn" aria-pressed="false" title="Full screen">
                       <i class="fa-solid fa-expand"></i><span class="ms-1 d-none d-md-inline">Full screen</span>
@@ -2448,6 +2473,13 @@
   }
   var ugRefresh = document.getElementById('setup-ug-refresh-btn');
   if (ugRefresh) ugRefresh.addEventListener('click', loadUsersGrid);
+  var ugMisDialog = document.getElementById('setup-ug-mis-dialog');
+  if (ugMisDialog) {
+    document.getElementById('setup-ug-mis-btn').addEventListener('click', function () { ugMisDialog.showModal(); });
+    document.getElementById('setup-ug-mis-cancel').addEventListener('click', function () { ugMisDialog.close(); });
+    // The GET submit downloads the file; the page stays, so close the dialog.
+    document.getElementById('setup-ug-mis-form').addEventListener('submit', function () { setTimeout(function () { ugMisDialog.close(); }, 0); });
+  }
   var ugMembersToggle = document.getElementById('setup-ug-members-toggle');
   if (ugMembersToggle) {
     ugMembersToggle.addEventListener('click', function () {

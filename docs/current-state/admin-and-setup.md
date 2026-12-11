@@ -3,7 +3,7 @@ title: Admin And Setup Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-07
+last_updated: 2026-12-11
 ---
 
 # Admin And Setup Model
@@ -59,8 +59,11 @@ The `/admin` interface provides the following management panels:
        **last sign-in** (`va_users.last_signed_in_at`, in the viewer's
        timezone), plus **Generate code** when the row's `can_issue_code`
        says the viewer may issue (`POST /admin/api/projects/<project_id>/users-grid/<user_id>/sign-in-code`,
-       `may_issue_code_in_project`; code shown once, `XXXX-XXXX`, valid 90
-       minutes; digitva-dcdb). The same tab is served on its own page,
+       `may_issue_code_in_project`; code shown once, `XXXX-XXXX`, valid 6
+       hours; digitva-dcdb). **Export MIS** opens a dialog and downloads
+       `GET .../users-grid/members/mis.csv` (account dates, verification,
+       onboarding, `va_users.user_deactivated_at`, project removal date,
+       units and roles; docs/policy/dm-user-grant-management.md). The same tab is served on its own page,
        `GET /admin/project-roster?project_id=<id>` (the Project Setup
        template with `roster_only`: only the All Users tab, no other
        section), for admins, the project's PI and a project-scope data

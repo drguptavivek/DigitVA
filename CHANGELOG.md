@@ -5,6 +5,11 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-11
 
+- Phones are offered Collect and Collect Plus 0.3.37 on staging (owner go):
+  both arm64 APKs copied from the `009b29b91` image into
+  `private/android-hosted` after `sha256sum -c`; the update endpoints and
+  downloads report 0.3.37 with the release hashes. Rollback: rename the two
+  files to `.off`. Docs: `docs/current-state/android-release-builds.md`.
 - Staging deploy of `009b29b91` from `06ae57702` (owner go): ships the MIS
   export (`digitva-anqvm`, migration `f3b8d2a6c1e9` adds the nullable
   `va_users.user_deactivated_at`) and the longer expiries (`digitva-he0on`).

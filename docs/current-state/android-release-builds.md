@@ -3,7 +3,7 @@ title: Android Release Builds
 doc_type: runbook
 status: active
 owner: engineering
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 ---
 
 # Android release builds
@@ -37,7 +37,16 @@ verifier confirmed the packages, version codes, staging API origin
 `https://digitvav3.causeofdeathindia.com`, and release certificate
 `6d94718a0878710b8ca7f284116d13671cf39e4dd5f6eb8bb0fba7ef6d361767` for
 all three APKs. No Play bundle was built for 0.3.37. Compose pins the arm64
-APKs and this web export; offering 0.3.37 to phones is a separate owner go.
+APKs and this web export.
+
+On the owner's go (2026-12-11), both verified 0.3.37 arm64 APKs were copied
+from the `009b29b91` image into staging's `private/android-hosted`, each
+checked with `sha256sum -c` before the move (same commands as 0.3.31 with the
+0.3.37 names). `/api/v1/app/android/latest` and the `plus` variant report
+0.3.37 with the tags, sizes and hashes above, and both downloads return 200
+and match them. Not device-checked. Rollback: rename the two 0.3.37 hosted
+files to `.off`; phones already on 0.3.37 cannot downgrade without an
+uninstall, which loses unsent work.
 
 ## DigitVA 0.3.36 artifacts (2026-12-10)
 

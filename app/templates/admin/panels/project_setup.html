@@ -1775,7 +1775,7 @@
         var cell = btn.closest('.ug-code-cell');
         cell.innerHTML = '<span class="font-monospace fw-semibold fs-6 text-nowrap" style="letter-spacing:0.15em;"></span> <span class="small text-muted"></span>';
         cell.firstChild.textContent = res.data.sign_in_code;
-        cell.lastChild.textContent = 'valid ' + (res.data.expires_in_minutes || 90) + ' minutes';
+        cell.lastChild.textContent = 'valid ' + (res.data.expires_in_hours || 6) + ' hours';
       })
       .catch(function () { btn.disabled = false; ugShowMsg('danger', 'Could not generate a sign-in code.'); });
   }

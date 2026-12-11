@@ -441,7 +441,9 @@ days (`added=all|1|3|7`, counting today, in the downloader's timezone). Columns:
 Status, Date created, Email verified, Date email verified (the last
 `email_verified` security event; blank for accounts verified before that
 event was recorded), Mobile onboarded and Date onboarded (the person's first
-device session, ever), Date deactivated (`va_users.user_deactivated_at`,
+device session, ever; both email and onboarding columns are account-wide, so
+they can reflect activity in other projects, which the owner accepted on
+2026-12-11), Date deactivated (`va_users.user_deactivated_at`,
 stamped by a model hook on every status change; blank for deactivations
 before 2026-12-11), Date removed from project (the last
 `removed_from_project` event here, for a person with no active grant or

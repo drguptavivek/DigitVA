@@ -370,7 +370,7 @@
           if (!res.ok || !res.data.sign_in_code) { code.disabled = false; upMsg('danger', res.data.error || 'Could not generate a sign-in code.'); return; }
           var shown = upEl('span', 'font-monospace fw-semibold fs-6', res.data.sign_in_code);
           code.replaceWith(shown);
-          shown.insertAdjacentElement('afterend', upEl('span', 'text-muted', 'valid ' + (res.data.expires_in_minutes || 90) + ' minutes'));
+          shown.insertAdjacentElement('afterend', upEl('span', 'text-muted', 'valid ' + (res.data.expires_in_hours || 6) + ' hours'));
         }, function () { code.disabled = false; upMsg('danger', 'Could not generate a sign-in code.'); });
       });
       row.appendChild(code);

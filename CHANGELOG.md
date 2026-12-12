@@ -20,8 +20,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   `/health` 200, no log errors in app, workers or beat, `digitva-logship`
   active. Image run 48765495533
   (`sha256:7eb041fe361c1583b4ed37b9eabdcb3c562ad134522f99bdfe2a3d57175ef920`);
-  backup `pg_dump_minerva_20261211T104138Z.dump`; snapshots
-  `snap-06bbf99b6cb5a591a` and `snap-0ad2d9fda9f8beba8`. The 25 translation
+  verified backup and snapshots (see private/). The 25 translation
   corrections (`digitva-0l6o`) were applied on staging before it, after a
   verified backup; a re-run reports all 25 already applied.
 - Project Setup, All Users tab: **Export MIS** opens a dialog and downloads
@@ -66,8 +65,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   `/data/logs/digitva/<service>.log` written for every service, `logrotate
   -d` clean. Image run 48479831678
   (`sha256:a3dce83bf3a3eb7fad003f2d24a1c886f97293cbe42823717580ae7855023163`);
-  backup `pg_dump_minerva_20261210T053330Z.dump`; snapshots
-  `snap-0534f566681428646` and `snap-0c1fa6370ace68b9c`.
+  verified backup and snapshots (see private/).
 - SmartVA no longer reads a stale hidden age answer as the record's age
   (`digitva-5pcu5`). The ageInDays-blank rule for a manual neonate or child
   (`digitva-wo5e`) now counts only the fields of the record's own group
@@ -130,8 +128,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   rules. Migrations unchanged at `e7a2c4d9b1f3`, `/health` 200, no log errors
   in app, workers or beat. Image run 48397031312
   (`sha256:c0dd0b2f6d7ab953b17b89254aa0eed7f80acf7d16ecd5cb3070110922c9205f`);
-  backup `pg_dump_minerva_20261209T205939Z.dump`; snapshots
-  `snap-0c21acf0f6bdc2b5d` and `snap-030e51218d61cac59`.
+  verified backup and snapshots (see private/).
 - An answer to a hidden question now reads as blank in constraints,
   calculations and label text, not only in skip logic (`digitva-2i0y`,
   `digitva-1ri4`, `digitva-7eb3`, `digitva-s94t`), as JavaRosa reads a
@@ -251,8 +248,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   errors. Beat restarted 13:37Z and sent the SmartVA run archive sweep at
   14:37Z, its first run: 200 scanned, all refused as `unscrubbed`, nothing
   uploaded or deleted, as expected until the owner-gated scrub. Image run
-  48071431633; backup `pg_dump_minerva_20261208T133614Z.dump`; snapshots
-  `snap-078d4ad719e84c6ed` and `snap-0109594a120e5a871`.
+  48071431633; verified backup and snapshots (see private/).
 - Beat now sees schedules seeded after it starts (`digitva-ns2y`, deployed
   2026-12-08): the 16
   schedule-change signals go through `app/tasks/beat_signal.py`, which
@@ -270,8 +266,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   `e7a2c4d9b1f3` at head, SmartVA run archive sweep seeded, web
   `expo-web-v2026.12.07.2` and APKs unchanged, `/health` 200, no log errors.
   Old-APK audit clear (no route, auth, session, web or mobile change). Image
-  run 48015795786; backup `pg_dump_minerva_20261208T080436Z.dump`; snapshots
-  `snap-0e582475b19410cb5` and `snap-0a8c550b08bbfd76d`. Ships `digitva-9ai6`,
+  run 48015795786; verified backup and snapshots (see private/). Ships `digitva-9ai6`,
   `j68i`, `fvf6`, `rkhg`, `aycy` and `9ubr`.
 - `digitva-9ubr` (deployed 2026-12-08; reviewed): the attachment integrity
   check counts only `<form>/media/<name>` objects (other keys under the prefix,
@@ -327,8 +322,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   head (`c5e8a1d3f7b2`), `minerva_jobs_worker` on queue `jobs`, web
   `expo-web-v2026.12.07.2`, `/health` 200, no log errors. The old-APK audit
   was clear: new error codes appear only on the web-only export-job routes.
-  Backup `pg_dump_minerva_20261207T120310Z.dump`, snapshots
-  `snap-0824888046524be90` and `snap-07cd0b3a5db1aaf53`. This ships
+  verified backup and snapshots (see private/). This ships
   `digitva-q9kt`, `wa14`, `hla5`, `15fa7a9ec`, `627c5a8e4` and the ICD-11
   client tokens.
 - `digitva-wa14`, `digitva-hla5` (deployed 2026-12-07; reviewed, security
@@ -372,7 +366,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   disabled and their snapshots deleted (owner decision; bd memory
   `ebs-snapshot-hygiene`).
 - `digitva.causeofdeathindia.com` 302-redirects to digitvav3 through the
-  MINErVA nginx (backup `.bak-20261206`); v2 EC2 retirement is
+  MINErVA nginx (config backup, see private/); v2 EC2 retirement is
   `digitva-invz`, on or after 2026-12-13.
 
 ## 2026-12-03
@@ -393,7 +387,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   Public checks confirmed the exact build revision, API compatibility 1,
   live Expo JavaScript and English dictionary matching the release archive,
   and HTTP 200 for both hosted 0.3.34 APK downloads.
-  Fresh S3 backup `pg_dump_minerva_20261202T200657Z.dump` (39,731,225 bytes).
+  Fresh verified S3 backup (see private/).
   Rollback target `6325e28d9a907851ee7784588ddda165bcdb040f`.
 - `8c70d9ce9` Collect 0.3.35 preserves drafts when starting death reports and
   interviews offline, across consent changes and lock, and when an offline
@@ -429,9 +423,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   `collect-plus-v0.3.34-plus.1`, web `expo-web-v2026.12.01.1`, was `.11.27.4`).
   Builds: APK run 46485803412 (versionCode 3342, release cert `6D94718A`
   verified), Collect Plus 46485809625, web 46485815028, server images 46490036270
-  built at `6325e28d9`. Dump `pg_dump_minerva_20261130T190209Z.dump`; EBS
-  snapshots `snap-0d0399e2acbe54240` (root) and `snap-0131b8024b1da372f`
-  (data). Rollback target `504f9a0f0`. Phones are still offered 0.3.33; no Play
+  built at `6325e28d9`. Verified backup and snapshots (see private/). Rollback target `504f9a0f0`. Phones are still offered 0.3.33; no Play
   AAB was built; signed-in pages and a device test unchecked. The earlier
   `504f9a0f0` image carried the 0.3.33 APKs and old web export; the release
   order is APKs and web export, pin, then server image.
@@ -440,9 +432,7 @@ What landed, newest first. Details live in the commits and the linked docs;
   `expo-web-v2026.11.27.3`; to be rebuilt after the pin; owner go given to the Committer;
   `DEPLOY_STAGING_OK`, build_revision `504f9a0f0`, migrations at head, 0
   restarts, 0 tracebacks in 10 min). Old-APK audit of `6999aa3fd..504f9a0f0`:
-  safe. Backup `db-backups/minerva/pg_dump_minerva_20261130T184413Z.dump`; EBS
-  snapshots `snap-0645054959b2f76e2` (root) and `snap-0121805e734d71bc3`
-  (data), tag `release=504f9a0f0`. Rollback to `6999aa3fd`. Builds: server
+  safe. Verified backup and snapshots (see private/). Rollback to `6999aa3fd`. Builds: server
   images run 46485820701 and web export `expo-web-v2026.12.01.1` OK; APK and
   Collect Plus still building. Phones are still offered 0.3.33, nothing is
   pinned, signed-in pages are unchecked. Not on staging yet: `0494c7fb0`
@@ -530,7 +520,7 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
 ## 2026-11-27
 
 - Staging runs `19fc01be4` (deployed 2026-11-27 evening, owner go; migrations
-  at `a4d7e2c9b1f6`, DB backup `pg_dump_minerva_20261127T184715Z.dump`;
+  at `a4d7e2c9b1f6`, verified DB backup (see private/);
   rollback: `sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh c7b1ac797bc4fa4d45a33f6dfb6a85d2c774f54d`).
   Web export `expo-web-v2026.11.27.4` (pinned in `19fc01be4`). It carries:
   the Redis fail-open (`6d3cbed61`, `digitva-248z`: ban check, 405 recorder
@@ -598,10 +588,7 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   46018403010. 0.3.32 (`android-v0.3.32` from `197551ff1`) was published
   before the tab-return fix landed and is never pinned; its Collect Plus
   build and web `.27.2` were cancelled before publishing, and the owner chose
-  0.3.33 now. Before: EBS snapshots snap-014353318a2f81ae7,
-  snap-02dca0cb72d153edd, snap-0e2b689161fe28d63, snap-0fe01aa716f96954d,
-  tag `release=c7b1ac797`; the deploy's verified pg_dump
-  `pg_dump_minerva_20261127T144822Z.dump`. Old-APK audit of
+  0.3.33 now. Before: verified backup and snapshots (see private/). Old-APK audit of
   `eeb8e4815..` the deployed tree: safe. After: `/api/v1/app/version`
   reports `c7b1ac797`, migrations at `a40477e55b72`, app, worker and beat on
   the new image with no restarts and the worker ready, no tracebacks, public
@@ -735,16 +722,13 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   In-flight count before the deploy: 0 WHO_2022_VA cases newly needing the
   Social Autopsy analysis (the script reads `social_autopsy_collect_enabled`,
   which exists only after `e7a4c2f9b1d3`; run pre-deploy without that line).
-  EBS snapshots `snap-063c4c027771c4d8d`, `snap-0a3bda4e867962ba5`,
-  `snap-0dbdf2e640d691811`, `snap-097ecb853ae096b79` (tag
-  `release=eeb8e4815`); pg_dump `pg_dump_minerva_20261127T042614Z.dump`.
+  verified backup and snapshots (see private/).
   Verified: migrations at head `f3c9d1a7b5e2`; app, worker and beat on the
   new image; signed out, `/help/va-definitions.json` returns 200 with 63
   definitions and `/help/va-definitions` points at it.
 - Demo upgraded to `eeb8e4815` on the owner's go (runbook
   `docs/current-state/public-demo-deployment.md` §9): demo dump first, image
-  revision label checked, previous env at
-  `/data/digitva-demo.env.pre-eeb8e4815`. Verified: demo migrations at
+  revision label checked, previous env saved (see private/). Verified: demo migrations at
   `f3c9d1a7b5e2`; app, worker, beat and public DORIS on the new image; home
   page 200 with both signup links, `/help/va-definitions.json` 200, public
   DORIS codeinfo 200.
@@ -792,17 +776,12 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   line instead of one run-on paragraph (owner report 2026-11-26). Reaches
   staging with the next web release and APK.
 - Staging runs `5a3f994b3` (owner go 2026-11-26): the main home page links
-  to the public demo. Templates and config only, no migrations. Before: EBS
-  snapshots snap-033059e12a220afef, snap-0fad09bb2f889abdd (app),
-  snap-04dd7006d82e08e49, snap-0e6618a90b9166cbe (DB), tag
-  `release=5a3f994b3`; pg_dump `pg_dump_minerva_20261126T141004Z`. Hosted
+  to the public demo. Templates and config only, no migrations. Before: verified backup and snapshots (see private/). Hosted
   APK checksums unchanged; version endpoint, home page link, sign-in, web
   app and DORIS page checked; no log errors.
 - The public demo runs `5a3f994b3` (owner go 2026-11-26), ahead of main
   staging, which stays on `634711950`. Image from CI run 45830367976,
-  revision label checked. Before: demo dump
-  `pg_dump_minerva_demo_20261126T133432Z`, env saved at
-  `/data/digitva-demo.env.pre-5a3f994b3`. No migrations. Verified: version
+  revision label checked. Before: verified demo dump and env copy (see private/). No migrations. Verified: version
   endpoint, home page sign-up buttons, sign-up, sign-in, DORIS page and a
   cluster-code lookup (200), no log errors, memory within limits.
 - The public demo's home page and nav bar offer "Create a demo account"
@@ -816,12 +795,7 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   0.3.31. No device check yet. Docs:
   `docs/current-state/android-release-builds.md`.
 - Staging and the public demo run `634711950` (owner go 2026-11-26): the
-  0.3.31 pins and the public DORIS cache fix (`digitva-a3xk`). Before: EBS
-  snapshots snap-058311dfbe00eea56, snap-0e48830a4786b790a (app),
-  snap-0086f9f0ed99e634e, snap-033cb27e7d4ad2654 (DB), tag
-  `release=634711950`; staging pg_dump `pg_dump_minerva_20261126T082730Z`;
-  demo pg_dump `pg_dump_minerva_demo_20261126T083034Z` and env copy
-  `/data/digitva-demo.env.pre-634711950`. The demo moved from `ad9603e0e`
+  0.3.31 pins and the public DORIS cache fix (`digitva-a3xk`). Before: verified backups, snapshots and env copy (see private/). The demo moved from `ad9603e0e`
   (six migrations, applied on boot; head `b5e2c8d4a9f7`). After, on both
   hosts: `/api/v1/app/version` reports `634711950`, public pages 200, the
   DORIS cluster code `NC32.Y&XK9J&XJ36W&XA3WG1` answers 200 with its full
@@ -852,10 +826,7 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   0.3.30, no migration. It carries the project-sites 500 fix
   (`digitva-b94q`), ICD-10 VA definitions on WHO_2022_VA_2026
   (`digitva-31ac`) and the web org-unit lineage pickers. Before: full suite
-  8380 passed, 0 failed; EBS snapshots snap-0aed6d6df370de6dc,
-  snap-0e2000ce52104a046 (app), snap-06c70e17db448d318,
-  snap-05bd7de9771e34aba (DB), tag `release=cb5c903c1`; the deploy's
-  verified pg_dump `pg_dump_minerva_20261126T063410Z`. After: containers on
+  8380 passed, 0 failed; verified backup and snapshots (see private/). After: containers on
   `cb5c903c1`, migrations at `b5e2c8d4a9f7`, no errors in the app log,
   public pages 200, `/api/v1/me/access` 401 signed out, the served web entry
   bundle matches the release. No grant or access code changed, so no `/me`
@@ -869,7 +840,7 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   person as an ANM worker at DH01 (no invitation, no new grant) and set ANM
   on their grant, one commit, one `grant_cadre_assigned` grants.log line
   each, actor testadmin. It refuses unless the cadre-less list is exactly
-  that set. After a verified backup (`pg_dump_minerva_20261126T044818Z`):
+  that set. After a verified backup (see private/):
   `flask org cadreless-grants` lists 0; `/me/access` (cookie and bearer)
   is unchanged for all 662 users; `/organization/me` changed for 259 only
   as a placement does (the 153 see ANM on their unit, DH01 colleagues see
@@ -910,10 +881,7 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   applied, web `expo-web-v2026.11.25.1`, Collect and Collect Plus 0.3.30
   published and pinned (not yet hosted for phone updates). Before it: four
   read-only reviews of `b754a36..f4a6a7dab` and one of the last commits (no
-  blockers), full pytest 8379 passed, Jest, tsc and check-web green, EBS
-  snapshots of the app and DB hosts (`snap-03fb87ec5fd088dc4`,
-  `snap-0feaa4a000c1d20ba`, `snap-0ad6f805e7f25f65e`, `snap-066a195393a27bd4b`)
-  and the deploy script's verified pg_dump (`pg_dump_minerva_20261125T193348Z`).
+  blockers), full pytest 8379 passed, Jest, tsc and check-web green, verified backup and snapshots (see private/).
   The `/me` access snapshot of all 662 users before and after differs only in
   date fields (`server_time`, `project_today`, `today_count`); no role,
   project or PII change. `flask org cadreless-grants` dry run: 153
@@ -1987,8 +1955,7 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   on a 375×640 screen. The line controls and Search are 40px icon buttons
   (inline Lucide SVGs) on the title row, so the search box no longer collapses.
   Deployed to staging as `589c9b384` the same day (old-APK audit since
-  `04d824757`: docs and demo CSS only). Before it, EBS snapshots
-  `snap-060962609c4f0c9a9` and `snap-06f0f60e4317c7df3`, and staging's
+  `04d824757`: docs and demo CSS only). Before it, verified snapshots (see private/), and staging's
   `vendor/who-icd11-api` moved from `854513a` to the recorded `6be9169`; the
   Nov 1 deploy had left it behind, which failed the clean-checkout check.
   Nothing on staging uses that folder (it is in `.dockerignore`).
@@ -2336,7 +2303,7 @@ Push gate green at `75b93bc40`: full backend -n 4, 8662 passed, 0 failed.
   1 and that exact build. Populated the hosted override only after variant-safe
   code was live; both public APK downloads matched size and SHA-256, the page
   shows both sizes, and older APKs remain. Migrations at head and services
-  healthy. Verified S3 backup `pg_dump_minerva_20261028T125120Z.dump`;
+  healthy. Verified S3 backup (see private/);
   rollback image `3147fc3a43b8db0e504bd1e8f029395e9a30dab0`. Four session test
   databases were dropped only after confirming idle. No Play submission.
 - **Public APKs and matched deployment pins** (`digitva-hs7e.17`): published

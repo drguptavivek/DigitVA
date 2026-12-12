@@ -3,7 +3,7 @@ title: CLI Reference
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-10
+last_updated: 2026-12-12
 ---
 
 # CLI Reference
@@ -450,6 +450,8 @@ backfill scope rather than the admin form backfill scheduler.
 |---------|-------------|
 | `repair reactivate-step1-after-final` | Dry-run the historical Step 1 reactivation repair for active coder-final chains. |
 | `repair reactivate-step1-after-final --apply` | Reactivate the linked Step 1 row when it was deactivated by the old final-COD behavior and no conflicting active Step 1 exists for the same SID/author. |
+| `repair age-and-smartva --sids-file <csv>` | Dry run (default) for the sids in a CSV with columns `va_sid` and `set` (`age`, `smartva` or `both`); unknown sids and other `set` values are skipped. Age recomputes the four stored age columns from the active payload (never writes null or NaN over a stored value). SmartVA lists the active result that would be regenerated, with the workflow state and whether the case is a confirmed duplicate (duplicates and consent-refused cases are excluded by rule even with force). Reports the age group and whether the active final ICD-11 COD is still allowed. |
+| `repair age-and-smartva ... --apply --actor <admin email> --backup-out <csv>` | Needs an active admin actor and a before-values CSV (ids and numbers). Writes the age columns per sid (audit `va_age_normalization_repaired`, old and new normalized days only), force-regenerates SmartVA through `generate_for_submission` (old result deactivated and audited, final COD and workflow state untouched; a failed run keeps the old result), refreshes the analytics MV once, and prints per-sid lines and a count summary. A sid that errors does not roll back the others. A repaired submission's `va_updated_at` also moves, so it sorts to the top of "updated" case lists. |
 
 Optional filters:
 

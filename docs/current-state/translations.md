@@ -108,20 +108,41 @@ Admin panels & workbenches:
   Expo web app's **Translations** link, `digitva-gqp5t`; provenance badges
   added in `digitva-i8os1`): shows each translator their assigned languages with
   4-track progress (`WHO 2022 VA`, `Social Autopsy`, `DigitVA Layers`, `Home,
-  Interview & Coding Screens`), a 3-column row-aligned laptop view (`English &
-  Current Live` | `Proposals` | `Final`), per-question/screen revalidation
-  tracking (`map_translation_reviews`: `confirmed` without overwriting
-  unchanged strings, `corrected` on atomic multi-field save, `flagged` with
-  notes, and automatic `stale` hash invalidation), explicit proposal provenance
-  differentiating **4-stage blinded back-translation validated drafts/fixes**
-  (`✓ PROPOSED`, `✓ 4-Stage Validated (Fixed)`, `✓ 4-Stage Validated (Passed)`)
-  from **raw unvalidated machine drafts** (`⚠ Raw Machine Draft`) and
-  **unvalidated AI model proposals** (`Flash`, `Argon`, `Sonnet`, `GPT` with
-  explicit `provider` + `model_id` badges, backed by
-  `resource/linguistic_validation_2026_12_12/provenance.json`), and rate-limited
-  single-item AI proposal regeneration (`map_translation_proposals` via
+  Interview & Coding Screens`). The review page (2026-12-13, `digitva-3f97d`)
+  gives each field (question prompt, hint, validation message, each option,
+  guidance) its own section card: heading, English beside "Currently live
+  (xx)", issue notes, proposals side by side in columns, then **Final
+  submission**; the earlier 3-column strip is gone. Footer: **Previous** and
+  **Next** browse in order without saving; the primary button (**Confirm & Next
+  Unreviewed**, **Save Correction & Next Unreviewed**, **Accept & Next
+  Unreviewed**) and **Flag & Next** save and jump to the next pending or stale
+  item, wrapping to earlier ones; **Resume Review** on the hub opens the first
+  unreviewed item. One **AI proposals (all fields)** menu in the item header
+  (beside Preview) picks models, and **Regenerate Proposals** regenerates every
+  field of the item in one job per model. Revalidation tracking is
+  per-question/screen (`map_translation_reviews`: `confirmed` without
+  overwriting unchanged strings, `corrected` on atomic multi-field save,
+  `flagged` with notes, and automatic `stale` hash invalidation). Proposal
+  provenance separates **4-stage blinded back-translation validated
+  drafts/fixes** (`✓ PROPOSED`, `✓ 4-Stage Validated (Fixed)`, `✓ 4-Stage
+  Validated (Passed)`; validated and machine cards keep their provenance line)
+  from **raw machine drafts** (`⚠ Raw Machine Draft`) and **unvalidated AI
+  model proposals**, whose badge reads e.g. `GPT · gpt-6.2-sol · Unvalidated`
+  with the provider in the tooltip (models `Flash`, `Argon`, `Sonnet`, `GPT`;
+  backed by `resource/linguistic_validation_2026_12_12/provenance.json`).
+  Proposals are rate-limited per item (`map_translation_proposals` via the
   `generate_translation_proposals` worker task running Vertex `flash` +
   `argon`, Anthropic `sonnet`, and OpenAI `gpt` `gpt-6.2-sol` in parallel).
+  Issue notes (workbench chips and review PDFs) use plain labels: Meaning
+  error, Formatting error, Clinical wording, Word choice, Polish, Still in
+  English, Wrong script, Broken formatting, Missing placeholder, Wrong
+  question ID ("Shows (x), should be (y)"), Stray markup, Inconsistent wording
+  ("N different translations across M uses"); audit notes on AI drafts are
+  prefixed "AI draft · "; app-screen chips read "Not translated yet" or "AI
+  draft: awaiting acceptance". Internal validation-prompt rule numbers are
+  dropped. The workbench shows audit notes in full; the PDF truncates each
+  issue line at 120 characters. The Admin Console sidebar link navigates
+  straight to the workbench.
 - **Instrument Translations** panel & per-question editor (coverage, filters
   for missing and machine drafts, XLIFF export/import, suggestions queue, add a
   language, machine drafting, Translators card, printable review PDFs).

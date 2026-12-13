@@ -93,6 +93,10 @@
           <button type="button" class="btn btn-sm btn-outline-secondary" id="twb-prev-btn">
             <i class="fa-solid fa-chevron-left me-1"></i>Previous
           </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="twb-next-btn"
+                  title="Go to the next item in order without saving">
+            Next<i class="fa-solid fa-chevron-right ms-1"></i>
+          </button>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="twb-reset-btn"
                   title="Reset edited fields back to stored text">
             Reset
@@ -114,8 +118,8 @@
             Save
           </button>
           <button type="button" class="btn btn-sm btn-success fw-semibold" id="twb-primary-btn"
-                  title="Save or confirm this item and advance (Ctrl/Cmd + Enter)">
-            ✓ Confirm OK &amp; Next →
+                  title="Save or confirm this item and go to the next unreviewed item (Ctrl/Cmd + Enter)">
+            ✓ Confirm &amp; Next Unreviewed →
           </button>
         </div>
       </footer>
@@ -227,37 +231,70 @@
     padding: .6rem .85rem;
   }
 
-  /* Desktop 3-column column headers + data rows */
-  .twb-col-headers {
+  .twb-regen-toggle, #twb-hdr-actions .dropdown-menu {
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 400;
+  }
+
+  /* One section per field: heading, English | Currently live, proposals, final */
+  .twb-item-row {
+    margin: .75rem .85rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .5rem;
+    background: #fff;
+    overflow: hidden;
+  }
+  .twb-item-row > :not(.twb-sec-head) { margin-left: .85rem; margin-right: .85rem; }
+  .twb-item-row > :last-child { margin-bottom: .85rem; }
+  .twb-sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding: .45rem .85rem;
+    margin-bottom: .6rem;
+    background: #e2e8f0;
+    border-bottom: 1px solid #cbd5e1;
+  }
+  .twb-sec-compare {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.05fr) minmax(0, 1.15fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .75rem;
-    padding: .4rem .85rem;
-    background: #f1f5f9;
-    border-bottom: 1px solid var(--bs-border-color);
-    font-size: .72rem;
+    align-items: stretch;
+  }
+  .twb-en-box {
+    padding: .4rem .55rem;
+    border-radius: .35rem;
+    border: 1px solid #e2e8f0;
+  }
+  .twb-sec-compare .twb-live-box { margin-top: 0; }
+  .twb-sec-props {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: .6rem;
+  }
+  .twb-sec-props .twb-prop-card { margin-bottom: 0; }
+  .twb-sub-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    margin: .75rem 0 .3rem;
+    font-size: .7rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .03em;
-    color: #475569;
+    color: #64748b;
   }
-
-  .twb-item-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.05fr) minmax(0, 1.15fr);
-    gap: .75rem;
-    padding: .7rem .85rem;
-    border-bottom: 1px solid var(--bs-border-color-translucent);
-    align-items: start;
-  }
-  .twb-item-row:last-child { border-bottom: 0; }
+  .twb-en-box .twb-sub-label, .twb-live-box .twb-sub-label, .twb-sec-final .twb-sub-label { margin-top: 0; }
+  .twb-live-box .twb-sub-label .badge { text-transform: none; }
+  .twb-sec-final { margin-top: .75rem; }
 
   .twb-row-tag {
-    font-size: .72rem;
+    font-size: .85rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    color: #475569;
+    color: #0f172a;
   }
 
   .twb-en-text {
@@ -399,24 +436,10 @@
       z-index: 1055;
       box-shadow: .5rem 0 2rem rgba(15, 23, 42, .25);
     }
-    .twb-col-headers {
-      display: none;
-    }
-    .twb-item-row {
-      grid-template-columns: minmax(0, 1fr);
-      gap: .65rem;
-    }
-    .twb-col-mobile-label {
-      display: block !important;
-      font-size: .7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: #64748b;
-      margin-bottom: .25rem;
-    }
   }
-  @media (min-width: 992px) {
-    .twb-col-mobile-label { display: none; }
+  @media (max-width: 767.98px) {
+    .twb-sec-compare { grid-template-columns: minmax(0, 1fr); }
+    .twb-item-row { margin: .6rem .4rem; }
   }
   @media (max-width: 767.98px) {
     /* Prevent iOS Safari input focus auto-zoom */
@@ -680,53 +703,54 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
     if (dirtyCount > 0) {
       dirtyLabel.textContent = dirtyCount + ' field' + (dirtyCount === 1 ? '' : 's') + ' edited';
       primaryBtn.className = 'btn btn-sm btn-primary fw-semibold';
-      primaryBtn.textContent = '✓ Save Correction & Next →';
+      primaryBtn.textContent = '✓ Save Correction & Next Unreviewed →';
       primaryBtn.disabled = false;
       saveOnlyBtn.disabled = false;
     } else if (acceptCount > 0) {
       dirtyLabel.textContent = acceptCount + ' machine draft(s) ready to accept';
       primaryBtn.className = 'btn btn-sm btn-primary fw-semibold';
-      primaryBtn.textContent = '✓ Accept & Next →';
+      primaryBtn.textContent = '✓ Accept & Next Unreviewed →';
       primaryBtn.disabled = false;
       saveOnlyBtn.disabled = false;
     } else if (currentItem && currentItem.can_confirm_ok) {
       dirtyLabel.textContent = 'No edits';
       primaryBtn.className = 'btn btn-sm btn-success fw-semibold';
-      primaryBtn.textContent = '✓ Confirm OK & Next →';
+      primaryBtn.textContent = '✓ Confirm & Next Unreviewed →';
       primaryBtn.disabled = false;
       saveOnlyBtn.disabled = true;
     } else {
       dirtyLabel.textContent = (currentItem && currentItem.confirm_block_reason) || '';
       primaryBtn.className = 'btn btn-sm btn-secondary fw-semibold';
-      primaryBtn.textContent = '✓ Confirm OK & Next →';
+      primaryBtn.textContent = '✓ Confirm & Next Unreviewed →';
       primaryBtn.disabled = true;
       saveOnlyBtn.disabled = true;
     }
     document.getElementById('twb-prev-btn').disabled = !(currentItem && currentItem.prev_item);
+    document.getElementById('twb-next-btn').disabled = !(currentItem && currentItem.next_item);
     document.getElementById('twb-reset-btn').disabled = dirtyCount === 0;
   }
 
   function buildRowElement(row, dir) {
-    var wrap = document.createElement('div');
+    // One section per field: heading, English beside Currently live,
+    // proposals side by side, then the final submission.
+    var wrap = document.createElement('section');
     wrap.className = 'twb-item-row';
 
-    // Col 1: English + Current Live + Issue chips
-    var col1 = document.createElement('div');
-    var mob1 = document.createElement('div');
-    mob1.className = 'twb-col-mobile-label';
-    mob1.textContent = '1. English & Current Live';
-    col1.appendChild(mob1);
-
     var headerRow = document.createElement('div');
-    headerRow.className = 'd-flex justify-content-between align-items-center gap-2 mb-1';
+    headerRow.className = 'twb-sec-head';
     headerRow.innerHTML = '<span class="twb-row-tag">' + esc(row.title)
       + (row.code && row.row_kind === 'option' ? ' <code class="text-lowercase">' + esc(row.code) + '</code>' : '')
       + '</span>'
       + (row.google_translate_url
           ? '<a class="btn btn-sm py-0 px-1 btn-outline-secondary" target="_blank" rel="noopener" href="' + esc(row.google_translate_url) + '" title="Look up in Google Translate"><i class="fa-solid fa-language"></i></a>'
           : '');
-    col1.appendChild(headerRow);
+    wrap.appendChild(headerRow);
 
+    var compare = document.createElement('div');
+    compare.className = 'twb-sec-compare';
+    var col1 = document.createElement('div');
+    col1.className = 'twb-en-box';
+    col1.innerHTML = '<div class="twb-sub-label">English</div>';
     var enEl = document.createElement('div');
     enEl.className = 'twb-en-text' + (row.row_kind === 'prompt' || row.row_kind === 'section_label' ? ' fw-semibold' : '');
     renderRichInto(enEl, row.english);
@@ -744,10 +768,11 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
     liveBox.className = 'twb-live-box';
     liveBox.setAttribute('dir', dir);
     var liveHead = document.createElement('div');
-    liveHead.className = 'd-flex justify-content-between align-items-center small text-muted mb-1';
+    liveHead.className = 'twb-sub-label';
     liveHead.setAttribute('dir', 'ltr');
-    liveHead.innerHTML = '<span>Current (' + esc(LOCALE) + ')'
-      + (row.source ? ' · <span class="badge text-bg-light border">' + esc(row.source) + '</span>' : '')
+    liveHead.innerHTML = '<span>Currently live (' + esc(LOCALE) + ')'
+      + (row.source && row.source !== 'imported'
+          ? ' · <span class="badge text-bg-light border">' + esc(row.source) + '</span>' : '')
       + '</span>';
     var copyLiveBtn = document.createElement('button');
     copyLiveBtn.type = 'button';
@@ -759,29 +784,31 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
     var liveBody = document.createElement('div');
     renderRichInto(liveBody, row.live || '');
     liveBox.appendChild(liveBody);
-    col1.appendChild(liveBox);
+    compare.appendChild(col1);
+    compare.appendChild(liveBox);
+    wrap.appendChild(compare);
 
     (row.published_issues || []).forEach(function (msg) {
       var chip = document.createElement('span');
       chip.className = 'twb-issue-chip twb-issue-' + (row.published_severity || 'medium');
       chip.textContent = msg;
-      col1.appendChild(chip);
+      wrap.appendChild(chip);
     });
 
-    // Col 2: Deduplicated Proposals (PROPOSED + Flash/Argon/Sonnet + Machine)
+    // Proposals (validated fix, AI models, raw drafts), one column each
+    var propLabel = document.createElement('div');
+    propLabel.className = 'twb-sub-label';
+    propLabel.textContent = 'Proposals';
+    wrap.appendChild(propLabel);
     var col2 = document.createElement('div');
+    col2.className = 'twb-sec-props';
     col2.setAttribute('data-prop-col', row.field_key);
-    var mob2 = document.createElement('div');
-    mob2.className = 'twb-col-mobile-label';
-    mob2.textContent = '2. Proposals';
-    col2.appendChild(mob2);
+    wrap.appendChild(col2);
 
-    // Col 3: Final / Corrected Text
+    // Final / corrected text
     var col3 = document.createElement('div');
-    var mob3 = document.createElement('div');
-    mob3.className = 'twb-col-mobile-label';
-    mob3.textContent = '3. Final Submission';
-    col3.appendChild(mob3);
+    col3.className = 'twb-sec-final';
+    col3.innerHTML = '<div class="twb-sub-label">Final submission</div>';
 
     var ctrlTop = document.createElement('div');
     ctrlTop.className = 'd-flex justify-content-between align-items-center gap-1 mb-1';
@@ -878,23 +905,18 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
 
     renderProposalsIntoColumn(col2, row, textarea, dir);
 
-    wrap.appendChild(col1);
-    wrap.appendChild(col2);
     wrap.appendChild(col3);
     return wrap;
   }
 
   function renderProposalsIntoColumn(col2, row, textarea, dir) {
-    // Keep mobile label if present
-    var mob2 = col2.querySelector('.twb-col-mobile-label');
     col2.innerHTML = '';
-    if (mob2) col2.appendChild(mob2);
 
     var props = row.proposals || [];
     if (!props.length) {
       var empty = document.createElement('div');
       empty.className = 'text-muted small fst-italic py-1';
-      empty.textContent = 'No alternate proposal cached — click Regenerate Proposals above to compare Flash, Argon, Sonnet & GPT.';
+      empty.textContent = 'No alternate proposal cached — use AI proposals › Regenerate Proposals to compare Flash, Argon, Sonnet & GPT.';
       col2.appendChild(empty);
       return;
     }
@@ -921,9 +943,10 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
           cls = 'twb-badge-raw-machine';
           icon = '⚠ ';
         } else if (b.model_id) {
-          text = text + ' · ' + b.model_id;
+          // The badge already names the model; the provider stays in the tooltip.
+          text = text + ' · ' + b.model_id + (b.validated === false ? ' · Unvalidated' : '');
         }
-        if (b.provenance_detail && !provSeen[b.provenance_detail]) {
+        if (b.provenance_detail && !(b.kind === 'ai' && b.model_id) && !provSeen[b.provenance_detail]) {
           provSeen[b.provenance_detail] = true;
           provDetails.push(b.provenance_detail);
         }
@@ -970,7 +993,7 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
     var stage = document.getElementById('twb-stage');
     stage.innerHTML = '';
 
-    // Row 1: Header bar with ID, breadcrumb, status, Regenerate Proposals, Preview
+    // Row 1: Header bar with ID, breadcrumb, status, Preview
     var hdr = document.createElement('div');
     hdr.className = 'twb-row-header';
 
@@ -981,7 +1004,7 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
       var titleAttr = m.configured
         ? (m.provider + ' · ' + m.model_id)
         : 'Provider not configured on this server';
-      return '<label class="form-check-label small me-2" title="' + esc(titleAttr) + '">'
+      return '<label class="dropdown-item small d-flex align-items-center gap-2" title="' + esc(titleAttr) + '">'
         + '<input type="checkbox" class="form-check-input twb-model-cb" value="' + esc(m.model_key) + '"'
         + (m.configured ? ' checked' : ' disabled')
         + '> ' + esc(m.label)
@@ -1002,11 +1025,7 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
       + (item.subtitle ? '<div class="small text-muted mt-1">' + esc(item.subtitle) + '</div>' : '')
       + (item.note ? '<div class="small text-warning-emphasis mt-1"><i class="fa-solid fa-flag me-1"></i>Note: ' + esc(item.note) + '</div>' : '')
       + '</div>'
-      + '<div class="d-flex align-items-center gap-2 flex-wrap">'
-      + '<div class="d-flex align-items-center flex-wrap bg-white border rounded px-2 py-1">' + modelsHtml
-      + '<button type="button" class="btn btn-sm btn-primary py-0 px-2" id="twb-regen-btn">'
-      + '<i class="fa-solid fa-wand-magic-sparkles me-1"></i>Regenerate Proposals</button>'
-      + '</div>'
+      + '<div class="d-flex align-items-center gap-2 flex-wrap" id="twb-hdr-actions">'
       + (item.track !== 'app_screens'
           ? '<button type="button" class="btn btn-sm btn-outline-secondary" id="twb-preview-btn"><i class="fa-solid fa-mobile-screen me-1"></i>Preview</button>'
           : '')
@@ -1014,14 +1033,17 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
       + '<div id="twb-job-bar" class="small mt-2 d-none"></div>';
     stage.appendChild(hdr);
 
-    // Column Header Strip (Desktop 3-col)
-    var colHdr = document.createElement('div');
-    colHdr.className = 'twb-col-headers';
-    colHdr.innerHTML =
-      '<div>1. English &amp; Current Live (' + esc(LOCALE) + ')</div>'
-      + '<div>2. Proposals (4-Stage Validated · AI Models · Raw Drafts)</div>'
-      + '<div>3. Final / Corrected Submission</div>';
-    stage.appendChild(colHdr);
+    var regenMenuHtml =
+      '<div class="dropdown">'
+      + '<button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle twb-regen-toggle"'
+      + ' data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">'
+      + '<i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI proposals (all fields)</button>'
+      + '<div class="dropdown-menu dropdown-menu-end p-1">'
+      + '<div class="dropdown-header">Models to ask for every field of this item</div>' + modelsHtml
+      + '<div class="dropdown-divider"></div>'
+      + '<div class="px-2 pb-1"><button type="button" class="btn btn-sm btn-primary w-100" id="twb-regen-btn">'
+      + 'Regenerate Proposals</button></div>'
+      + '</div></div>';
 
     var dir = item.direction || 'ltr';
     var primaryRows = [];
@@ -1069,6 +1091,9 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
         stage.appendChild(det);
       });
     }
+
+    // One AI proposals menu per item, in the header: it regenerates every field.
+    document.getElementById('twb-hdr-actions').insertAdjacentHTML('afterbegin', regenMenuHtml);
 
     // Wire Regenerate Proposals button
     document.getElementById('twb-regen-btn').addEventListener('click', triggerProposalRegeneration);
@@ -1307,6 +1332,11 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
     if (!confirmDiscardIfDirty()) return;
     loadItem(currentItem.prev_item.track, currentItem.prev_item.item_key);
   });
+  document.getElementById('twb-next-btn').addEventListener('click', function () {
+    if (!currentItem || !currentItem.next_item) return;
+    if (!confirmDiscardIfDirty()) return;
+    loadItem(currentItem.next_item.track, currentItem.next_item.item_key);
+  });
   document.getElementById('twb-reset-btn').addEventListener('click', function () {
     fieldStates.forEach(function (f) {
       f.textarea.value = f.originalText;
@@ -1322,7 +1352,7 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
       return f.textarea.value !== f.originalText || (f.row.source === 'machine' || f.row.status === 'machine');
     });
     var action = dirtyOrAccept ? 'save' : 'confirm';
-    var nextTarget = currentItem.next_item || currentItem.next_pending_item;
+    var nextTarget = currentItem.next_pending_item;
     submitReview(action, nextTarget, null, !nextTarget);
   });
   document.getElementById('twb-flag-toggle').addEventListener('click', function () {
@@ -1338,7 +1368,7 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
   });
   document.getElementById('twb-flag-submit').addEventListener('click', function () {
     if (!confirmDiscardIfDirty()) return;
-    var nextTarget = currentItem ? (currentItem.next_item || currentItem.next_pending_item) : null;
+    var nextTarget = currentItem ? currentItem.next_pending_item : null;
     submitReview('flag', nextTarget, null, !nextTarget);
   });
 

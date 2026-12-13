@@ -343,6 +343,57 @@ def _worst_severity(current: str | None, candidate: str | None) -> str | None:
     return candidate if _SEVERITY_RANK.get(candidate, 0) > _SEVERITY_RANK.get(current, 0) else current
 
 
+# Validation audits cite the reviewer prompt's internal rule numbers
+# ("(`Rule #88`)", "per owner rule #18.", "Rules #18/#21:", "(#18/#19/#21)",
+# "(Section 6.1 rule)"); reviewers never see those rules, so the references are
+# dropped from what they read. A closing bracket goes only with its own opening one.
+_RULE_NUMS = r"#\s*\d+(?:\.\d+)?(?:\s*/\s*#?\d+(?:\.\d+)?)*"
+_RULE_REF_RE = re.compile(
+    r"\s*(\()?(?:\b(?:per\s+owner|per|see|under|by)\s+)?`?"
+    r"(?:\b(?:rules?|polic(?:y|ies))\s*" + _RULE_NUMS + r"|section\s+\d+(?:\.\d+)*\s+rule|(?<=\()" + _RULE_NUMS + r")"
+    r"`?(?(1)\))",
+    re.IGNORECASE,
+)
+
+
+def _reviewer_note(text: str | None) -> str:
+    text = _RULE_REF_RE.sub("", text or "").replace("`", "")
+    text = re.sub(r"\s+([.,;:)])", r"\1", text)
+    text = re.sub(r"\(\s*[:;,]\s*", "(", text)
+    return text.lstrip(" :;,/.")
+
+
+# Issue codes from the validation audit and the automated checks, in the
+# words a translator or clinician reviewer reads them.
+_ISSUE_LABELS = {
+    "CRITICAL_SEMANTIC": "Meaning error",
+    "MECHANICAL_DEFECT": "Formatting error",
+    "CLINICAL_VA_CONTEXT": "Clinical wording",
+    "GLOSSARY_REGISTER": "Word choice",
+    "PASS_POLISH": "Polish",
+    "ENGLISH_COPY": "Still in English",
+    "MIXED_SCRIPT": "Wrong script",
+    "INVALID_MARKUP_OR_REF": "Broken formatting",
+    "MISSING_PLACEHOLDER": "Missing placeholder",
+    "ID_MISMATCH": "Wrong question ID",
+    "JUNK_ARTIFACT": "Stray markup",
+    "REPEATED_DRIFT": "Inconsistent wording",
+}
+_ISSUE_TAG_RE = re.compile(r"^\[(M:)?([A-Z_]+)\]\s*")
+
+
+def _plain_issue(msg: str) -> str:
+    """``[M:CRITICAL_SEMANTIC] x`` -> ``AI draft · Meaning error: x``."""
+    m = _ISSUE_TAG_RE.match(msg)
+    if not m:
+        return msg
+    label = _ISSUE_LABELS.get(m.group(2), m.group(2).replace("_", " ").capitalize())
+    if m.group(1):
+        label = "AI draft · " + label
+    rest = msg[m.end():]
+    return f"{label}: {rest}" if rest else label
+
+
 def _clip_note(text: str, limit: int = 95) -> str:
     norm = _ws_norm(text)
     return norm if len(norm) <= limit else norm[: limit - 1].rstrip() + "…"
@@ -386,14 +437,14 @@ def _run_live_qa(
         if en_m and cand_m:
             en_code, shown_code = en_m.group("code"), cand_m.group("code")
             if shown_code != en_code and _SHOWN_CODE_LIKE_RE.match(shown_code):
-                findings.append(("high", f"[ID_MISMATCH] Prefix ({shown_code}) != ({en_code})"))
+                findings.append(("high", f"[ID_MISMATCH] Shows ({shown_code}), should be ({en_code})"))
 
     if _WIKI_EDIT_RE.search(cand_plain) or ("&nbsp;" in cand_plain and "&nbsp;" not in en_plain):
         findings.append(("high", "[JUNK_ARTIFACT] Wiki/HTML artifact present"))
 
     if drift_variants > 1:
         findings.append(
-            ("medium", f"[REPEATED_DRIFT] {drift_variants} variants / {drift_occurrences}×")
+            ("medium", f"[REPEATED_DRIFT] {drift_variants} different translations across {drift_occurrences} uses")
         )
 
     return findings
@@ -469,12 +520,14 @@ def _build_field_render(
     def _add_pub_issue(tier: str, msg: str) -> None:
         nonlocal published_severity
         published_severity = _worst_severity(published_severity, tier)
+        msg = _plain_issue(msg)
         if msg and msg not in published_issues:
             published_issues.append(msg)
 
     def _add_await_issue(tier: str, msg: str) -> None:
         nonlocal awaiting_severity
         awaiting_severity = _worst_severity(awaiting_severity, tier)
+        msg = _plain_issue(msg)
         if msg and msg not in awaiting_issues:
             awaiting_issues.append(msg)
 
@@ -490,7 +543,7 @@ def _build_field_render(
         else:
             if active_human_audit:
                 tier = "high" if active_human_audit.severity in _HIGH_SEVERITIES else "medium"
-                _add_pub_issue(tier, f"[{active_human_audit.severity}] {_clip_note(active_human_audit.defect)}")
+                _add_pub_issue(tier, f"[{active_human_audit.severity}] {_ws_norm(_reviewer_note(active_human_audit.defect))}")
             for tier, msg in _run_live_qa(
                 locale_code, item_kind, item_key, field, english_raw, published_raw, drift_variants, drift_occurrences
             ):
@@ -503,7 +556,7 @@ def _build_field_render(
             elif awaiting_raw is not None:
                 if active_machine_audit:
                     tier = "high" if active_machine_audit.severity in _HIGH_SEVERITIES else "medium"
-                    _add_await_issue(tier, f"[M:{active_machine_audit.severity}] {_clip_note(active_machine_audit.defect)}")
+                    _add_await_issue(tier, f"[M:{active_machine_audit.severity}] {_ws_norm(_reviewer_note(active_machine_audit.defect))}")
                 # Skip REPEATED_DRIFT on AUDIT proposals (audit already unifies repeated options).
                 eff_variants = 1 if awaiting_badge == "AUDIT" else drift_variants
                 for tier, msg in _run_live_qa(

@@ -42,7 +42,9 @@ else.
   their assigned languages with per-track review progress (`WHO 2022 VA`,
   `Social Autopsy`, `DigitVA Layers`, and `Home, Interview & Coding Screens`),
   and work question-by-question or screen-by-screen using the revalidation
-  ledger (`confirmed`, `corrected`, `flagged`).
+  ledger (`confirmed`, `corrected`, `flagged`). Each field of an item is its own
+  section card, and the footer's primary and Flag buttons move on to the next
+  unreviewed item; Previous and Next browse without saving.
 - Open the admin console (`/admin/`), which shows them only the Instrument
   Translations and UI Strings panels, each listing only their languages.
 - See a language's coverage and its strings (the workbench, the instrument
@@ -114,7 +116,7 @@ request gets 403. Hiding a control in the page is a convenience only.
   entry. The menu is a convenience; every route still checks the language.
 - **E. Multi-model single-item proposal regeneration (2026-12-13).** A
   translator may trigger rate-limited proposal generation for a single question
-  or UI screen in an assigned language (Vertex Flash/Argon, Anthropic
+  or UI screen (all its fields, one job per model) in an assigned language (Vertex Flash/Argon, Anthropic
   Sonnet, and OpenAI GPT), sending only English text/context and static human
   question labels (never PII) and never saving automatically into live
   translations.

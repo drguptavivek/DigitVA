@@ -572,9 +572,9 @@ suggestions for translators), and the **Translator Workbench** stay open to them
 for their assigned languages. The Collect web app shows them **Translations**
 under More (`navEntries`, driven by `translator_locales` in `GET /me/access`),
 which opens `/admin/translator-workbench` directly (where each card links to the
-4-track 3-column workbench `/admin/translator-workbench/<locale>`, backed by
+4-track workbench (per-field section cards, `docs/current-state/translations.md`) `/admin/translator-workbench/<locale>`, backed by
 `map_translation_reviews` and `map_translation_proposals`, rate-limited `30/hour`
-single-item AI proposal regeneration, and 4-stage validated vs. raw vs. AI
+per-item AI proposal regeneration (all fields, one job per model), and 4-stage validated vs. raw vs. AI
 provenance badges, plus a link back to the scoped admin panels). The Instrument
 Translations and UI Strings panels also link into the workbench. The routes
 check `can_translate(user, locale)` (`app/services/authz/translators.py`) per

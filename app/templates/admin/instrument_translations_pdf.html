@@ -326,7 +326,7 @@
       {% endif %}
       {% if highlight_issues and field_obj.published_issues %}
         <div class="issue-list issue-{{ field_obj.published_severity }}" dir="ltr" style="text-align:left;">
-          {% for msg in field_obj.published_issues %}<div>{{ msg }}</div>{% endfor %}
+          {% for msg in field_obj.published_issues %}<div>{{ msg | truncate(120, true, '…', 0) }}</div>{% endfor %}
         </div>
       {% endif %}
     </td>
@@ -339,7 +339,7 @@
       {% endif %}
       {% if highlight_issues and field_obj.published_issues %}
         <div class="issue-list issue-{{ field_obj.published_severity }}" dir="ltr" style="text-align:left;">
-          {% for msg in field_obj.published_issues %}<div>{{ msg }}</div>{% endfor %}
+          {% for msg in field_obj.published_issues %}<div>{{ msg | truncate(120, true, '…', 0) }}</div>{% endfor %}
         </div>
       {% endif %}
     </td>
@@ -348,7 +348,7 @@
         {{ badge_pill(field_obj.awaiting_badge) }} {{ field_obj.awaiting }}
         {% if highlight_issues and field_obj.awaiting_issues %}
           <div class="issue-list issue-{{ field_obj.awaiting_severity }}" dir="ltr" style="text-align:left;">
-            {% for msg in field_obj.awaiting_issues %}<div>{{ msg }}</div>{% endfor %}
+            {% for msg in field_obj.awaiting_issues %}<div>{{ msg | truncate(120, true, '…', 0) }}</div>{% endfor %}
           </div>
         {% endif %}
       {% else %}
@@ -370,7 +370,7 @@
       {% endif %}
       {% if highlight_issues and opt.published_issues %}
         <div class="issue-list issue-{{ opt.published_severity }}" dir="ltr" style="text-align:left;">
-          {% for msg in opt.published_issues %}<div>{{ msg }}</div>{% endfor %}
+          {% for msg in opt.published_issues %}<div>{{ msg | truncate(120, true, '…', 0) }}</div>{% endfor %}
         </div>
       {% endif %}
     </td>
@@ -380,7 +380,7 @@
         {{ opt.published }}
         {% if highlight_issues and opt.published_issues %}
           <div class="issue-list issue-{{ opt.published_severity }}" dir="ltr" style="text-align:left;">
-            {% for msg in opt.published_issues %}<div>{{ msg }}</div>{% endfor %}
+            {% for msg in opt.published_issues %}<div>{{ msg | truncate(120, true, '…', 0) }}</div>{% endfor %}
           </div>
         {% endif %}
         {% if opt.awaiting %}
@@ -388,7 +388,7 @@
             {{ badge_pill(opt.awaiting_badge) }} {{ opt.awaiting }}
             {% if highlight_issues and opt.awaiting_issues %}
               <div class="issue-list issue-{{ opt.awaiting_severity }}" dir="ltr" style="text-align:left;">
-                {% for msg in opt.awaiting_issues %}<div>{{ msg }}</div>{% endfor %}
+                {% for msg in opt.awaiting_issues %}<div>{{ msg | truncate(120, true, '…', 0) }}</div>{% endfor %}
               </div>
             {% endif %}
           </div>
@@ -397,7 +397,7 @@
         {{ badge_pill(opt.awaiting_badge) }} {{ opt.awaiting }}
         {% if highlight_issues and opt.awaiting_issues %}
           <div class="issue-list issue-{{ opt.awaiting_severity }}" dir="ltr" style="text-align:left;">
-            {% for msg in opt.awaiting_issues %}<div>{{ msg }}</div>{% endfor %}
+            {% for msg in opt.awaiting_issues %}<div>{{ msg | truncate(120, true, '…', 0) }}</div>{% endfor %}
           </div>
         {% endif %}
       {% else %}

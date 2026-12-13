@@ -1110,8 +1110,8 @@ def get_workbench_item(
             "initial_final": initial_final,
             "published_severity": "missing" if r["status"] == "missing" else ("draft" if r["status"] == STATUS_MACHINE else None),
             "published_issues": (
-                ["[MISSING] Not translated yet"] if r["status"] == "missing"
-                else (["[MACHINE_DRAFT] Awaiting acceptance"] if r["status"] == STATUS_MACHINE else [])
+                ["Not translated yet"] if r["status"] == "missing"
+                else (["AI draft: awaiting acceptance"] if r["status"] == STATUS_MACHINE else [])
             ),
             "awaiting_severity": None,
             "awaiting_issues": [],

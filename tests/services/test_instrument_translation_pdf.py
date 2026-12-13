@@ -190,14 +190,14 @@ class InstrumentTranslationPdfTests(BaseTestCase):
         self.assertNotIn(">AUDIT</span>", rendered_html)
 
         # Live QA detections
-        self.assertTrue(any("ENGLISH_COPY" in m for m in blocks["Id10010"].label.issues))
-        self.assertTrue(any("MIXED_SCRIPT" in m for m in blocks["Id10010a"].label.issues))
-        self.assertTrue(any("MISSING_PLACEHOLDER" in m for m in blocks["displayAgeNeonate"].label.issues))
-        self.assertTrue(any("ID_MISMATCH" in m for m in blocks["Id10009"].label.issues))
-        self.assertTrue(any("JUNK_ARTIFACT" in m for m in blocks["Id10010b"].label.issues))
+        self.assertTrue(any(m.startswith("Still in English:") for m in blocks["Id10010"].label.issues))
+        self.assertTrue(any(m.startswith("Wrong script:") for m in blocks["Id10010a"].label.issues))
+        self.assertTrue(any(m.startswith("Missing placeholder:") for m in blocks["displayAgeNeonate"].label.issues))
+        self.assertTrue(any(m.startswith("Wrong question ID:") for m in blocks["Id10009"].label.issues))
+        self.assertTrue(any(m.startswith("Stray markup:") for m in blocks["Id10010b"].label.issues))
         id10013_opts = [o for left, right in blocks["Id10013"].option_pairs for o in (left, right) if o]
         yes_opt = next(o for o in id10013_opts if o.value == "yes")
-        self.assertTrue(any("REPEATED_DRIFT" in m for m in yes_opt.issues))
+        self.assertTrue(any(m.startswith("Inconsistent wording:") for m in yes_opt.issues))
 
         # Now update audit item to proposed text -> audit flag clears
         row = db.session.get(
@@ -375,3 +375,31 @@ class InstrumentTranslationPdfTests(BaseTestCase):
         self.assertTrue(tr_resp.data.startswith(b"%PDF-"))
         self.assertNotIn("பரிந்துரை", captured_html[-1])
         self.assertNotIn(">SUGG</span>", captured_html[-1])
+
+
+def test_reviewer_note_drops_internal_rule_references():
+    note = pdf_svc._reviewer_note
+    assert note("Corrupted ID prefix (`Rule #88`) + uses `(Id100010)`") == (
+        "Corrupted ID prefix + uses (Id100010)"
+    )
+    assert note("Unify options per Rule #33.") == "Unify options."
+    assert note("Expand it (per owner rule #16).") == "Expand it."
+    assert note("Seasonal distortion (Section 6.1 rule): uses rain") == "Seasonal distortion: uses rain"
+    assert note("Section 9 wording is fine") == "Section 9 wording is fine"
+    # Shapes seen in the 2026-12-12 validation audits.
+    assert note("Rule #33/#96 canonical template convergence for hint.") == (
+        "canonical template convergence for hint."
+    )
+    assert note("Uses ('X' in Odia script per owner rule #18).") == "Uses ('X' in Odia script)."
+    assert note("Rules #18/#21: expand HIV") == "expand HIV"
+    assert note("Latin token (#18/#19/#21) left") == "Latin token left"
+    assert note("Transliterated (Id 10094) (Policy #88) and more") == "Transliterated (Id 10094) and more"
+    assert note("Leaves COVID-19 (Rule #33: must be X)") == "Leaves COVID-19 (must be X)"
+
+
+def test_plain_issue_labels_replace_codes():
+    plain = pdf_svc._plain_issue
+    assert plain("[CRITICAL_SEMANTIC] Wrong season") == "Meaning error: Wrong season"
+    assert plain("[M:GLOSSARY_REGISTER] Formal term") == "AI draft · Word choice: Formal term"
+    assert plain("[NEW_CODE] x") == "New code: x"
+    assert plain("No tag here") == "No tag here"

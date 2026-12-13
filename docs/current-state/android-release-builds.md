@@ -3,7 +3,7 @@ title: Android Release Builds
 doc_type: runbook
 status: active
 owner: engineering
-last_updated: 2026-12-11
+last_updated: 2026-12-13
 ---
 
 # Android release builds
@@ -18,6 +18,18 @@ Version 0.3.13 introduces the manual Settings server compatibility/build check
 (`digitva-hs7e.18`); the server contract and deployed commit are distinct values.
 
 Release order: build the Android APKs (Collect and Collect Plus) and the Expo web export first, pin their tags in docker-compose.yml, and build the server image last, at the pin sha, so the image carries those APKs and that web export. A server image built before the pin still carries the previous release's APKs and web bundle; deploying it does not ship the new release to phones, and offering a release to phones is a separate owner go.
+
+## Expo web expo-web-v2026.12.13.1 (2026-12-13)
+
+Built on CI from `86b9c523c` ([run 49142533611](https://github.com/drguptavivek/DigitVA/actions/runs/49142533611)),
+which carries the Translator Workbench (`digitva-3f97d`) and its Translations
+navigation entry to the web client. No native flow changed, so the 0.3.37
+APK pins stay. [`expo-web-v2026.12.13.1.tar.gz`](https://github.com/drguptavivek/DigitVA/releases/tag/expo-web-v2026.12.13.1):
+1,630,478 bytes, SHA-256
+`275e9adc243c299f050c5ed856602d0f7183d717d586e5523b5eadde1f79e7c4`, checked
+against the release's `.sha256` after download. It supersedes
+`expo-web-v2026.12.10.3` in `docker-compose.yml`; the server image must be
+built at the pin commit to carry it.
 
 ## DigitVA 0.3.37 artifacts (2026-12-10)
 

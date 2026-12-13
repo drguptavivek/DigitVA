@@ -52,11 +52,15 @@ describe("WHO VA expression semantics", () => {
     // next to saved audio. + 9 added by equity (the refusal profile's 2
     // relevance, the 5 age/sex-filtered vulnerable_group_* relevance, and the
     // vulnerable_group/health_coverage exclusive-choice constraints): 570.
+    // + 6 from the duration-not-over-age check (digitva-x2qo): the
+    // digitva_age_days_max calc and 5 questions that had no constraint
+    // (Id10413_d, Id10414_d, id10120_unit, id10161_unit,
+    // doris_surgery_when_unit): 576.
     // This count is asserted explicitly, not derived from
     // whoVa2022Instrument, because the count under test is exactly
     // whoVa2022Instrument's own expression count — deriving it from the
     // instrument would make the assertion vacuous.
-    expect(expressions).toHaveLength(570);
+    expect(expressions).toHaveLength(576);
     for (const expression of expressions) {
       expect(
         () =>

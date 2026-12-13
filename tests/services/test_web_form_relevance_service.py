@@ -441,6 +441,22 @@ class DeriveValidationErrorsTests(unittest.TestCase):
         entries = derive_validation_errors(data, now=NOW)
         self.assertIn({"question": "Id10021", "rule": "relevant"}, entries)
 
+    def test_a_duration_over_the_age_is_recorded_not_refused(self):
+        # digitva-x2qo: the site report's 71-day-old (born 2026-10-01, died
+        # 2026-12-11) with fever 59 months. Recorded only; 2 months passes.
+        now = datetime(2026, 12, 12, 9, 0, 0, tzinfo=timezone.utc)
+        child = {"Id10013": "yes", "Id10020": "yes", "Id10021": "2026-10-01", "Id10022": "yes",
+                 "Id10023_a": "2026-12-11", "Id10147": "yes", "Id10148_units": "months"}
+        flagged = {"question": "Id10148_c", "rule": "constraint"}
+        self.assertIn(flagged, derive_validation_errors({**child, "Id10148_c": 59}, now=now))
+        self.assertNotIn(flagged, derive_validation_errors({**child, "Id10148_c": 2}, now=now))
+        # Typed age 2 months is checked; with the age unknown the check is skipped.
+        typed = {**child, "Id10020": "no", "Id10022": "no", "Id10024": "2026-01-01", "age_group": "child",
+                 "age_child_unit": "months", "age_child_months": 2, "Id10148_c": 59}
+        self.assertIn(flagged, derive_validation_errors(typed, now=now))
+        unknown = {key: value for key, value in typed.items() if key not in ("age_child_unit", "age_child_months")}
+        self.assertNotIn(flagged, derive_validation_errors(unknown, now=now))
+
     def test_never_raises_and_never_leaks_a_value_for_a_large_realistic_submission(self):
         # A submission with nothing filled in beyond consent should not
         # explode walking the ~500-question instrument, and no entry may

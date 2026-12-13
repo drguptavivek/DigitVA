@@ -446,7 +446,11 @@ describe("social_autopsy", () => {
 
     for (const index of [13, 14, 15, 16, 17, 18, 19]) {
       const q = question(instrument, `sa${index}`);
-      expect(q!.constraint?.source).toBe("regex(.,'^(?!0{1,3}$)\\d{1,3}$')");
+      // ND01's constraint, then DigitVA's days-not-over-age check (digitva-x2qo).
+      expect(q!.constraint?.source).toBe(
+        `(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(\${sa_tu${index}}, 'days')) or ` +
+          "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
+      );
       expect(q!.constraintMessage?.en).toBe("Kindly enter a valid 1 to 3 digit number.");
     }
   });

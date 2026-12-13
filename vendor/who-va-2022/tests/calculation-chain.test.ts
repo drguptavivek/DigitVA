@@ -22,7 +22,7 @@ function references(source: string): string[] {
 
 describe("WHO VA sequential calculation graph", () => {
   it("keeps every calculation dependency on an earlier XLSForm row", () => {
-    expect(calculatedQuestions).toHaveLength(38);
+    expect(calculatedQuestions).toHaveLength(39);
 
     for (const question of calculatedQuestions) {
       for (const dependency of references(question.calculation?.source ?? "")) {

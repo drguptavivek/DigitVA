@@ -85,11 +85,15 @@ function expressionAst(question: InstrumentQuestion, key: "constraint" | "calcul
   return expression.ast ?? parseExpression(expression.source);
 }
 
+const DURATION_UNITS = new Set(["id10120_unit", "id10161_unit", "doris_surgery_when_unit"]);
+
 const DORIS_BOUNDS = /^\(?\. >= (\d+) and \. <= \d+(?:\) or \. = 88 or \. = 99)?$/;
 
 function validCurrentValue(question: InstrumentQuestion): AnswerValue {
   const source = question.constraint?.source ?? "";
   if (question.name === "age_group") return "adult";
+  // digitva-x2qo: the duration units checked against the age (constraintData's 20 days).
+  if (DURATION_UNITS.has(question.name)) return "days";
   if (question.dataType === "date") return "2026-07-17";
   if (question.dataType === "string[]") {
     const exclusiveValues = ["None", "dk", "ref", "DK", "Ref", "all_over", "no"];
@@ -123,6 +127,8 @@ function invalidCurrentValue(question: InstrumentQuestion): AnswerValue {
   if (question.name === "age_group") return "child";
   if (question.name === "Id10260") return "DK Ref";
   if (question.name === "Id10024") return "2025-01-01"; // a year before the birth year in constraintBase
+  if (DURATION_UNITS.has(question.name)) return "years"; // longer than constraintData's 20 days
+  if (question.name === "Id10413_d" || question.name === "Id10414_d") return 100; // months, over 400 days
   if (question.dataType === "date") return source.includes("Id10021") ? "2026-06-01" : "2999-01-01";
   if (question.dataType === "string[]") {
     const exclusive =
@@ -160,6 +166,12 @@ function constraintData(question: InstrumentQuestion): SubmissionData {
     data.Id10388 = "no";
   }
   if (source.includes("Id10413")) data.Id10413 = "no";
+  // digitva-x2qo: 400 days old (a valid 1 year fits), 20 for the unit
+  // questions so "years" is too long; the DORIS surgery unit reads its number.
+  if (source.includes("digitva_age_days_max")) {
+    data.digitva_age_days_max = DURATION_UNITS.has(question.name) ? 20 : 400;
+    data.doris_surgery_when = 1;
+  }
   // The death-vs-birth checks read Id10021 only while Id10020 is yes.
   if (question.name === "Id10024" || question.name === "Id10023_b") data.Id10020 = "yes";
   return data;
@@ -170,7 +182,7 @@ describe("exhaustive WHO VA runtime expressions", () => {
   const constrainedQuestions = whoVa2022Instrument.questions.filter((question) => question.constraint);
 
   it("evaluates every calculation through the row-order calculation chain", () => {
-    expect(calculatedQuestions).toHaveLength(38);
+    expect(calculatedQuestions).toHaveLength(39);
 
     const calculated = applyCalculations(whoVa2022Instrument, calculationSeed);
 
@@ -191,10 +203,13 @@ describe("exhaustive WHO VA runtime expressions", () => {
     // doris_injury_date, doris_injury_month_year, doris_mother_age,
     // doris_pregnancy_weeks, doris_surgery_when), plus the 2 equity
     // select_multiple questions whose none/dk/ref are exclusive
-    // (vulnerable_group, health_coverage). Asserted explicitly rather than
+    // (vulnerable_group, health_coverage), plus the 5 that only DigitVA's
+    // duration-not-over-age check gives one (digitva-x2qo: Id10413_d,
+    // Id10414_d, id10120_unit, id10161_unit, doris_surgery_when_unit).
+    // Asserted explicitly rather than
     // derived from whoVa2022Instrument, since the count under test is that
     // instrument's own constrained-question count.
-    expect(constrainedQuestions).toHaveLength(113);
+    expect(constrainedQuestions).toHaveLength(118);
 
     for (const question of constrainedQuestions) {
       const data = constraintData(question);

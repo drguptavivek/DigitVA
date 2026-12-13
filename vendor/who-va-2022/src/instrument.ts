@@ -128,6 +128,128 @@ function withDeathBirthChecks(question: InstrumentQuestion): InstrumentQuestion 
 }
 
 /**
+ * digitva-x2qo (owner 2026-12-10, 2026-12-12): the longest the deceased can
+ * have lived, in days. Exact dates give WHO's own ageInDays plus one day (a
+ * respondent may count the day of birth; owner 2026-12-12); otherwise the
+ * typed age, read only on the branch still selected, as the end of its unit
+ * (2 months typed is under 3 months), so a borderline duration is never
+ * refused. Empty when neither is known: the check is then skipped.
+ */
+export const AGE_DAYS_MAX = "digitva_age_days_max";
+const AGE_DAYS_MAX_CALCULATION =
+  "if(${ageInDays} >= 0, ${ageInDays} + 1, " +
+  "if(selected(${age_group}, 'neonate'), ${age_neonate_days}, " +
+  "if(selected(${age_group}, 'adult'), (${age_adult} + 1) * 365.25 - 1, " +
+  "if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'days'), ${age_child_days}, " +
+  "if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'months'), (${age_child_months} + 1) * 30.4375 - 1, " +
+  "if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'years'), (${age_child_years} + 1) * 365.25 - 1, " +
+  "''))))))";
+
+/**
+ * Duration in days at the shortest a unit can be: 28 days a month (February),
+ * 365 a year, so a duration that could be true is never refused.
+ */
+const MONTHS = "28";
+const YEARS = "365";
+const unitDays = (unitField: string) =>
+  `if(selected(\${${unitField}}, 'years'), ${YEARS}, ${MONTHS})`;
+/** `days` is the expression giving the duration in days; true when the age is unknown. */
+const notOverAge = (days: string) =>
+  `not(\${${AGE_DAYS_MAX}} >= 0) or ${days} <= \${${AGE_DAYS_MAX}}`;
+
+// Linguist-supplied hi, kn, mr, ta; bn, ml, or and kha fall back to English
+// until a native check.
+const DURATION_OVER_AGE = {
+  en: "The duration is longer than the deceased lived (it exceeds the age at death).",
+  hi: "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+  kn: "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+  mr: "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+  ta: "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+};
+const YEARS_UNDER_ONE = {
+  en: "This is longer than the deceased has lived. For a child under 1 year, give the duration in days or months.",
+  hi: "यह अवधि मृतक की उम्र से ज़्यादा है। 1 साल से कम उम्र के बच्चे के लिए अवधि दिनों या महीनों में दर्ज करें।",
+  kn: "ಇದು ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚು. 1 ವರ್ಷಕ್ಕಿಂತ ಕಡಿಮೆ ವಯಸ್ಸಿನ ಮಗುವಿಗೆ, ಅವಧಿಯನ್ನು ದಿನಗಳಲ್ಲಿ ಅಥವಾ ತಿಂಗಳುಗಳಲ್ಲಿ ನಮೂದಿಸಿ.",
+  mr: "हा कालावधी मृत व्यक्तीच्या वयापेक्षा जास्त आहे. 1 वर्षापेक्षा लहान बाळासाठी कालावधी दिवसांत किंवा महिन्यांत नोंदवा.",
+  ta: "இது இறந்தவர் வாழ்ந்த காலத்தை விட அதிகம். 1 வயதுக்குக் குறைவான குழந்தைக்கு, காலத்தை நாட்களில் அல்லது மாதங்களில் உள்ளிடவும்."
+};
+
+/** WHO's "99 = don't know, 88 = refused" day counts keep their codes. */
+const withCodes = (check: string) => `. = 88 or . = 99 or (${check})`;
+const IN_DAYS = notOverAge(".");
+const IN_MONTHS = notOverAge(`. * ${MONTHS}`);
+const IN_YEARS = notOverAge(`. * ${YEARS}`);
+
+/** Every duration the check covers, field -> check (the policy row gives the reasons). */
+const DURATION_CHECKS: Record<string, string> = {
+  ...Object.fromEntries(
+    [
+      "Id10120_1", "Id10148_b", "Id10154_a", "Id10161_1", "Id10167_b", "Id10182_a", "Id10184_b", "Id10197_a",
+      "Id10201_a", "Id10205_a", "Id10209_a", "Id10216_b", "Id10232_a", "Id10248_a", "Id10250_a", "Id10262_a",
+      "Id10266_a", "Id10274_b"
+    ].map((name) => [name, IN_DAYS])
+  ),
+  Id10176: withCodes(IN_DAYS),
+  Id10234: withCodes(IN_DAYS),
+  ...Object.fromEntries(
+    [
+      "Id10121", "Id10148_c", "Id10154_b", "Id10162", "Id10167_c", "Id10182_b", "Id10184_c", "Id10198", "Id10202",
+      "Id10206", "Id10209_b", "Id10232_b", "Id10248_b", "Id10250_b", "Id10262_b", "Id10266_b", "Id10274_c"
+    ].map((name) => [name, IN_MONTHS])
+  ),
+  Id10122: IN_YEARS,
+  Id10163: IN_YEARS,
+  Id10413_d: notOverAge(`. * ${unitDays("Id10413_a")}`),
+  Id10414_d: notOverAge(`. * ${unitDays("Id10414_a")}`),
+  // The number is asked before its unit, so the unit carries the check.
+  doris_surgery_when_unit: `string-length(\${doris_surgery_when}) = 0 or ${notOverAge(
+    `\${doris_surgery_when} * if(selected(., 'years'), ${YEARS}, if(selected(., 'months'), ${MONTHS}, if(selected(., 'weeks'), 7, 1)))`
+  )}`,
+  // Social-autopsy steps: days only; their hours and minutes are an open gap (policy row).
+  ...Object.fromEntries(
+    [13, 14, 15, 16, 17, 18, 19].map((n) => [`sa${n}`, `not(selected(\${sa_tu${n}}, 'days')) or ${IN_DAYS}`])
+  ),
+  id10120_unit: `not(selected(., 'years')) or ${notOverAge(YEARS)}`,
+  id10161_unit: `not(selected(., 'years')) or ${notOverAge(YEARS)}`
+};
+const UNIT_CHECKS = new Set(["id10120_unit", "id10161_unit"]);
+
+/** Adds the duration-not-over-age check to the field's own constraint (as withDeathBirthChecks). */
+function withDurationAgeCheck(question: InstrumentQuestion): InstrumentQuestion {
+  const check = DURATION_CHECKS[question.name]!;
+  const message = UNIT_CHECKS.has(question.name) ? YEARS_UNDER_ONE : DURATION_OVER_AGE;
+  const base = question.constraint?.source;
+  const constraint = { source: base ? `(${base}) and (${check})` : check };
+  return {
+    ...question,
+    constraint,
+    constraintReasons: [...(question.constraintReasons ?? []), { constraint: { source: check }, message }],
+    ...(question.validation ? { validation: { ...question.validation, constraint } } : {})
+  };
+}
+
+function ageDaysMaxCalculation(anchor: InstrumentQuestion, order: number): InstrumentQuestion {
+  return {
+    name: AGE_DAYS_MAX,
+    order,
+    sourceRow: 0,
+    sourceType: "calculate",
+    dataType: "calculated",
+    control: "calculated",
+    // Never shown; an empty label keeps it out of the translation reference.
+    label: {},
+    hint: {},
+    guidance: {},
+    required: false,
+    readOnly: false,
+    constraintMessage: {},
+    sectionPath: [...anchor.sectionPath],
+    ageGroup: "ALL",
+    calculation: { source: AGE_DAYS_MAX_CALCULATION }
+  };
+}
+
+/**
  * Owner rule 2026-10-24: the registration date is neither in the future nor
  * before the death (the day when known, else only the year). Always on, so the
  * server's re-derivation enforces it too.
@@ -320,11 +442,20 @@ export function createWhoVa2022Instrument(
     ? withDorisSupport(withEquity, sections, options.whoOverrides ?? true)
     : withEquity;
 
+  // digitva_core (digitva-x2qo): durations not over the age. After every
+  // layer, so the DORIS and social-autopsy fields exist; the calc sits after
+  // WHO's own age calcs, which calculations read in array order.
+  const ageDaysMaxOrder = Math.max(...composed.map((q) => q.order), ...sections.map((s) => s.order)) + 1;
+  const withAgeChecks = composed.flatMap((question) => {
+    if (question.name === "ageInDaysNeonate") return [question, ageDaysMaxCalculation(question, ageDaysMaxOrder)];
+    return question.name in DURATION_CHECKS ? [withDurationAgeCheck(question)] : [question];
+  });
+
   // digitva_core: interview_outcome closes the form, after WHO's closing note
   // and every layer, numbered past everything so its section sorts last.
   // The visit note (identity-less refusals only) sits just before it.
   const visitNote = createVisitNote(
-    Math.max(...composed.map((q) => q.order), ...sections.map((s) => s.order))
+    Math.max(...withAgeChecks.map((q) => q.order), ...sections.map((s) => s.order))
   );
   const outcome = createInterviewOutcome(
     Math.max(...visitNote.questions.map((q) => q.order))
@@ -332,7 +463,7 @@ export function createWhoVa2022Instrument(
   return {
     ...generated,
     sections: [...sections, visitNote.section, outcome.section],
-    questions: [...composed, ...visitNote.questions, outcome.question]
+    questions: [...withAgeChecks, ...visitNote.questions, outcome.question]
   };
 }
 

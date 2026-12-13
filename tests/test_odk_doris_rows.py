@@ -16,6 +16,8 @@ from pathlib import Path
 
 import openpyxl
 
+from tests.web_only_rules import without_web_only_age_check
+
 REPO = Path(__file__).resolve().parents[1]
 GENERATED = REPO / "vendor/who-va-2022/src/generated"
 
@@ -81,7 +83,7 @@ class OdkDorisRowsTests(unittest.TestCase):
                 web = self.web.get(row["name"])
                 self.assertIsNotNone(web)
                 self.assertEqual(row["relevant"] or None, web["relevant"])
-                self.assertEqual(row["constraint"] or None, web["constraint"])
+                self.assertEqual(row["constraint"] or None, without_web_only_age_check(web["constraint"]))
                 self.assertEqual(row["label"], self.labels[row["name"]])
                 kind = row["type"].split()[0]
                 expected = {"select_one": "singleChoice", "acknowledge": "confirm"}.get(kind, kind)

@@ -3,7 +3,7 @@ title: DigitVA overrides and extensions to the WHO VA form
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-12-10
+last_updated: 2026-12-12
 ---
 
 # DigitVA overrides and extensions to the WHO VA form
@@ -50,6 +50,38 @@ Always-on core overrides in `vendor/who-va-2022/src/instrument.ts` (`withDeathBi
 - **Exact date of death:** `Id10023_a` (asked when the full birth date is known) already has WHO's "on or after the date of birth" (`.>=${Id10021}`), same day valid; it is unchanged and keeps its combined WHO message. `Id10023_b` (asked when `Id10020` is no/ref) had only "not in the future", so it now also cannot be before `dob_month_year` or `dob_year` (the first of the month or year, so the same month or year is valid). Message (en/hi): "The date of death cannot be before the date of birth."; the future check keeps "Date of death cannot be in the future."
 
 The change alters the semantic signature, so the composed definition version moved from `2026081401-5a091ba784` to `2026081401-7ee547b8e7`. Drafts and submissions pinned to the older version keep the old rules. The server only records constraint disagreements (`derive_validation_errors`); it never refuses a submission (digitva-cal.2).
+
+### Duration cannot exceed the age at death (owner decisions 2026-12-10 and 2026-12-12, `digitva-x2qo`)
+
+DigitVA's own capture only: Collect native, Collect web and web intake. The generated ODK XLSForm and the site forms keep WHO's rules. A site tester's 71-day-old (born 2026-10-01, died 2026-12-11) was accepted with fever 59 months, cough 22 months and chest pain 89 days; each of those now fails with "The duration is longer than the deceased lived (it exceeds the age at death)."
+
+- **Mechanism.** Always-on core in `vendor/who-va-2022/src/instrument.ts` (`withDurationAgeCheck`), composed at runtime like `withDeathBirthChecks`; no entry in `resource/who_va_2022_deviations.json`, no instrument JSON rebuild, and no row in the ODK extension specs (`tooling/who-va-2022/build-odk-extension-rows.mjs` lists its `digitva_core` rows by hand). The calc `digitva_age_days_max` is the longest the deceased can have lived, in days:
+  - exact dates known: WHO's `ageInDays` (death date minus birth date) plus one day, so a respondent who counts the day of birth is not refused (a 40-day-old reported ill for 41 days passes). This is one day of slack with exact dates (owner 2026-12-12);
+  - otherwise the typed age, read only from the branch still selected (`age_group`, then `age_child_unit`), as the end of that unit: neonate days as typed, child days as typed, child months `(m + 1) × 30.4375 − 1`, child or adult years `(y + 1) × 365.25 − 1`;
+  - empty when neither is known. Then the check is skipped.
+- **Durations in days.** Days × 1, weeks × 7, months × 28, years × 365: the shortest each unit can be, so a duration that could be true is never refused. A 2-month answer (56 days) passes for a 71-day-old and 3 months (84) fails. Born 1 February and died 1 March (28 days), 1 month passes. Constraints only: no unit is hidden (no `choice_filter`).
+- **Slack with a typed age.** A typed age is a floor (2 months typed means 2 to just under 3 months), so a duration up to about one unit more than the typed age passes. For example, 3 months passes for a typed 2-month-old, and 31 years of tobacco passes for a typed 30-year-old. Exact dates have only the one day of slack above. Accepted by the owner 2026-12-12.
+- **The check** is added to each field's own constraint as `not(${digitva_age_days_max} >= 0) or <duration in days> <= ${digitva_age_days_max}`, with a `constraintReasons` entry so only this failure shows the new message. Every other failure keeps WHO's message. The messages carry English, Hindi (`hi`), Kannada (`kn`), Marathi (`mr`) and Tamil (`ta`), supplied by the Linguist. Bengali (`bn`), Malayalam (`ml`), Odia (`or`) and Khasi (`kha`) fall back to English until a native speaker checks them. The language packs (`vendor/who-va-2022/src/languages`) and the server's translation overlay carry only `constraintMessage`, not `constraintReasons`, so the translations are inline in `instrument.ts`, as the Hindi death and birth messages are.
+- **Fields.** Unit given by the field:
+  - days: `Id10120_1`, `Id10148_b`, `Id10154_a`, `Id10161_1`, `Id10167_b`, `Id10176`, `Id10182_a`, `Id10184_b`, `Id10197_a`, `Id10201_a`, `Id10205_a`, `Id10209_a`, `Id10216_b`, `Id10232_a`, `Id10234`, `Id10248_a`, `Id10250_a`, `Id10262_a`, `Id10266_a` and `Id10274_b`;
+  - months: `Id10121`, `Id10148_c`, `Id10154_b`, `Id10162`, `Id10167_c`, `Id10182_b`, `Id10184_c`, `Id10198`, `Id10202`, `Id10206`, `Id10209_b`, `Id10232_b`, `Id10248_b`, `Id10250_b`, `Id10262_b`, `Id10266_b` and `Id10274_c`;
+  - years: `Id10122` and `Id10163`.
+  
+  `Id10176` and `Id10234` keep their WHO codes 99 (don't know) and 88 (refused) exempt. `Id10216_b`'s 99 is a cap, not a code, so it is checked.
+- **Fields where the unit comes from another answer.**
+  - Tobacco `Id10413_d` and `Id10414_d`: months or years, from `Id10413_a` and `Id10414_a`.
+  - The DORIS surgery unit `doris_surgery_when_unit`: the number comes first.
+  - The social-autopsy steps `sa13`–`sa19`: days only. Their hours and minutes are not checked, although up to 999 hours (41 days) can be entered. Accepted by the owner 2026-12-12.
+  - The unit questions `id10120_unit` and `id10161_unit` reject "years" when the deceased is under 1 year: "This is longer than the deceased has lived. For a child under 1 year, give the duration in days or months."
+- **Not covered:**
+  - neonate day fields (`Id10120_0`, `Id10148_a`, `Id10161_0`, `Id10167_a`, `Id10184_a`, `Id10274_a`, `Id10351`): WHO already bounds them by `ageInDaysNeonate`;
+  - hours fields (`Id10179`, `Id10196`, `Id10216_a`, at most 23): child and adult only, so never more than the age;
+  - `Id10179_1`: the owner's decision; it is bounded by `Id10176`;
+  - adult-only fields whose limit is under 12 years (`Id10190_a/b`, `Id10213_a/b`, `Id10303`): they cannot exceed an adult's age;
+  - pregnancy and labour lengths (`Id10309`, `Id10367`, `Id10332`, `Id10382`, `Id10106`): not part of the deceased's life after birth.
+- **ODK and Collect records differ in data only.** ODK records never carry `digitva_age_days_max`, and may hold durations that Collect would refuse. Collect records carry the calc as one more calculated value. No field changes meaning.
+- **Server.** The server composition (`whoOverrides: false`) carries the check. As with the other core checks, `derive_validation_errors` only records a disagreement (digitva-cal.2) and never refuses a submission. At submit (`app/services/web_intake/submission.py`, `build_final_payload`) a submission filled on a version the server served is judged by that version's stored rules (`_stored_rules(version)`). A submission from an unknown version, such as an older APK's bundled form, is judged by the current rules, so the server may record this check against it, but never refuses it. The composed definition version moves from `2026111301-7fb12ea9f6` to `2026111301-33f8055789`.
+- **ODK parity tests.** `tests/services/test_xlsform_service.py` and `tests/test_odk_doris_rows.py` compare each extension row with the web rule after removing this check (`tests/web_only_rules.py`). The social-autopsy steps and the DORIS surgery unit are the only extension fields it touches.
 
 ### Free-text place questions: address hints (owner decision 2026-10-24, `digitva-xrqv`)
 

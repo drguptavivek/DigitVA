@@ -3025,6 +3025,29 @@
       }
     },
     {
+      "ageGroup": "ALL",
+      "calculation": {
+        "source": "if(${ageInDays} >= 0, ${ageInDays} + 1, if(selected(${age_group}, 'neonate'), ${age_neonate_days}, if(selected(${age_group}, 'adult'), (${age_adult} + 1) * 365.25 - 1, if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'days'), ${age_child_days}, if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'months'), (${age_child_months} + 1) * 30.4375 - 1, if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'years'), (${age_child_years} + 1) * 365.25 - 1, ''))))))"
+      },
+      "constraintMessage": {},
+      "control": "calculated",
+      "dataType": "calculated",
+      "guidance": {},
+      "hint": {},
+      "label": {},
+      "name": "digitva_age_days_max",
+      "order": 616,
+      "readOnly": false,
+      "required": false,
+      "sectionPath": [
+        "consented",
+        "deceased_CRVS",
+        "info_on_deceased"
+      ],
+      "sourceRow": 0,
+      "sourceType": "calculate"
+    },
+    {
       "ageGroup": "N_C",
       "constraintMessage": {},
       "control": "note",
@@ -11029,7 +11052,24 @@
           "value": "ref"
         }
       ],
+      "constraint": {
+        "source": "not(selected(., 'years')) or not(${digitva_age_days_max} >= 0) or 365 <= ${digitva_age_days_max}"
+      },
       "constraintMessage": {},
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(., 'years')) or not(${digitva_age_days_max} >= 0) or 365 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "This is longer than the deceased has lived. For a child under 1 year, give the duration in days or months.",
+            "hi": "यह अवधि मृतक की उम्र से ज़्यादा है। 1 साल से कम उम्र के बच्चे के लिए अवधि दिनों या महीनों में दर्ज करें।",
+            "kn": "ಇದು ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚು. 1 ವರ್ಷಕ್ಕಿಂತ ಕಡಿಮೆ ವಯಸ್ಸಿನ ಮಗುವಿಗೆ, ಅವಧಿಯನ್ನು ದಿನಗಳಲ್ಲಿ ಅಥವಾ ತಿಂಗಳುಗಳಲ್ಲಿ ನಮೂದಿಸಿ.",
+            "mr": "हा कालावधी मृत व्यक्तीच्या वयापेक्षा जास्त आहे. 1 वर्षापेक्षा लहान बाळासाठी कालावधी दिवसांत किंवा महिन्यांत नोंदवा.",
+            "ta": "இது இறந்தவர் வாழ்ந்த காலத்தை விட அதிகம். 1 வயதுக்குக் குறைவான குழந்தைக்கு, காலத்தை நாட்களில் அல்லது மாதங்களில் உள்ளிடவும்."
+          }
+        }
+      ],
       "control": "singleChoice",
       "dataType": "string",
       "guidance": {
@@ -11064,6 +11104,9 @@
           "DK",
           "ref"
         ],
+        "constraint": {
+          "source": "not(selected(., 'years')) or not(${digitva_age_days_max} >= 0) or 365 <= ${digitva_age_days_max}"
+        },
         "constraintMessage": {},
         "dataType": "string",
         "required": true
@@ -11072,11 +11115,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and (.<= ${ageInMonthsByYear}  and .<=11)"
+        "source": "(.>=1 and (.<= ${ageInMonthsByYear}  and .<=11)) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 11 months, ask respondent to report time in years. Please check as well that the value entered is less than the age of the deceased."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -11100,7 +11157,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and (.<= ${ageInMonthsByYear}  and .<=11)"
+          "source": "(.>=1 and (.<= ${ageInMonthsByYear}  and .<=11)) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 11 months, ask respondent to report time in years. Please check as well that the value entered is less than the age of the deceased."
@@ -11112,11 +11169,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=${ageInYears2}"
+        "source": "(.>=1 and .<=${ageInYears2}) and (not(${digitva_age_days_max} >= 0) or . * 365 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Duration entered exceeds age at death."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 365 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -11140,7 +11211,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=${ageInYears2}"
+          "source": "(.>=1 and .<=${ageInYears2}) and (not(${digitva_age_days_max} >= 0) or . * 365 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Duration entered exceeds age at death."
@@ -11152,11 +11223,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in another unit."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -11182,7 +11267,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in another unit."
@@ -11475,11 +11560,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -11505,7 +11604,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months."
@@ -11517,11 +11616,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -11547,7 +11660,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
@@ -11944,11 +12057,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -11974,7 +12101,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months."
@@ -11986,11 +12113,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -12016,7 +12157,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
@@ -12486,7 +12627,24 @@
           "value": "ref"
         }
       ],
+      "constraint": {
+        "source": "not(selected(., 'years')) or not(${digitva_age_days_max} >= 0) or 365 <= ${digitva_age_days_max}"
+      },
       "constraintMessage": {},
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(., 'years')) or not(${digitva_age_days_max} >= 0) or 365 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "This is longer than the deceased has lived. For a child under 1 year, give the duration in days or months.",
+            "hi": "यह अवधि मृतक की उम्र से ज़्यादा है। 1 साल से कम उम्र के बच्चे के लिए अवधि दिनों या महीनों में दर्ज करें।",
+            "kn": "ಇದು ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚು. 1 ವರ್ಷಕ್ಕಿಂತ ಕಡಿಮೆ ವಯಸ್ಸಿನ ಮಗುವಿಗೆ, ಅವಧಿಯನ್ನು ದಿನಗಳಲ್ಲಿ ಅಥವಾ ತಿಂಗಳುಗಳಲ್ಲಿ ನಮೂದಿಸಿ.",
+            "mr": "हा कालावधी मृत व्यक्तीच्या वयापेक्षा जास्त आहे. 1 वर्षापेक्षा लहान बाळासाठी कालावधी दिवसांत किंवा महिन्यांत नोंदवा.",
+            "ta": "இது இறந்தவர் வாழ்ந்த காலத்தை விட அதிகம். 1 வயதுக்குக் குறைவான குழந்தைக்கு, காலத்தை நாட்களில் அல்லது மாதங்களில் உள்ளிடவும்."
+          }
+        }
+      ],
       "control": "singleChoice",
       "dataType": "string",
       "guidance": {
@@ -12522,6 +12680,9 @@
           "DK",
           "ref"
         ],
+        "constraint": {
+          "source": "not(selected(., 'years')) or not(${digitva_age_days_max} >= 0) or 365 <= ${digitva_age_days_max}"
+        },
         "constraintMessage": {},
         "dataType": "string",
         "required": false
@@ -12530,11 +12691,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in another unit."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -12561,7 +12736,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in another unit."
@@ -12573,11 +12748,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=11"
+        "source": "(.>=1 and .<=11) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 11 months, ask respondent to report time in years."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -12604,7 +12793,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=11"
+          "source": "(.>=1 and .<=11) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 11 months, ask respondent to report time in years."
@@ -12616,11 +12805,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=${ageInYears2}"
+        "source": "(.>=1 and .<=${ageInYears2}) and (not(${digitva_age_days_max} >= 0) or . * 365 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Duration entered exceeds age at death."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 365 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -12647,7 +12850,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=${ageInYears2}"
+          "source": "(.>=1 and .<=${ageInYears2}) and (not(${digitva_age_days_max} >= 0) or . * 365 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Duration entered exceeds age at death."
@@ -13078,11 +13281,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -13108,7 +13325,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months."
@@ -13120,11 +13337,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -13150,7 +13381,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
@@ -13598,11 +13829,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=99"
+        "source": "(.>=0 and .<=99) and (. = 88 or . = 99 or (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}))"
       },
       "constraintMessage": {
         "en": "Please enter a value between 0 and 99.  If response was greater than 98 days, confirm the response and enter 98."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": ". = 88 or . = 99 or (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {
@@ -13630,7 +13875,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=99"
+          "source": "(.>=0 and .<=99) and (. = 88 or . = 99 or (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}))"
         },
         "constraintMessage": {
           "en": "Please enter a value between 0 and 99.  If response was greater than 98 days, confirm the response and enter 98."
@@ -13939,11 +14184,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -13969,7 +14228,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months."
@@ -13981,11 +14240,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -14011,7 +14284,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
@@ -14215,11 +14488,25 @@
     {
       "ageGroup": "C",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -14245,7 +14532,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months."
@@ -14257,11 +14544,25 @@
     {
       "ageGroup": "C",
       "constraint": {
-        "source": ".>=0 and .<=60"
+        "source": "(.>=0 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -14287,7 +14588,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=60"
+          "source": "(.>=0 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response was greater than 60 months, confirm the response and enter 60."
@@ -15191,11 +15492,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=30"
+        "source": "(.>=1 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -15222,7 +15537,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=30"
+          "source": "(.>=1 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -15234,11 +15549,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -15265,7 +15594,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response is greater then 60, confirm the response and enter 60."
@@ -15553,11 +15882,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -15583,7 +15926,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -15595,11 +15938,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -15625,7 +15982,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response is greater then 60, confirm the response and enter 60."
@@ -15881,11 +16238,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -15911,7 +16282,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -15923,11 +16294,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -15953,7 +16338,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response is greater then 60, confirm the response and enter 60."
@@ -16207,11 +16592,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -16237,7 +16636,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -16249,11 +16648,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months. If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -16279,7 +16692,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months. If response is greater then 60, confirm the response and enter 60."
@@ -16765,11 +17178,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=99"
+        "source": "(.>=1 and .<=99) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 99 days. If response was greater than 99 days, confirm the response and enter 99."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -16795,7 +17222,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=99"
+          "source": "(.>=1 and .<=99) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 99 days. If response was greater than 99 days, confirm the response and enter 99."
@@ -17607,11 +18034,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -17637,7 +18078,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -17649,11 +18090,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -17679,7 +18134,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
@@ -17930,11 +18385,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=99"
+        "source": "(.>=0 and .<=99) and (. = 88 or . = 99 or (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}))"
       },
       "constraintMessage": {
         "en": "Please enter a value between 0 and 99.  If response was greater than 98 days, confirm the response and enter 98."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": ". = 88 or . = 99 or (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {
@@ -17962,7 +18431,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=99"
+          "source": "(.>=0 and .<=99) and (. = 88 or . = 99 or (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}))"
         },
         "constraintMessage": {
           "en": "Please enter a value between 0 and 99.  If response was greater than 98 days, confirm the response and enter 98."
@@ -18901,11 +19370,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -18931,7 +19414,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -18943,11 +19426,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -18973,7 +19470,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
@@ -19158,11 +19655,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -19188,7 +19699,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -19200,11 +19711,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -19230,7 +19755,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
@@ -20125,11 +20650,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -20155,7 +20694,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -20167,11 +20706,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -20197,7 +20750,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
@@ -20450,11 +21003,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -20480,7 +21047,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -20492,11 +21059,25 @@
     {
       "ageGroup": "C_A",
       "constraint": {
-        "source": ".>=1 and .<=60"
+        "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -20522,7 +21103,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=60"
+          "source": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Likely response is under 60 months.If response is greater then 60, confirm the response and enter 60."
@@ -21104,11 +21685,25 @@
     {
       "ageGroup": "C",
       "constraint": {
-        "source": ".>=0 and .<=30"
+        "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "If response was greater than 30 days, ask respondent to report time in months"
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -21134,7 +21729,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=0 and .<=30"
+          "source": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "If response was greater than 30 days, ask respondent to report time in months"
@@ -21146,11 +21741,25 @@
     {
       "ageGroup": "C",
       "constraint": {
-        "source": ".>=1 and .<=11"
+        "source": "(.>=1 and .<=11) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Enter a response between 1-11 months."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -21176,7 +21785,7 @@
       "sourceType": "integer",
       "validation": {
         "constraint": {
-          "source": ".>=1 and .<=11"
+          "source": "(.>=1 and .<=11) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Enter a response between 1-11 months."
@@ -27771,7 +28380,24 @@
     },
     {
       "ageGroup": "A",
+      "constraint": {
+        "source": "not(${digitva_age_days_max} >= 0) or . * if(selected(${Id10413_a}, 'years'), 365, 28) <= ${digitva_age_days_max}"
+      },
       "constraintMessage": {},
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * if(selected(${Id10413_a}, 'years'), 365, 28) <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -27794,6 +28420,9 @@
       "sourceRow": 461,
       "sourceType": "integer",
       "validation": {
+        "constraint": {
+          "source": "not(${digitva_age_days_max} >= 0) or . * if(selected(${Id10413_a}, 'years'), 365, 28) <= ${digitva_age_days_max}"
+        },
         "constraintMessage": {},
         "dataType": "number",
         "required": true
@@ -28029,7 +28658,24 @@
     },
     {
       "ageGroup": "A",
+      "constraint": {
+        "source": "not(${digitva_age_days_max} >= 0) or . * if(selected(${Id10414_a}, 'years'), 365, 28) <= ${digitva_age_days_max}"
+      },
       "constraintMessage": {},
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(${digitva_age_days_max} >= 0) or . * if(selected(${Id10414_a}, 'years'), 365, 28) <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "integer",
       "dataType": "number",
       "guidance": {},
@@ -28052,6 +28698,9 @@
       "sourceRow": 465,
       "sourceType": "integer",
       "validation": {
+        "constraint": {
+          "source": "not(${digitva_age_days_max} >= 0) or . * if(selected(${Id10414_a}, 'years'), 365, 28) <= ${digitva_age_days_max}"
+        },
         "constraintMessage": {},
         "dataType": "number",
         "required": true
@@ -29176,7 +29825,24 @@
           "value": "years"
         }
       ],
+      "constraint": {
+        "source": "string-length(${doris_surgery_when}) = 0 or not(${digitva_age_days_max} >= 0) or ${doris_surgery_when} * if(selected(., 'years'), 365, if(selected(., 'months'), 28, if(selected(., 'weeks'), 7, 1))) <= ${digitva_age_days_max}"
+      },
       "constraintMessage": {},
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "string-length(${doris_surgery_when}) = 0 or not(${digitva_age_days_max} >= 0) or ${doris_surgery_when} * if(selected(., 'years'), 365, if(selected(., 'months'), 28, if(selected(., 'weeks'), 7, 1))) <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "singleChoice",
       "dataType": "string",
       "guidance": {},
@@ -29251,6 +29917,9 @@
           "months",
           "years"
         ],
+        "constraint": {
+          "source": "string-length(${doris_surgery_when}) = 0 or not(${digitva_age_days_max} >= 0) or ${doris_surgery_when} * if(selected(., 'years'), 365, if(selected(., 'months'), 28, if(selected(., 'weeks'), 7, 1))) <= ${digitva_age_days_max}"
+        },
         "constraintMessage": {},
         "dataType": "string",
         "required": false
@@ -33448,24 +34117,25 @@
     {
       "ageGroup": "ALL",
       "constraint": {
-        "ast": {
-          "arguments": [
-            {
-              "type": "current"
-            },
-            {
-              "type": "literal",
-              "value": "^(?!0{1,3}$)\\d{1,3}$"
-            }
-          ],
-          "name": "regex",
-          "type": "call"
-        },
-        "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+        "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu13}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Kindly enter a valid 1 to 3 digit number."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(${sa_tu13}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "text",
       "dataType": "string",
       "extensions": [
@@ -33568,20 +34238,7 @@
       "sourceType": "digitva-extension",
       "validation": {
         "constraint": {
-          "ast": {
-            "arguments": [
-              {
-                "type": "current"
-              },
-              {
-                "type": "literal",
-                "value": "^(?!0{1,3}$)\\d{1,3}$"
-              }
-            ],
-            "name": "regex",
-            "type": "call"
-          },
-          "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+          "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu13}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Kindly enter a valid 1 to 3 digit number."
@@ -33660,24 +34317,25 @@
     {
       "ageGroup": "ALL",
       "constraint": {
-        "ast": {
-          "arguments": [
-            {
-              "type": "current"
-            },
-            {
-              "type": "literal",
-              "value": "^(?!0{1,3}$)\\d{1,3}$"
-            }
-          ],
-          "name": "regex",
-          "type": "call"
-        },
-        "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+        "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu14}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Kindly enter a valid 1 to 3 digit number."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(${sa_tu14}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "text",
       "dataType": "string",
       "extensions": [
@@ -33780,20 +34438,7 @@
       "sourceType": "digitva-extension",
       "validation": {
         "constraint": {
-          "ast": {
-            "arguments": [
-              {
-                "type": "current"
-              },
-              {
-                "type": "literal",
-                "value": "^(?!0{1,3}$)\\d{1,3}$"
-              }
-            ],
-            "name": "regex",
-            "type": "call"
-          },
-          "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+          "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu14}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Kindly enter a valid 1 to 3 digit number."
@@ -33872,24 +34517,25 @@
     {
       "ageGroup": "ALL",
       "constraint": {
-        "ast": {
-          "arguments": [
-            {
-              "type": "current"
-            },
-            {
-              "type": "literal",
-              "value": "^(?!0{1,3}$)\\d{1,3}$"
-            }
-          ],
-          "name": "regex",
-          "type": "call"
-        },
-        "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+        "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu15}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Kindly enter a valid 1 to 3 digit number."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(${sa_tu15}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "text",
       "dataType": "string",
       "extensions": [
@@ -33992,20 +34638,7 @@
       "sourceType": "digitva-extension",
       "validation": {
         "constraint": {
-          "ast": {
-            "arguments": [
-              {
-                "type": "current"
-              },
-              {
-                "type": "literal",
-                "value": "^(?!0{1,3}$)\\d{1,3}$"
-              }
-            ],
-            "name": "regex",
-            "type": "call"
-          },
-          "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+          "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu15}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Kindly enter a valid 1 to 3 digit number."
@@ -34084,24 +34717,25 @@
     {
       "ageGroup": "ALL",
       "constraint": {
-        "ast": {
-          "arguments": [
-            {
-              "type": "current"
-            },
-            {
-              "type": "literal",
-              "value": "^(?!0{1,3}$)\\d{1,3}$"
-            }
-          ],
-          "name": "regex",
-          "type": "call"
-        },
-        "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+        "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu16}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Kindly enter a valid 1 to 3 digit number."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(${sa_tu16}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "text",
       "dataType": "string",
       "extensions": [
@@ -34204,20 +34838,7 @@
       "sourceType": "digitva-extension",
       "validation": {
         "constraint": {
-          "ast": {
-            "arguments": [
-              {
-                "type": "current"
-              },
-              {
-                "type": "literal",
-                "value": "^(?!0{1,3}$)\\d{1,3}$"
-              }
-            ],
-            "name": "regex",
-            "type": "call"
-          },
-          "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+          "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu16}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Kindly enter a valid 1 to 3 digit number."
@@ -34296,24 +34917,25 @@
     {
       "ageGroup": "ALL",
       "constraint": {
-        "ast": {
-          "arguments": [
-            {
-              "type": "current"
-            },
-            {
-              "type": "literal",
-              "value": "^(?!0{1,3}$)\\d{1,3}$"
-            }
-          ],
-          "name": "regex",
-          "type": "call"
-        },
-        "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+        "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu17}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Kindly enter a valid 1 to 3 digit number."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(${sa_tu17}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "text",
       "dataType": "string",
       "extensions": [
@@ -34416,20 +35038,7 @@
       "sourceType": "digitva-extension",
       "validation": {
         "constraint": {
-          "ast": {
-            "arguments": [
-              {
-                "type": "current"
-              },
-              {
-                "type": "literal",
-                "value": "^(?!0{1,3}$)\\d{1,3}$"
-              }
-            ],
-            "name": "regex",
-            "type": "call"
-          },
-          "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+          "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu17}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Kindly enter a valid 1 to 3 digit number."
@@ -34508,24 +35117,25 @@
     {
       "ageGroup": "ALL",
       "constraint": {
-        "ast": {
-          "arguments": [
-            {
-              "type": "current"
-            },
-            {
-              "type": "literal",
-              "value": "^(?!0{1,3}$)\\d{1,3}$"
-            }
-          ],
-          "name": "regex",
-          "type": "call"
-        },
-        "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+        "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu18}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Kindly enter a valid 1 to 3 digit number."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(${sa_tu18}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "text",
       "dataType": "string",
       "extensions": [
@@ -34628,20 +35238,7 @@
       "sourceType": "digitva-extension",
       "validation": {
         "constraint": {
-          "ast": {
-            "arguments": [
-              {
-                "type": "current"
-              },
-              {
-                "type": "literal",
-                "value": "^(?!0{1,3}$)\\d{1,3}$"
-              }
-            ],
-            "name": "regex",
-            "type": "call"
-          },
-          "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+          "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu18}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Kindly enter a valid 1 to 3 digit number."
@@ -34722,24 +35319,25 @@
     {
       "ageGroup": "ALL",
       "constraint": {
-        "ast": {
-          "arguments": [
-            {
-              "type": "current"
-            },
-            {
-              "type": "literal",
-              "value": "^(?!0{1,3}$)\\d{1,3}$"
-            }
-          ],
-          "name": "regex",
-          "type": "call"
-        },
-        "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+        "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu19}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
       },
       "constraintMessage": {
         "en": "Kindly enter a valid 1 to 3 digit number."
       },
+      "constraintReasons": [
+        {
+          "constraint": {
+            "source": "not(selected(${sa_tu19}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}"
+          },
+          "message": {
+            "en": "The duration is longer than the deceased lived (it exceeds the age at death).",
+            "hi": "अवधि मृतक के जीवित रहने की अवधि से ज़्यादा है (यह मृत्यु के समय की आयु से अधिक है)।",
+            "kn": "ನಮೂದಿಸಿದ ಅವಧಿ ಮೃತರು ಬದುಕಿದ್ದ ಅವಧಿಗಿಂತ ಹೆಚ್ಚಾಗಿದೆ (ಸಾವಿನ ಸಮಯದ ವಯಸ್ಸನ್ನು ಮೀರಿದೆ).",
+            "mr": "कालावधी मृत व्यक्ती जगल्याच्या कालावधीपेक्षा जास्त आहे (तो मृत्यूच्या वेळच्या वयापेक्षा जास्त आहे).",
+            "ta": "காலஅளவு இறந்தவர் வாழ்ந்த காலத்தை விட அதிகமாக உள்ளது (இறக்கும் போது இருந்த வயதை விட அதிகம்)."
+          }
+        }
+      ],
       "control": "text",
       "dataType": "string",
       "extensions": [
@@ -34844,20 +35442,7 @@
       "sourceType": "digitva-extension",
       "validation": {
         "constraint": {
-          "ast": {
-            "arguments": [
-              {
-                "type": "current"
-              },
-              {
-                "type": "literal",
-                "value": "^(?!0{1,3}$)\\d{1,3}$"
-              }
-            ],
-            "name": "regex",
-            "type": "call"
-          },
-          "source": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')"
+          "source": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu19}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})"
         },
         "constraintMessage": {
           "en": "Kindly enter a valid 1 to 3 digit number."
@@ -34879,7 +35464,7 @@
         "en": "Address visited"
       },
       "name": "visit_address",
-      "order": 616,
+      "order": 617,
       "readOnly": false,
       "required": true,
       "sectionPath": [
@@ -34921,7 +35506,7 @@
         "en": "Date of the visit"
       },
       "name": "visit_date",
-      "order": 617,
+      "order": 618,
       "readOnly": false,
       "required": true,
       "sectionPath": [
@@ -34963,7 +35548,7 @@
         "en": "Remarks"
       },
       "name": "visit_remarks",
-      "order": 618,
+      "order": 619,
       "readOnly": false,
       "required": false,
       "sectionPath": [
@@ -35021,7 +35606,7 @@
       },
       "listName": "INTERVIEW_OUTCOME",
       "name": "interview_outcome",
-      "order": 619,
+      "order": 620,
       "readOnly": false,
       "required": false,
       "sectionPath": [
@@ -35506,7 +36091,7 @@
         "en": "Visit note"
       },
       "name": "digitva_visit_note",
-      "order": 615,
+      "order": 616,
       "relevant": {
         "ast": {
           "left": {
@@ -35598,7 +36183,7 @@
         "en": "Interview outcome"
       },
       "name": "digitva_outcome",
-      "order": 618,
+      "order": 619,
       "sourceRow": 0
     }
   ],
@@ -35610,5 +36195,5 @@
   },
   "sourceFile": "WHOVA2022_XLS_form_for_ODK_nov2026.xlsx",
   "title": "2022 WHO Verbal Autopsy instrument V2.0",
-  "version": "2026111301-7fb12ea9f6"
+  "version": "2026111301-33f8055789"
 }

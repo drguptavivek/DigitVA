@@ -791,6 +791,19 @@
       ]
     },
     {
+      "calculation": "if(${ageInDays} >= 0, ${ageInDays} + 1, if(selected(${age_group}, 'neonate'), ${age_neonate_days}, if(selected(${age_group}, 'adult'), (${age_adult} + 1) * 365.25 - 1, if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'days'), ${age_child_days}, if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'months'), (${age_child_months} + 1) * 30.4375 - 1, if(selected(${age_group}, 'child') and selected(${age_child_unit}, 'years'), (${age_child_years} + 1) * 365.25 - 1, ''))))))",
+      "constraint": null,
+      "control": "calculated",
+      "dataType": "calculated",
+      "name": "digitva_age_days_max",
+      "relevant": null,
+      "sectionPath": [
+        "consented",
+        "deceased_CRVS",
+        "info_on_deceased"
+      ]
+    },
+    {
       "calculation": null,
       "constraint": null,
       "control": "note",
@@ -2092,7 +2105,7 @@
     },
     {
       "calculation": null,
-      "constraint": null,
+      "constraint": "not(selected(., 'years')) or not(${digitva_age_days_max} >= 0) or 365 <= ${digitva_age_days_max}",
       "control": "singleChoice",
       "dataType": "string",
       "name": "id10120_unit",
@@ -2105,7 +2118,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and (.<= ${ageInMonthsByYear}  and .<=11)",
+      "constraint": "(.>=1 and (.<= ${ageInMonthsByYear}  and .<=11)) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10121",
@@ -2118,7 +2131,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=${ageInYears2}",
+      "constraint": "(.>=1 and .<=${ageInYears2}) and (not(${digitva_age_days_max} >= 0) or . * 365 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10122",
@@ -2131,7 +2144,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10120_1",
@@ -2208,7 +2221,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10148_b",
@@ -2221,7 +2234,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10148_c",
@@ -2312,7 +2325,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10154_a",
@@ -2325,7 +2338,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10154_b",
@@ -2430,7 +2443,7 @@
     },
     {
       "calculation": null,
-      "constraint": null,
+      "constraint": "not(selected(., 'years')) or not(${digitva_age_days_max} >= 0) or 365 <= ${digitva_age_days_max}",
       "control": "singleChoice",
       "dataType": "string",
       "name": "id10161_unit",
@@ -2444,7 +2457,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10161_1",
@@ -2458,7 +2471,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=11",
+      "constraint": "(.>=1 and .<=11) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10162",
@@ -2472,7 +2485,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=${ageInYears2}",
+      "constraint": "(.>=1 and .<=${ageInYears2}) and (not(${digitva_age_days_max} >= 0) or . * 365 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10163",
@@ -2578,7 +2591,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10167_b",
@@ -2591,7 +2604,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10167_c",
@@ -2695,7 +2708,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=99",
+      "constraint": "(.>=0 and .<=99) and (. = 88 or . = 99 or (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}))",
       "control": "integer",
       "dataType": "number",
       "name": "Id10176",
@@ -2776,7 +2789,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10182_a",
@@ -2789,7 +2802,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10182_b",
@@ -2854,7 +2867,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10184_b",
@@ -2867,7 +2880,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=60",
+      "constraint": "(.>=0 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10184_c",
@@ -3064,7 +3077,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=30",
+      "constraint": "(.>=1 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10197_a",
@@ -3078,7 +3091,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10198",
@@ -3145,7 +3158,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10201_a",
@@ -3158,7 +3171,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10202",
@@ -3223,7 +3236,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10205_a",
@@ -3236,7 +3249,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10206",
@@ -3301,7 +3314,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10209_a",
@@ -3314,7 +3327,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10209_b",
@@ -3444,7 +3457,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=99",
+      "constraint": "(.>=1 and .<=99) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10216_b",
@@ -3613,7 +3626,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10232_a",
@@ -3626,7 +3639,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10232_b",
@@ -3691,7 +3704,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=99",
+      "constraint": "(.>=0 and .<=99) and (. = 88 or . = 99 or (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max}))",
       "control": "integer",
       "dataType": "number",
       "name": "Id10234",
@@ -3873,7 +3886,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10248_a",
@@ -3886,7 +3899,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10248_b",
@@ -3938,7 +3951,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10250_a",
@@ -3951,7 +3964,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10250_b",
@@ -4133,7 +4146,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10262_a",
@@ -4146,7 +4159,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10262_b",
@@ -4211,7 +4224,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10266_a",
@@ -4224,7 +4237,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=60",
+      "constraint": "(.>=1 and .<=60) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10266_b",
@@ -4354,7 +4367,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=0 and .<=30",
+      "constraint": "(.>=0 and .<=30) and (not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10274_b",
@@ -4367,7 +4380,7 @@
     },
     {
       "calculation": null,
-      "constraint": ".>=1 and .<=11",
+      "constraint": "(.>=1 and .<=11) and (not(${digitva_age_days_max} >= 0) or . * 28 <= ${digitva_age_days_max})",
       "control": "integer",
       "dataType": "number",
       "name": "Id10274_c",
@@ -5660,7 +5673,7 @@
     },
     {
       "calculation": null,
-      "constraint": null,
+      "constraint": "not(${digitva_age_days_max} >= 0) or . * if(selected(${Id10413_a}, 'years'), 365, 28) <= ${digitva_age_days_max}",
       "control": "integer",
       "dataType": "number",
       "name": "Id10413_d",
@@ -5712,7 +5725,7 @@
     },
     {
       "calculation": null,
-      "constraint": null,
+      "constraint": "not(${digitva_age_days_max} >= 0) or . * if(selected(${Id10414_a}, 'years'), 365, 28) <= ${digitva_age_days_max}",
       "control": "integer",
       "dataType": "number",
       "name": "Id10414_d",
@@ -5918,7 +5931,7 @@
     },
     {
       "calculation": null,
-      "constraint": null,
+      "constraint": "string-length(${doris_surgery_when}) = 0 or not(${digitva_age_days_max} >= 0) or ${doris_surgery_when} * if(selected(., 'years'), 365, if(selected(., 'months'), 28, if(selected(., 'weeks'), 7, 1))) <= ${digitva_age_days_max}",
       "control": "singleChoice",
       "dataType": "string",
       "name": "doris_surgery_when_unit",
@@ -6952,7 +6965,7 @@
     },
     {
       "calculation": null,
-      "constraint": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')",
+      "constraint": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu13}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "text",
       "dataType": "string",
       "name": "sa13",
@@ -6978,7 +6991,7 @@
     },
     {
       "calculation": null,
-      "constraint": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')",
+      "constraint": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu14}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "text",
       "dataType": "string",
       "name": "sa14",
@@ -7004,7 +7017,7 @@
     },
     {
       "calculation": null,
-      "constraint": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')",
+      "constraint": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu15}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "text",
       "dataType": "string",
       "name": "sa15",
@@ -7030,7 +7043,7 @@
     },
     {
       "calculation": null,
-      "constraint": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')",
+      "constraint": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu16}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "text",
       "dataType": "string",
       "name": "sa16",
@@ -7056,7 +7069,7 @@
     },
     {
       "calculation": null,
-      "constraint": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')",
+      "constraint": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu17}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "text",
       "dataType": "string",
       "name": "sa17",
@@ -7082,7 +7095,7 @@
     },
     {
       "calculation": null,
-      "constraint": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')",
+      "constraint": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu18}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "text",
       "dataType": "string",
       "name": "sa18",
@@ -7108,7 +7121,7 @@
     },
     {
       "calculation": null,
-      "constraint": "regex(.,'^(?!0{1,3}$)\\d{1,3}$')",
+      "constraint": "(regex(.,'^(?!0{1,3}$)\\d{1,3}$')) and (not(selected(${sa_tu19}, 'days')) or not(${digitva_age_days_max} >= 0) or . <= ${digitva_age_days_max})",
       "control": "text",
       "dataType": "string",
       "name": "sa19",

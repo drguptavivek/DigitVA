@@ -46,6 +46,8 @@ VOLATILE_PAYLOAD_KEYS = frozenset(
         "ageInYears",
         "ageInYears2",
         "ageInYearsRemain",
+        # DigitVA's web-only age calc (digitva-x2qo), derived like the WHO ones.
+        "digitva_age_days_max",
         "finalAgeInYears",
         "isAdult",
         "isAdult1",

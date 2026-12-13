@@ -39,6 +39,7 @@ from app.services import organization_service as org
 from app.services import served_form_service
 from app.services import xlsform_service as xf
 from tests.base import BaseTestCase
+from tests.web_only_rules import without_web_only_age_check
 
 REPO = Path(__file__).resolve().parents[2]
 ND01 = REPO / "docs/kb/WHO_VA_2022_Docs/ND01_ICMRVA_WHOVA2022.xlsx"
@@ -307,6 +308,20 @@ class XlsFormContentTests(XlsFormBase):
         with patch.object(xf, "_deviations", return_value=deviations):
             self.assertEqual(xf._odk_messages(), {"Id10071": {"en": "PLAIN"}})
 
+    def test_the_duration_over_age_check_is_web_only(self):
+        # digitva-x2qo: DigitVA capture only. The web definition has the calc
+        # and the conjuncts; the generated ODK form has neither.
+        _form, data = self._build(self.FULL)
+        survey = _sheet(data, "survey")
+        rows = {r["name"]: r for r in survey if "name" in r}
+        web = {q["name"]: q for q in served_form_service.composed_definition()["questions"]}
+        self.assertIn("digitva_age_days_max", web)
+        self.assertIn("digitva_age_days_max", web["Id10148_c"]["constraint"]["source"])
+        self.assertIn("Id10148_c", rows)
+        self.assertEqual(rows["Id10148_c"]["constraint"], ".>=1 and .<=60")
+        self.assertNotIn("digitva_age_days_max", rows)
+        self.assertFalse([r for r in survey if any("digitva_age_days_max" in str(v) for v in r.values())])
+
     def test_id10304_follows_who_2026111301_in_odk_and_web(self):
         # digitva-lakv: WHO's November 2026 rule, adopted unchanged.
         new_rule = "selected(${Id10334},'yes') or selected(${Id10305},'yes')"
@@ -425,7 +440,8 @@ class XlsFormContentTests(XlsFormBase):
         for name in sorted(added & web.keys()):
             with self.subTest(question=name):
                 self.assertEqual(squash(rows[name].get("relevant")), squash(web[name].get("relevant", {}).get("source")))
-                self.assertEqual(squash(rows[name].get("constraint")), squash(web[name].get("constraint", {}).get("source")))
+                web_constraint = without_web_only_age_check(web[name].get("constraint", {}).get("source"))
+                self.assertEqual(squash(rows[name].get("constraint")), squash(web_constraint))
                 compared += 1
         self.assertGreaterEqual(compared, 60)  # social autopsy, documents, DORIS, consent mode
         # Every question an enabled conditional extension contributes is on the form.

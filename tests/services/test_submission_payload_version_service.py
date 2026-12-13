@@ -47,6 +47,22 @@ class SubmissionPayloadFingerprintTests(TestCase):
             canonical_payload_fingerprint(dict(answers, ReviewState="hasIssues")),
         )
 
+    def test_fingerprint_ignores_the_digitva_age_calc(self):
+        # digitva-x2qo: a derived calc like WHO's ageInDays; present, absent or
+        # recomputed, it is not a payload change.
+        answers = {"Id10120": "10", "ageInDays": 71}
+        with_calc = dict(answers, digitva_age_days_max=71)
+        self.assertIn("digitva_age_days_max", with_calc)
+        self.assertEqual(canonical_payload_fingerprint(answers), canonical_payload_fingerprint(with_calc))
+        self.assertEqual(
+            canonical_payload_fingerprint(with_calc),
+            canonical_payload_fingerprint(dict(answers, digitva_age_days_max=90.3125)),
+        )
+        self.assertNotEqual(
+            canonical_payload_fingerprint(with_calc),
+            canonical_payload_fingerprint(dict(with_calc, Id10120="11")),
+        )
+
     def test_fingerprint_keeps_real_interview_answer_changes(self):
         previous = {
             "Id10120": "10",

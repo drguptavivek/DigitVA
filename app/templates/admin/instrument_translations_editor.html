@@ -52,6 +52,18 @@
         <option value="all">All extensions</option>
         <option value="base">WHO base</option>
       </select>
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-file-pdf me-1"></i>PDF
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item small" href="/admin/api/instrument-translations/{{ instrument_code | urlencode }}/{{ locale | urlencode }}/pdf?version=published">Published PDF</a></li>
+          <li><a class="dropdown-item small" href="/admin/api/instrument-translations/{{ instrument_code | urlencode }}/{{ locale | urlencode }}/pdf?version=review">Awaiting Approval PDF</a></li>
+          <li><a class="dropdown-item small" href="/admin/api/instrument-translations/{{ instrument_code | urlencode }}/{{ locale | urlencode }}/pdf?version=review&amp;only_issues=1">Issues Only PDF</a></li>
+          <li><a class="dropdown-item small" href="/admin/api/instrument-translations/{{ instrument_code | urlencode }}/{{ locale | urlencode }}/pdf?version=published&amp;include_guidance=1">Published + Guidance PDF</a></li>
+        </ul>
+      </div>
       <div class="form-text small w-100">Blank strings and machine drafts awaiting acceptance need review.</div>
     </div>
   </div>

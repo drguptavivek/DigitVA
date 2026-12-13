@@ -165,6 +165,8 @@ PLAN: tuple[tuple[str, str], ...] = (
     ("map_training_participants", "user_id = :u"),
     ("map_project_members", "user_id = :u"),
     ("va_user_access_grants", "user_id = :u"),
+    # granted_by_user_id is SET NULL: an admin never runs as a demo account.
+    ("auth_translator_locales", "user_id = :u"),
     ("va_users", "user_id = :u"),
 )
 PURGED_TABLES = frozenset(table for table, _ in PLAN)
@@ -182,6 +184,8 @@ RETAINED_TABLES = {
     "map_training_cases": "training project only",
     "map_instrument_translations": "admin-edited translations",
     "map_instrument_translation_suggestions": "admin-edited translations",
+    "map_translation_reviews": "translator/admin revalidation ledger; reviewed_by_user_id is ON DELETE SET NULL",
+    "map_translation_proposals": "cached AI translation proposals; generated_by_user_id is ON DELETE SET NULL",
     "map_mentor_institute_org_unit": "admin configuration",
     "map_org_unit_va_presets": "admin configuration",
     "mas_consent_notice_versions": "admin configuration (notice approval)",

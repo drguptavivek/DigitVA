@@ -15,10 +15,19 @@ def ui_strings_group():
 @click.option("--locale", "locales", multiple=True, help="Limit to a locale; repeatable.")
 @click.option("--dry-run", is_flag=True, help="Count what would be created; call no provider.")
 @click.option("--limit", type=click.IntRange(min=1), default=None, help="At most N strings per locale.")
-def machine_translate(locales, dry_run, limit):
+@click.option("--provider", type=click.Choice(["azure", "vertex", "anthropic"]), default=None,
+              help="Machine provider for this run (default: MACHINE_TRANSLATION_PROVIDER).")
+@click.option("--model", default=None, help="Model override for this run (vertex or anthropic).")
+@click.option("--location", default=None, help="Vertex location for this run (default: VERTEX_LOCATION).")
+def machine_translate(locales, dry_run, limit, provider, model, location):
     """Create machine candidates for missing strings (never served until accepted)."""
     try:
-        status = job.run(locales or None, dry_run=dry_run, limit=limit)
+        job.azure.validate_overrides(provider, model, location)
+    except ValueError as exc:
+        raise click.UsageError(str(exc))
+    try:
+        status = job.run(locales or None, dry_run=dry_run, limit=limit, overrides={
+            "provider": provider, "model": model, "location": location})
     except UiStringError as exc:
         raise click.ClickException(str(exc))
     except job.azure.NotConfigured as exc:

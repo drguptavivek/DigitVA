@@ -8,7 +8,14 @@ hang off the ``admin`` blueprint
 
 API first (decided 2026-09-19): every route here returns JSON and the panel is
 a JavaScript client of them. The panel template receives no state through
-template context beyond the instrument code it defaults to.
+template context beyond the instrument code it defaults to and whether the
+viewer is an admin (which cards to show).
+
+Translators (owner 2026-12-12): a user allocated languages in
+``auth_translator_locales`` may read, edit, accept, export XLIFF and JSON for,
+approve and activate those languages only; deactivating, import, adding a
+language, machine drafts and the translator list stay admin only. Policy:
+docs/policy/translator-access.md.
 
 Plan: docs/planning/web-capture-project-configuration-plan.md (WP6).
 """
@@ -21,13 +28,28 @@ from flask import Response, jsonify, render_template, request
 from flask_login import current_user
 from werkzeug.utils import secure_filename
 
-from app import db
+from app import db, limiter
 from app.decorators import role_required
 from app.models.mas_instrument_locales import SOURCE_EDITED, SOURCE_IMPORTED
-from app.routes._json import _json_error
+from app.routes._json import _json_dict, _json_error
 from app.routes.admin import admin
 from app.services import instrument_translation_machine_job as machine_job
 from app.services import machine_translation_service as azure
+from app.services.authz.translators import (
+    TranslatorGrantError,
+    can_translate,
+    known_locale_codes,
+    list_translators,
+    set_translator_locales,
+    translator_locales,
+)
+from app.services.instrument_translation_pdf import (
+    PDF_ORIENTATIONS,
+    PDF_SECTIONS,
+    PDF_VERSIONS,
+    pdf_filename,
+    render_instrument_pdf,
+)
 from app.services.instrument_translation_service import (
     BASE_INSTRUMENT_CODE,
     MAX_STRING_PAGE_SIZE,
@@ -49,6 +71,9 @@ from app.services.instrument_translation_service import (
     update_string,
     xliff_filename,
 )
+from app.utils.va_permission.va_permission_01_abortwithflash import (
+    va_permission_abortwithflash,
+)
 
 log = logging.getLogger(__name__)
 
@@ -63,14 +88,26 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 _UPLOAD_CHUNK = 64 * 1024
 
 
-def _guard():
-    """Admin only, checked again in the body as the ICD-11 panel routes do."""
-    if not current_user.is_admin():
+def _guard(locale: str | None = None):
+    """Admin, or -- when *locale* is given -- a translator allocated it.
+
+    Checked in the body, as the ICD-11 panel routes do: a route open to
+    translators carries ``role_required("admin", "translator")``, which admits
+    any translator, so this is where the language is checked. Without *locale*
+    the route is admin only. Policy: docs/policy/translator-access.md.
+    """
+    if current_user.is_admin():
+        return None
+    if locale is None:
         return _json_error("Admin access required.", 403)
+    if not can_translate(current_user, locale):
+        return _json_error("You are not a translator for this language.", 403)
     return None
 
 
 def _instrument(raw: str | None) -> str:
+    if not isinstance(raw, str):
+        return BASE_INSTRUMENT_CODE
     return (raw or BASE_INSTRUMENT_CODE).strip().upper()
 
 
@@ -80,16 +117,18 @@ def _instrument(raw: str | None) -> str:
 
 
 @admin.get("/panels/instrument-translations")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_panel_instrument_translations():
+    """The panel; a translator gets it without the admin-only cards."""
     return render_template(
         "admin/panels/instrument_translations.html",
         instrument_code=_instrument(request.args.get("instrument_code")),
+        is_admin=current_user.is_admin(),
     )
 
 
 @admin.get("/instrument-translations/<instrument_code>/<locale>")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translations_editor(instrument_code, locale):
     """The per-question translation workspace (digitva-8go).
 
@@ -99,6 +138,8 @@ def admin_instrument_translations_editor(instrument_code, locale):
     the whole reason it is a page rather than the string list the old panel
     buried a click away.
     """
+    if not can_translate(current_user, locale):
+        va_permission_abortwithflash("You are not a translator for this language.", 403)
     return render_template(
         "admin/instrument_translations_editor.html",
         instrument_code=_instrument(instrument_code),
@@ -112,15 +153,17 @@ def admin_instrument_translations_editor(instrument_code, locale):
 
 
 @admin.get(f"{_API}/locales")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_locales():
-    if err := _guard():
-        return err
+    """Every locale for an admin; a translator's own languages only."""
     instrument_code = _instrument(request.args.get("instrument_code"))
     try:
         rows = locale_status(instrument_code)
     except InstrumentTranslationError as exc:
         return _json_error(str(exc), 400)
+    if not current_user.is_admin():
+        mine = translator_locales(current_user)
+        rows = [row for row in rows if row["locale_code"] in mine]
     return jsonify({"instrument_code": instrument_code, "locales": rows})
 
 
@@ -130,12 +173,14 @@ def admin_instrument_translation_add_locale():
     """Add a language as a draft, inactive locale and queue its machine drafts.
 
     Approval and activation stay manual (decided 2026-09-20). ``machine`` tells
-    the page what happened to drafting: queued, unsupported (Azure does not
+    the page what happened to drafting: queued, unsupported (the provider does not
     offer the language), not_configured or busy (a run is in progress).
     """
     if err := _guard():
         return err
-    payload = request.get_json(silent=True) or {}
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
     code, name = payload.get("locale"), payload.get("language_name")
     if not isinstance(code, str) or not isinstance(name, str):
         return _json_error("locale and language_name are required.", 400)
@@ -147,9 +192,9 @@ def admin_instrument_translation_add_locale():
         return _json_error(str(exc), 400)
     db.session.commit()
     code = code.strip()
-    if not machine_job.azure_code(code):
+    if not machine_job.provider_code(code):
         machine = "unsupported"
-    elif not azure.is_configured():
+    elif not azure.provider().is_configured():
         machine = "not_configured"
     elif machine_job.is_running():
         machine = "busy"
@@ -224,7 +269,7 @@ def admin_instrument_translation_import(instrument_code, locale):
 
 
 @admin.post(f"{_API}/<instrument_code>/<locale>/activate")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_activate(instrument_code, locale):
     return _set_active(instrument_code, locale, True)
 
@@ -236,7 +281,8 @@ def admin_instrument_translation_deactivate(instrument_code, locale):
 
 
 def _set_active(instrument_code, locale, active):
-    if err := _guard():
+    # Deactivation is admin only (owner 2026-12-12); activation is the translator's.
+    if err := _guard(locale if active else None):
         return err
     try:
         result = set_locale_active(
@@ -250,13 +296,16 @@ def _set_active(instrument_code, locale, active):
 
 
 @admin.post(f"{_API}/<instrument_code>/<locale>/lifecycle")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_lifecycle(instrument_code, locale):
     """Move a locale between draft, in_review and approved."""
-    if err := _guard():
+    if err := _guard(locale):
         return err
-    payload = request.get_json(silent=True) or {}
-    state = (payload.get("state") or "").strip()
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
+    raw_state = payload.get("state")
+    state = raw_state.strip() if isinstance(raw_state, str) else ""
     if not state:
         return _json_error("state is required.", 400)
     try:
@@ -276,9 +325,9 @@ def admin_instrument_translation_lifecycle(instrument_code, locale):
 
 
 @admin.get(f"{_API}/<instrument_code>/<locale>/strings")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_strings(instrument_code, locale):
-    if err := _guard():
+    if err := _guard(locale):
         return err
     try:
         page = int(request.args.get("page") or 1)
@@ -302,10 +351,10 @@ def admin_instrument_translation_strings(instrument_code, locale):
 
 
 @admin.get(f"{_API}/<instrument_code>/<locale>/questions")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_questions(instrument_code, locale):
     """One page of the questionnaire in form order, one row per question."""
-    if err := _guard():
+    if err := _guard(locale):
         return err
     try:
         page = int(request.args.get("page") or 1)
@@ -331,11 +380,13 @@ def admin_instrument_translation_questions(instrument_code, locale):
 
 
 @admin.put(f"{_API}/<instrument_code>/<locale>/strings")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_put_string(instrument_code, locale):
-    if err := _guard():
+    if err := _guard(locale):
         return err
-    payload = request.get_json(silent=True) or {}
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
     fields = {
         key: payload.get(key) for key in ("item_kind", "item_key", "field", "text")
     }
@@ -363,12 +414,14 @@ def admin_instrument_translation_put_string(instrument_code, locale):
 
 
 @admin.post(f"{_API}/<instrument_code>/<locale>/strings/accept")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_accept_string(instrument_code, locale):
     """Promote one machine-translated string to 'edited' without retyping it."""
-    if err := _guard():
+    if err := _guard(locale):
         return err
-    payload = request.get_json(silent=True) or {}
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
     fields = {key: payload.get(key) for key in ("item_kind", "item_key", "field")}
     for key, value in fields.items():
         if not isinstance(value, str) or not value.strip():
@@ -397,12 +450,12 @@ def admin_instrument_translation_accept_string(instrument_code, locale):
 @admin.get(f"{_API}/machine-translate")
 @role_required("admin")
 def admin_instrument_translation_machine_status():
-    """Whether Azure is configured, whether a run is going, and the last run."""
+    """Whether the machine provider is configured, whether a run is going, and the last run."""
     if err := _guard():
         return err
     return jsonify(
         {
-            "configured": azure.is_configured(),
+            "configured": azure.provider().is_configured(),
             "running": machine_job.is_running(),
             "last_run": machine_job.last_run(),
             "locales": machine_job.supported_locales(),
@@ -416,17 +469,26 @@ def admin_instrument_translation_machine_translate():
     """Queue the drafting job for every machine language or a chosen few."""
     if err := _guard():
         return err
-    chosen = (request.get_json(silent=True) or {}).get("locales") or []
-    supported = machine_job.supported_locales()
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
+    overrides = {k: payload[k] for k in ("provider", "model", "location") if payload.get(k) is not None}
+    try:
+        azure.validate_overrides(**overrides)
+    except ValueError as exc:
+        return _json_error(str(exc), 400)
+    chosen = payload.get("locales") or []
+    supported = machine_job.supported_locales(provider=overrides.get("provider"))
     if not isinstance(chosen, list) or any(c not in supported for c in chosen):
-        return _json_error("Choose set-up locales that Azure Translator supports.", 400)
-    if not azure.is_configured():
-        return _json_error("Azure Translator is not configured.", 409)
+        return _json_error("Choose set-up locales that the machine translation service supports.", 400)
+    prov = azure.provider(overrides.get("provider"))
+    if not prov.is_configured(overrides):
+        return _json_error(f"{prov.NAME} is not configured.", 409)
     if machine_job.is_running():
         return _json_error("A machine-translation run is already in progress.", 409)
     from app.tasks.instrument_translation_tasks import machine_translate_instrument
 
-    machine_translate_instrument.delay(chosen or None)
+    machine_translate_instrument.delay(chosen or None, **({"overrides": overrides} if overrides else {}))
     log.info(
         "instrument machine translation queued | by=%s | locales=%s",
         current_user.user_id, chosen or "all",
@@ -440,10 +502,10 @@ def admin_instrument_translation_machine_translate():
 
 
 @admin.get(f"{_API}/<instrument_code>/<locale>/xliff")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_export_xliff(instrument_code, locale):
     """One locale as an XLIFF 2.0 document, for a translator's CAT tool."""
-    if err := _guard():
+    if err := _guard(locale):
         return err
     try:
         document = export_xliff(instrument_code, locale)
@@ -455,6 +517,68 @@ def admin_instrument_translation_export_xliff(instrument_code, locale):
     response.headers["Content-Disposition"] = (
         f"attachment; filename={xliff_filename(instrument_code, locale)}"
     )
+    return response
+
+
+def _bool_arg(name: str, *, default: bool) -> bool:
+    raw = request.args.get(name)
+    if raw is None or raw == "":
+        return default
+    val = raw.strip().lower()
+    if val in ("1", "true", "yes"):
+        return True
+    if val in ("0", "false", "no"):
+        return False
+    raise InstrumentTranslationError(f"{name} must be 0 or 1.")
+
+
+@admin.get(f"{_API}/<instrument_code>/<locale>/pdf")
+@role_required("admin", "translator")
+@limiter.limit("12 per minute")
+def admin_instrument_translation_export_pdf(instrument_code, locale):
+    """Render one locale's questionnaire as a compact printable review PDF."""
+    if err := _guard(locale):
+        return err
+    version = (request.args.get("version") or "published").strip().lower()
+    orientation = (request.args.get("orientation") or "auto").strip().lower()
+    section = (request.args.get("section") or "all").strip().lower()
+    if version not in PDF_VERSIONS:
+        return _json_error(f"version must be one of {', '.join(PDF_VERSIONS)}.", 400)
+    if orientation not in PDF_ORIENTATIONS:
+        return _json_error(f"orientation must be one of {', '.join(PDF_ORIENTATIONS)}.", 400)
+    if section not in PDF_SECTIONS:
+        return _json_error(f"section must be one of {', '.join(PDF_SECTIONS)}.", 400)
+    try:
+        include_guidance = _bool_arg("include_guidance", default=False)
+        highlight_issues = _bool_arg("highlight_issues", default=True)
+        only_issues = _bool_arg("only_issues", default=False)
+    except InstrumentTranslationError as exc:
+        return _json_error(str(exc), 400)
+
+    try:
+        pdf_bytes, _summary = render_instrument_pdf(
+            instrument_code,
+            locale,
+            version=version,
+            include_guidance=include_guidance,
+            highlight_issues=highlight_issues,
+            only_issues=only_issues,
+            orientation=orientation,
+            section=section,
+            # Pending district-staff suggestions are admin-only (translator-access.md).
+            include_suggestions=current_user.is_admin(),
+        )
+    except InstrumentTranslationError as exc:
+        msg = str(exc)
+        status = 404 if msg.startswith("No ") and "translation exists" in msg else 400
+        return _json_error(msg, status)
+
+    response = Response(pdf_bytes, mimetype="application/pdf")
+    response.headers["Content-Disposition"] = (
+        f"attachment; filename={pdf_filename(instrument_code, locale, version)}"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -519,11 +643,55 @@ def admin_instrument_translation_import_xliff(instrument_code, locale):
 
 
 @admin.get(f"{_API}/<instrument_code>/<locale>/export")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_instrument_translation_export(instrument_code, locale):
-    if err := _guard():
+    if err := _guard(locale):
         return err
     try:
         return jsonify(export_translations(instrument_code, locale))
     except InstrumentTranslationError as exc:
         return _json_error(str(exc), 404)
+
+
+# ---------------------------------------------------------------------------
+# Translators (owner 2026-12-12, docs/policy/translator-access.md)
+# ---------------------------------------------------------------------------
+
+
+@admin.get("/api/translators")
+@role_required("admin")
+def admin_translators():
+    """One page of translators with their languages, and the grantable codes."""
+    if err := _guard():
+        return err
+    try:
+        page = int(request.args.get("page") or 1)
+        page_size = int(request.args.get("page_size") or 50)
+    except ValueError:
+        return _json_error("page and page_size must be whole numbers.", 400)
+    data = list_translators(page, page_size)
+    data["known_locales"] = sorted(known_locale_codes())
+    return jsonify(data)
+
+
+@admin.put("/api/translators")
+@role_required("admin")
+def admin_set_translator():
+    """Set a user's full translator language list; an empty list revokes all."""
+    if err := _guard():
+        return err
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
+    try:
+        result = set_translator_locales(
+            current_user,
+            payload.get("email"),
+            payload.get("locales"),
+            request_ip=request.remote_addr,
+        )
+    except TranslatorGrantError as exc:
+        db.session.rollback()
+        return _json_error(str(exc), 400)
+    db.session.commit()
+    return jsonify(result)

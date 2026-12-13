@@ -2,7 +2,9 @@
 
 Thin HTTP layer over ``app.services.ui_string_service``; every rule lives
 there. Admin only, as the questionnaire translations editor is (decided
-2026-10-12). Policy: docs/policy/ui-strings.md.
+2026-10-12), except that a translator allocated a language may edit, accept,
+revert, export and publish that language (never unpublish) (owner 2026-12-12,
+docs/policy/translator-access.md). Policy: docs/policy/ui-strings.md.
 
 The panel renders the table on the server, the Google Translate link included,
 so the page is complete without script. The script only sends the edit and
@@ -18,10 +20,12 @@ from flask_login import current_user
 
 from app import db
 from app.decorators import role_required
-from app.routes._json import _json_error
+from app.models.mas_ui_locale import MasUiLocale
+from app.routes._json import _json_dict, _json_error
 from app.routes.admin import admin
 from app.services import machine_translation_service as azure
 from app.services import ui_string_machine_job as machine_job
+from app.services.authz.translators import can_translate, translator_locales
 from app.services.ui_string_service import (
     FILTERS,
     MACHINE_LOCALES,
@@ -46,10 +50,19 @@ _PANEL = "/admin/panels/ui-strings"
 _DEFAULT_PAGE_SIZE = 50
 
 
-def _guard():
-    """Admin only, checked again in the body as the translations editor does."""
-    if not current_user.is_admin():
+def _guard(locale: str | None = None):
+    """Admin, or -- when *locale* is given -- a translator allocated it.
+
+    Checked in the body as the translations editor does: role_required admits
+    any translator, so the language is checked here. Without *locale* the
+    route is admin only.
+    """
+    if current_user.is_admin():
+        return None
+    if locale is None:
         return _json_error("Admin access required.", 403)
+    if not can_translate(current_user, locale):
+        return _json_error("You are not a translator for this language.", 403)
     return None
 
 
@@ -58,9 +71,12 @@ def _panel_url(locale: str, status: str, page: int) -> str:
 
 
 @admin.get("/panels/ui-strings")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_panel_ui_strings():
-    """The UI string table for one locale, one filter and one page."""
+    """The UI string table for one locale, one filter and one page.
+
+    A translator sees only their languages and none of the admin-only cards.
+    """
     locale = (request.args.get("locale") or "").strip()
     status = (request.args.get("status") or "all").strip()
     try:
@@ -69,6 +85,14 @@ def admin_panel_ui_strings():
         page = 1
     # No Expo export means no reference text: show the hint, not a locale list.
     available = reviewable_locales() if locales() else []
+    is_admin = current_user.is_admin()
+    ui_languages = ui_languages_for_admin()
+    if not is_admin:
+        mine = translator_locales(current_user)
+        if locale and locale not in mine:
+            return _json_error("You are not a translator for this language.", 403)
+        available = [code for code in available if code in mine]
+        ui_languages = [lang for lang in ui_languages if lang["locale"] in mine]
     if not locale and available:
         locale = available[0]
 
@@ -96,18 +120,19 @@ def admin_panel_ui_strings():
         last_page=last_page,
         panel_url=_panel_url,
         machine_locales=MACHINE_LOCALES,
-        mt_configured=azure.is_configured(),
+        mt_configured=azure.provider().is_configured(),
         mt_running=machine_job.is_running(),
         mt_last=machine_job.last_run(),
-        ui_languages=ui_languages_for_admin(),
+        ui_languages=ui_languages,
+        is_admin=is_admin,
     )
 
 
 @admin.get(f"{_API}/<locale>/export")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_ui_string_export(locale):
     """The bundled JSON with the corrections applied, as a download."""
-    if err := _guard():
+    if err := _guard(locale):
         return err
     try:
         body = export(locale)
@@ -127,37 +152,65 @@ def admin_ui_string_machine_translate():
     """Queue the machine-translation job for all allowed locales or a chosen few."""
     if err := _guard():
         return err
-    payload = request.get_json(silent=True) or {}
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
     chosen = payload.get("locales") or []
     if not isinstance(chosen, list) or any(c not in MACHINE_LOCALES for c in chosen):
         return _json_error("Choose locales from the machine-translation list.", 400)
-    if not azure.is_configured():
-        return _json_error("Azure Translator is not configured.", 409)
+    overrides = {k: payload[k] for k in ("provider", "model", "location") if payload.get(k) is not None}
+    try:
+        azure.validate_overrides(**overrides)
+    except ValueError as exc:
+        return _json_error(str(exc), 400)
+    prov = azure.provider(overrides.get("provider"))
+    if not prov.is_configured(overrides):
+        return _json_error(f"{prov.NAME} is not configured.", 409)
     if machine_job.is_running():
         return _json_error("A machine-translation run is already in progress.", 409)
     from app.tasks.ui_string_tasks import machine_translate_ui_strings
 
-    machine_translate_ui_strings.delay(chosen or None)
+    machine_translate_ui_strings.delay(chosen or None, **({"overrides": overrides} if overrides else {}))
     log.info("ui string machine translation queued | by=%s | locales=%s", current_user.user_id, chosen or "all")
     return jsonify({"queued": True}), 202
 
 
 @admin.put("/api/ui-languages/<locale>")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_ui_language_put(locale):
     """Add or change a UI language: native name, BCP 47 tag, direction, published.
 
-    No ``published`` in the body keeps the language's current state.
+    No ``published`` in the body keeps the language's current state. A
+    translator may only publish a language of theirs that already
+    exists: the stored name, tag and direction are kept whatever the body says.
     """
-    if err := _guard():
+    clean_locale = (locale or "").strip()
+    if err := _guard(clean_locale):
         return err
-    payload = request.get_json(silent=True) or {}
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
+    fields = (payload.get("native_name"), payload.get("bcp47_tag"), payload.get("direction"))
+    if not current_user.is_admin():
+        row = db.session.get(MasUiLocale, clean_locale)
+        if row is None:
+            return _json_error("Only an admin can add a UI language.", 403)
+        if payload.get("published") is not True:
+            # Unpublishing is a deactivation: admin only (owner 2026-12-12).
+            return _json_error("A translator may only publish a language.", 403)
+        fields = (row.native_name, row.bcp47_tag, row.direction)
+    else:
+        existing_row = db.session.get(MasUiLocale, clean_locale)
+        if existing_row is not None:
+            fields = (
+                payload.get("native_name") if payload.get("native_name") is not None else existing_row.native_name,
+                payload.get("bcp47_tag") if payload.get("bcp47_tag") is not None else existing_row.bcp47_tag,
+                payload.get("direction") if payload.get("direction") is not None else existing_row.direction,
+            )
     try:
         result = set_ui_language(
-            locale,
-            payload.get("native_name"),
-            payload.get("bcp47_tag"),
-            payload.get("direction"),
+            clean_locale,
+            *fields,
             payload.get("published"),
             current_user.user_id,
         )
@@ -172,12 +225,15 @@ def admin_ui_language_put(locale):
 
 
 @admin.post(f"{_API}/<locale>/accept")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_ui_string_accept(locale):
     """Accept one machine candidate as it is, so it starts being served."""
-    if err := _guard():
+    if err := _guard(locale):
         return err
-    key = (request.get_json(silent=True) or {}).get("key")
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
+    key = payload.get("key")
     if not isinstance(key, str) or not key:
         return _json_error("key is required.", 400)
     try:
@@ -190,11 +246,13 @@ def admin_ui_string_accept(locale):
 
 
 @admin.put(f"{_API}/<locale>/<path:string_key>")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_ui_string_put(locale, string_key):
-    if err := _guard():
+    if err := _guard(locale):
         return err
-    payload = request.get_json(silent=True) or {}
+    payload, err = _json_dict(request)
+    if err is not None:
+        return err
     text = payload.get("text")
     if not isinstance(text, str) or not text.strip():
         return _json_error("text is required.", 400)
@@ -211,9 +269,9 @@ def admin_ui_string_put(locale, string_key):
 
 
 @admin.delete(f"{_API}/<locale>/<path:string_key>")
-@role_required("admin")
+@role_required("admin", "translator")
 def admin_ui_string_delete(locale, string_key):
-    if err := _guard():
+    if err := _guard(locale):
         return err
     try:
         result = revert(locale, string_key, current_user.user_id)

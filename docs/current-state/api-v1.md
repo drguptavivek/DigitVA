@@ -3,7 +3,7 @@ title: API v1 Reference
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-11
+last_updated: 2026-12-13
 ---
 
 # API v1 Reference
@@ -190,7 +190,7 @@ The pages beside them (not JSON): `/public-demo/cases`, `/public-demo/cases/<va_
 | Call | Notes |
 |---|---|
 | `GET /app/android/latest` | Public (no credential, no user data), 30/min per IP, `Cache-Control: public, max-age=300`. 200 `{version, version_code, tag, asset, url, sha256}` for the APK `/download/android` serves, read from its file name (`digitva-collect-<major>.<minor>.<patch>-<abi>.apk`) so there is no second pin; `url` is the absolute `/download/android` of this server, `sha256` is hashed from the file. `version_code` is the base `major*10000 + minor*100 + patch`; the installed per-ABI code is `base*10 + ABI` (`armeabi-v7a` 1, `arm64-v8a` 2). 404 `no_release` when no APK is pinned. |
-| `GET /me/access` | The whole access body, below. Sets `X-CSRFToken` for a cookie request. |
+| `GET /me/access` | The whole access body, below, including `translator_locales` (language codes the user translates, `[]` for others; policy translator-access.md). Sets `X-CSRFToken` for a cookie request. |
 | `GET /me/activity` | The caller's own personal activity counts (overall and per-project), below. Either credential. 120/min. |
 | `GET /me/home` | The Home page's one block per role the caller holds, counts only, below. 120/min. |
 | `GET /me/notifications?after=<id>` | The caller's own notifications, below. Either credential. 120/min. |
@@ -1568,6 +1568,7 @@ projects open only through explicit grants, owner 2026-11-23).
 {
   "user": {"user_id": "...", "name": "...", "landing_page": "coder", "coding_languages": ["en"]},
   "is_admin": false,
+  "translator_locales": [],
   "account": {
     "privileged": true,
     "pii_visible": true,
@@ -1631,6 +1632,8 @@ site or unit.
   `training_demo_service.me_summary`, `access_summary_service._training`.
 - `is_admin`: the global admin grant. Admin gets no implicit project:
   `projects` lists only projects where the user holds an explicit grant.
+- `translator_locales`: sorted list of language codes allocated to the caller in
+  `auth_translator_locales` (`[]` for others; policy `translator-access.md`).
 - `roles`: the roles whose screen gates the user opens, sorted:
   `role_flags(user, virtual=False)`, so derived roles are included (an
   In-charge, `site_pi` at a unit, and a `project_pi` on a tree project also

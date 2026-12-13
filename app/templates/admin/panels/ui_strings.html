@@ -4,7 +4,10 @@
   The table is rendered here, Google Translate link included; the script only
   sends the edit and revert calls to /admin/api/ui-strings/... and reloads this
   panel. The English column is the reference and is never edited here.
-  Policy: docs/policy/ui-strings.md.
+  Policy: docs/policy/ui-strings.md. A translator (docs/policy/
+  translator-access.md) sees only their languages, may publish them (never
+  unpublish) and export their JSON, and gets no machine-translation card or
+  language form.
 #}
 <div id="panel-ui-strings">
 
@@ -12,6 +15,10 @@
     <h5 class="mb-0">
       <i class="fa-solid fa-spell-check me-2 text-secondary"></i>UI Strings
     </h5>
+    <a class="btn btn-sm btn-primary"
+       href="/admin/translator-workbench{% if locale %}/{{ locale|urlencode }}?track=app_screens{% endif %}">
+      <i class="fa-solid fa-pen-ruler me-1"></i>Open in Translator Workbench
+    </a>
   </div>
 
   <div class="alert alert-light border small py-2">
@@ -27,12 +34,13 @@
 
   <div id="uis-alert" class="alert d-none small py-2"></div>
 
+  {% if is_admin %}
   <div class="card card-body small py-2 mb-3" id="uis-mt">
     <strong>Machine translation</strong>
     {% if not mt_configured %}
       <span class="text-muted">Not configured: set AZURE_TRANSLATOR_KEY and AZURE_TRANSLATOR_REGION.</span>
     {% else %}
-      <span class="text-muted">Drafts the missing strings with Azure Translator. Drafts are not shown
+      <span class="text-muted">Drafts the missing strings with the machine translation service (Azure Translator or Google Vertex AI). Drafts are not shown
         to anyone until you accept them.</span>
       <div class="d-flex gap-2 flex-wrap align-items-center mt-2">
         {% for code in machine_locales %}
@@ -55,6 +63,7 @@
       </div>
     {% endif %}
   </div>
+  {% endif %}
 
   <div class="card card-body small py-2 mb-3" id="uis-languages">
     <strong>UI languages</strong>
@@ -69,14 +78,15 @@
         <tr>
           <td><code>{{ lang.locale }}</code></td><td>{{ lang.native_name }}</td><td>{{ lang.bcp47_tag }}</td>
           <td>{{ lang.direction }}</td><td>{{ 'yes' if lang.published else 'no' }}</td>
-          <td><button type="button" class="btn btn-sm btn-outline-primary uis-lang-toggle"
-                      data-lang="{{ lang|tojson|forceescape }}">{{ 'Unpublish' if lang.published else 'Publish' }}</button></td>
+          <td>{% if is_admin or not lang.published %}<button type="button" class="btn btn-sm btn-outline-primary uis-lang-toggle"
+                      data-lang="{{ lang|tojson|forceescape }}">{{ 'Unpublish' if lang.published else 'Publish' }}</button>{% endif %}</td>
         </tr>
         {% else %}
         <tr><td colspan="6" class="text-muted">No UI language added yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
+    {% if is_admin %}
     <div class="row g-2 align-items-end">
       <div class="col-sm-2"><label class="form-label small mb-1" for="uis-lang-code">Code</label>
         <input class="form-control form-control-sm" id="uis-lang-code" maxlength="3" placeholder="pa"></div>
@@ -89,6 +99,7 @@
       <div class="col-sm-3"><button type="button" class="btn btn-sm btn-outline-primary" id="uis-lang-save">Add or update</button>
         <div class="form-text">A new language starts unpublished; an existing one keeps its state.</div></div>
     </div>
+    {% endif %}
   </div>
 
   {% if not locales %}

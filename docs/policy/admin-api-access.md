@@ -3,7 +3,7 @@ title: Admin API Access Policy
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-06
+last_updated: 2026-12-12
 ---
 
 # Admin API Access Policy
@@ -42,6 +42,8 @@ The admin API may be used by:
 
 - `admin`
 - `project_pi`
+- a translator, only the instrument-translation and UI-string routes for their
+  own languages ([Translator Access](translator-access.md), owner 2026-12-12)
 
 No other role may call `/admin/api` routes.
 

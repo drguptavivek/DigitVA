@@ -3,7 +3,7 @@ title: Current State Index
 doc_type: index
 status: active
 owner: engineering
-last_updated: 2026-12-03
+last_updated: 2026-12-13
 ---
 
 # Current State Index
@@ -37,6 +37,7 @@ Read these documents in this order:
     - [Backup And Restore](backup.md): application dumps, retention and restore commands
     - [Immutable Backup And Recovery](immutable-backup-recovery.md): regional replication, locked archives and release recovery
 11. [Data Manager Dashboard](data-manager-dashboard.md)
+    - [Translations](translations.md): questionnaire and UI translation sources, review and sign-off, Translator Workbench (`/admin/translator-workbench`), printable review PDFs, multi-provider machine drafts (Azure, Vertex, Anthropic) and AI proposals (OpenAI), snapshot merge scripts, 4-stage blinded linguistic validation, site corrections and staging history
 12. [Submission Analytics Materialized View](submission-analytics.md)
     - [AI Analytics Questions](ai-analytics-questions.md): natural-language questions over the per-request `ai_cube`, built-in reports, question catalog, suggestions search and the Typesense container
 13. [COD Bucket Reporting](cod-bucket-reporting.md)

@@ -32,7 +32,7 @@
           <span class="admin-nav-label">Projects</span>
         </a>
 
-        <a class="nav-link admin-nav-link rounded px-2 py-1"
+        <a class="nav-link admin-nav-link pi-link d-none rounded px-2 py-1"
            href="#"
            title="Organization"
            data-panel="/admin/panels/organization"
@@ -43,7 +43,7 @@
           <span class="admin-nav-label">Organization</span>
         </a>
 
-        <a class="nav-link admin-nav-link rounded px-2 py-1"
+        <a class="nav-link admin-nav-link pi-link d-none rounded px-2 py-1"
            href="#"
            title="Access Grants"
            data-panel="/admin/panels/access-grants"
@@ -54,7 +54,7 @@
           <span class="admin-nav-label">Access Grants</span>
         </a>
 
-        <a class="nav-link admin-nav-link rounded px-2 py-1"
+        <a class="nav-link admin-nav-link pi-link d-none rounded px-2 py-1"
            href="#"
            title="Project Sites"
            data-panel="/admin/panels/project-sites"
@@ -216,7 +216,14 @@
           <span class="admin-nav-label">VA Definitions</span>
         </a>
 
-        <a class="nav-link admin-nav-link admin-only d-none rounded px-2 py-1"
+        <a class="nav-link admin-nav-link translation-link d-none rounded px-2 py-1 fw-semibold"
+           href="/admin/translator-workbench"
+           title="Translator Workbench">
+          <i class="fa-solid fa-pen-ruler admin-nav-icon"></i>
+          <span class="admin-nav-label">Translator Workbench</span>
+        </a>
+
+        <a class="nav-link admin-nav-link translation-link d-none rounded px-2 py-1"
            href="#"
            title="Instrument Translations"
            data-panel="/admin/panels/instrument-translations"
@@ -227,7 +234,7 @@
           <span class="admin-nav-label">Instrument Translations</span>
         </a>
 
-        <a class="nav-link admin-nav-link admin-only d-none rounded px-2 py-1"
+        <a class="nav-link admin-nav-link translation-link d-none rounded px-2 py-1"
            href="#"
            title="UI Strings"
            data-panel="/admin/panels/ui-strings"
@@ -440,11 +447,18 @@
         if (newToken) window._adminCsrf = newToken;
       });
 
-      if (adminState.user.is_admin) {
-        document.querySelectorAll('.admin-only').forEach(function (el) {
-          el.classList.remove('d-none');
-        });
+      // Each link class opens for the users its panels serve: admin-only for
+      // admins, pi-link for everyone the console admitted except a
+      // translator-only user, translation-link for admins and translators
+      // (docs/policy/translator-access.md).
+      var isTranslator = (adminState.user.translator_locales || []).length > 0;
+      var isPi = (adminState.user.project_pi_projects || []).length > 0 || !isTranslator;
+      function reveal(selector) {
+        document.querySelectorAll(selector).forEach(function (el) { el.classList.remove('d-none'); });
       }
+      if (adminState.user.is_admin) reveal('.admin-only');
+      if (adminState.user.is_admin || isPi) reveal('.pi-link');
+      if (adminState.user.is_admin || isTranslator) reveal('.translation-link');
 
       // Restore active panel from URL
       var urlPanel = new URLSearchParams(window.location.search).get('panel');
@@ -460,7 +474,8 @@
           return;
         }
       } else {
-        var defaultPanel = adminState.user.is_admin ? '/admin/panels/projects' : '/admin/panels/organization';
+        var defaultPanel = adminState.user.is_admin ? '/admin/panels/projects'
+          : isPi ? '/admin/panels/organization' : '/admin/panels/instrument-translations';
         var defaultLink = document.querySelector('.admin-nav-link[data-panel="' + defaultPanel + '"]');
         if (defaultLink) { defaultLink.click(); return; }
       }

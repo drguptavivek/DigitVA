@@ -3,7 +3,7 @@ title: CLI Reference
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 ---
 
 # CLI Reference
@@ -164,9 +164,17 @@ docker compose exec minerva_app_service uv run flask instrument-translations dea
 docker compose exec minerva_app_service uv run flask instrument-translations fix-label-codes [WHO_2022_VA] [--locale hi]   # dry run: lists mismatches
 docker compose exec minerva_app_service uv run flask instrument-translations fix-label-codes --apply --backup /path/new-backup.json
 docker compose exec minerva_app_service uv run flask instrument-translations fix-label-codes --restore /path/backup.json
-docker compose exec minerva_app_service uv run flask instrument-translations apply-corrections WHO_2022_VA <corrections.json> [--apply --actor <email-or-id>]   # dry run by default; writes only where the stored text still equals db_now; --actor (required with --apply) is recorded as the editor
+docker compose exec minerva_app_service uv run flask instrument-translations apply-corrections WHO_2022_VA <corrections.json> [--apply --actor <email-or-id>]   # dry run by default; writes only where the stored text still equals db_now; --actor (required with --apply) is recorded as the editor  # --actor must be an active administrator
+docker compose exec minerva_app_service uv run flask instrument-translations merge-rows WHO_2022_VA resource/instrument_translations_staging_human_extension_rows_2026_12_12.json [--apply --actor <email|id>] [--accept-human] [--locale hi]...   # merges snapshot files (header or per-row locale/source); dry run by default; human (imported/edited) beats machine, a stored human row is never overwritten, no locale or item is created; a human row is applied only with --accept-human AND when its file's header has a non-empty string taken_from (e.g. "staging"), else it is counted per locale as skipped_human_unconfirmed ("needs taken_from in the file and --accept-human"; the dry run shows what --accept-human would apply); machine rows need neither; --actor (user id or email) is required with --apply and becomes updated_by of every row written; one INFO log line per touched locale (counts, file base names, actor id, mode; no text); prints counts per locale and the first 20 conflicts (a conflict is an incoming human text that differs from a stored human text; an incoming machine row against stored human text is counted kept_human, not listed); re-runs report "already"; one commit at the end; locale versions bumped once each, only when a row was written  # --actor must be an active administrator
+docker compose exec minerva_app_service uv run flask instrument-translations export-rows WHO_2022_VA /tmp/rows.json [--locale hi]... [--source machine|human|all] [--extensions-only] [--taken-from dev]   # writes the same snapshot format with header taken_from (1-40 letters, digits, space, dash, underscore; so merge-rows --accept-human can read it), sorted (locale, kind, key, field); questionnaire text only
 docker compose exec minerva_app_service uv run flask instrument-translations export WHO_2022_VA hi [--output hi.json]
 docker compose exec minerva_app_service uv run flask instrument-translations export-xliff WHO_2022_VA hi [--output hi.xlf]
+docker compose exec minerva_app_service uv run flask instrument-translations export-pdf WHO_2022_VA [hi] [--version published|review|both] [--out FILE | --out-dir DIR] [--all-locales] [--include-guidance] [--only-issues] [--no-highlight] [--orientation auto|portrait|landscape] [--section all|who|social_autopsy|digitva_layers]
+docker compose exec minerva_app_service uv run flask instrument-translations batch-proposals-submit WHO_2022_VA hi [--provider openai|anthropic] [--scope instrument|ui_screens|all] [--model gpt-6.2-sol] [--model-key KEY] [--out-dir output/batch_proposals] [--force] [--dry-run]
+docker compose exec minerva_app_service uv run flask instrument-translations batch-proposals-import <batch_id> [--manifest PATH] [--out-dir output/batch_proposals] [--actor <email>]
+docker compose exec minerva_app_service uv run flask instrument-translations cli-proposals-export WHO_2022_VA ta [--cli codex|claude|agy] [--scope instrument|ui_screens|all] [--model ...] [--model-key KEY] [--chunk-items 25] [--chunk-chars 3500] [--force] [--out-dir output/cli_proposals]
+python3 scripts/run-cli-proposals.py output/cli_proposals/WHO_2022_VA_ta_codex_gpt_pack.json [--limit N] [--timeout 180] [--reasoning-effort low] [--dry-run]   # runs on host against local CLI runner
+docker compose exec minerva_app_service uv run flask instrument-translations cli-proposals-import output/cli_proposals/WHO_2022_VA_ta_codex_gpt_pack.json [--results PATH] [--actor <email>]
 docker compose exec minerva_app_service uv run flask instrument-translations import-xliff WHO_2022_VA hi hi.xlf [--as imported|edited] [--acknowledge-demotion]
 ```
 
@@ -263,11 +271,20 @@ this migration created) and an administrator reviews and approves it.
 ## `ui-strings` — Expo UI strings
 
 ```bash
-docker compose exec minerva_app_service uv run flask ui-strings machine-translate [--locale hi]... [--dry-run] [--limit N]
+docker compose exec minerva_app_service uv run flask ui-strings machine-translate [--locale hi]... [--dry-run] [--limit N] [--provider azure|vertex|anthropic] [--model NAME] [--location REGION]
 ```
 
 Drafts the missing Expo UI strings as `source='machine'` candidates through Azure
-Translator (needs `AZURE_TRANSLATOR_KEY` and `AZURE_TRANSLATOR_REGION`).
+Translator (needs `AZURE_TRANSLATOR_KEY` and `AZURE_TRANSLATOR_REGION`), through
+Google Vertex AI (`--provider vertex` or `MACHINE_TRANSLATION_PROVIDER=vertex`,
+needs `VERTEX_PROJECT`, `VERTEX_LOCATION` and Application Default Credentials), or
+through Anthropic Claude (`--provider anthropic` or
+`MACHINE_TRANSLATION_PROVIDER=anthropic`, needs `ANTHROPIC_API_KEY` and optional
+`ANTHROPIC_TRANSLATION_MODEL`). `--provider`, `--model` (`^[A-Za-z0-9._-]{1,64}$`)
+and `--location` (`^[a-z0-9-]{1,32}$`, e.g. `global`) override the config for
+that run only (passed to the job as a settings dict; the app config is never
+written); `--model` applies to `vertex` or `anthropic` (refused for `azure`),
+and `--location` applies only to `vertex` (refused for `azure` and `anthropic`).
 Insert-only, never served until accepted. `--dry-run` counts and calls no
 provider. Policy: `docs/policy/ui-strings.md`.
 
@@ -294,13 +311,20 @@ store, locale and source. Policy: `docs/policy/ui-strings.md`.
 ## `instrument-translations machine-translate`
 
 ```bash
-docker compose exec minerva_app_service uv run flask instrument-translations machine-translate [--locale hi]... [--dry-run] [--limit N]
+docker compose exec minerva_app_service uv run flask instrument-translations machine-translate [--locale hi]... [--dry-run] [--limit N] [--provider azure|vertex|anthropic] [--model NAME] [--location REGION]
 ```
 
 Drafts the questionnaire strings a language has no translation or pending
 suggestion for, as `source='machine'` rows (needs `AZURE_TRANSLATOR_KEY` and
-`AZURE_TRANSLATOR_REGION`). Insert-only, never served until accepted or edited.
-`--dry-run` counts and calls no provider. Policy:
+`AZURE_TRANSLATOR_REGION`; with `--provider vertex` or
+`MACHINE_TRANSLATION_PROVIDER=vertex`, `VERTEX_PROJECT`, `VERTEX_LOCATION` and
+Application Default Credentials; with `--provider anthropic` or
+`MACHINE_TRANSLATION_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` and optional
+`ANTHROPIC_TRANSLATION_MODEL`; Vertex and Anthropic translate each string with its
+group, question, sibling options, bounded glossary, and human parent-question
+wording as context). Insert-only, never served until accepted or edited.
+`--dry-run` counts and calls no provider. `--provider`, `--model` and `--location` override the
+config for that run only, as for `ui-strings machine-translate` (`--model` applies to `vertex` or `anthropic`; `--location` is `vertex`-only). Policy:
 `docs/policy/va-form-project-configuration.md`.
 
 ## `icd11` — ICD-11 MMS master data

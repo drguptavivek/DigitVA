@@ -2395,5 +2395,6 @@
   "queueReleasedCoding": "Coding case released.",
   "queueReleasedReview": "Review case released. Step 1 is kept; NQA and Social Autopsy are cleared.",
   "dateSelect": "Select date",
-  "dateNotSet": "Not set"
+  "dateNotSet": "Not set",
+  "navTranslations": "Translations"
 }

@@ -160,12 +160,18 @@ ENV DIGITVA_PLUS_ANDROID_APK_TAG=$PLUS_ANDROID_APK_TAG
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
 # libfontconfig1 (with libfreetype6): shared libraries smartva-rs links.
+# WeasyPrint (questionnaire review PDFs): Pango, HarfBuzz, FFI, MIME info, and
+# Noto fonts for Latin, Indic (Devanagari, Tamil, Kannada, Malayalam, Oriya,
+# Bengali, Gujarati, Telugu), and Arabic scripts.
 # PostgreSQL 18 client from PGDG: pg_dump refuses a server newer than itself,
 # and the split production database runs 18 (it still dumps the bundled 17).
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends postgresql-common sox libsox-fmt-all libfontconfig1 && \
+    apt-get install -y --no-install-recommends postgresql-common sox libsox-fmt-all libfontconfig1 \
+    libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 libffi8 shared-mime-info \
+    fontconfig fonts-noto-core fonts-noto-ui-core fonts-noto-mono && \
     /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && \
     apt-get install -y --no-install-recommends postgresql-client-18 && \
+    fc-cache -f && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

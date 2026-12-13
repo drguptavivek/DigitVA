@@ -3,7 +3,7 @@ title: VA Form Project Configuration Policy (extensions, languages, geography)
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-12-10
+last_updated: 2026-12-13
 ---
 
 # VA Form Project Configuration Policy
@@ -657,13 +657,20 @@ namespace, `srcLang` or `trgLang` is not the one asked for.
 
 CLI: `flask instrument-translations export-xliff` / `import-xliff`. Admin:
 `GET`/`POST /admin/api/instrument-translations/<instrument_code>/<locale>/xliff`,
-admin-only, CSRF on the upload, 5 MB cap.
+admin-only, CSRF on the upload, 5 MB cap. The export (`GET`) is also open to a
+translator for their own language ([Translator Access](translator-access.md)).
 
 ### Approval before activation (decided 2026-09-20)
 
 **A locale must not be served to interviewers unless a human has approved it,
 and that approval must be recorded.** `mas_instrument_locales.lifecycle_state`
 moves through three states:
+
+*Amended 2026-12-12:* a translator allocated the language may approve it, move
+it between `draft`/`in_review`/`approved`, and activate it, with no separate admin
+sign-off (deactivating an active locale remains admin only); the approval records
+the translator in `approved_by_user_id`. See
+[Translator Access](translator-access.md).
 
 *Amended 2026-09-21 (`digitva-mxn`):* an `in_review` locale may be served in
 the web form **only with its English shown beside every string**, and the
@@ -850,6 +857,21 @@ strings a language lacks to be drafted by Azure Translator, then review them.
 - **Resumable:** drafts are committed after each request, so a language that
   fails part-way keeps what it drafted (counts `created` plus `errors=1` and the
   message) and a rerun drafts only what is still missing.
+
+### Machine providers for questionnaire drafts (decided 2026-12-12)
+
+Drafting may use Google Vertex AI (`MACHINE_TRANSLATION_PROVIDER=vertex` or
+`--provider vertex`) or Anthropic Claude (`MACHINE_TRANSLATION_PROVIDER=anthropic`
+or `--provider anthropic`) instead of Azure Translator. Both context-capable
+providers receive context with each string: the group, the question's own
+English wording (plus existing human-translated parent question wording when
+available), bounded glossary entries, and, for an answer option, the questions
+that use its list and the sibling options, so a word is translated in its sense
+(a household "head"). Azure stays the default and cannot use context. Same rules
+for all three: English text and English context (plus static human-translated
+parent labels) only, never user data; drafts are `source='machine'`, insert
+only, never served until accepted; medical terms need a clinician-translator
+check. See "Machine providers" in `docs/policy/ui-strings.md`.
 
 ### Carrying translations across servers (decided 2026-10-24, `digitva-3b65`)
 

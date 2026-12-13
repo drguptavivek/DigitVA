@@ -8,11 +8,16 @@
   2026-09-20); exports the serving JSON. Editing a locale's strings happens on
   its own page (digitva-8go), reached from the "Edit" link on its row.
 
+  A translator (docs/policy/translator-access.md) gets this panel with only
+  their languages listed and without the admin-only cards and row actions;
+  the server refuses those calls to them whatever this page shows.
+
   A JavaScript client of /admin/api/instrument-translations/... — every value
   below the instrument code comes from those endpoints, never from template
   context (API first, decided 2026-09-19).
 #}
-<div id="panel-instrument-translations" data-instrument-code="{{ instrument_code }}">
+<div id="panel-instrument-translations" data-instrument-code="{{ instrument_code }}"
+     data-is-admin="{{ '1' if is_admin else '0' }}">
 
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h5 class="mb-0">
@@ -20,11 +25,14 @@
       <span class="text-muted small ms-2">{{ instrument_code }}</span>
       <span class="badge bg-danger ms-2 d-none" data-pending-badge aria-label="pending suggestions"></span>
     </h5>
+    <a class="btn btn-sm btn-primary" href="/admin/translator-workbench?instrument_code={{ instrument_code | urlencode }}">
+      <i class="fa-solid fa-pen-ruler me-1"></i>Open Translator Workbench
+    </a>
   </div>
 
   <div class="alert alert-light border small py-2">
-    A language is served to the browser form once an administrator
-    <strong>approves</strong> it and then <strong>activates</strong> it
+    A language is served to the browser form once an administrator or its
+    translator <strong>approves</strong> it and then <strong>activates</strong> it
     (decided 2026-09-20: activation is refused until a human has approved the
     locale) &mdash; coverage is shown for context but gates neither approval
     nor activation; whatever is translated is served, and English is the
@@ -38,6 +46,7 @@
   {# Locale table — filled by JS #}
   <div id="itr-locales-wrap"></div>
 
+  {% if is_admin %}
   {# Add a language (digitva-9lsd): created as a draft, inactive locale #}
   <div class="card mb-4">
     <div class="card-body">
@@ -60,8 +69,8 @@
       <div class="form-text small">
         The language code the questionnaire uses (two or three lowercase letters,
         optionally a region). It is created as a draft and inactive; approval and
-        activation stay manual. Machine drafting is queued at once when Azure
-        supports the language.
+        activation stay manual. Machine drafting is queued at once when the machine
+        translation service supports the language.
       </div>
     </div>
   </div>
@@ -108,7 +117,7 @@
       <h6 class="card-title mb-2">Machine drafts</h6>
       <p class="small text-muted mb-2">
         Drafts the questionnaire strings a language has no translation or pending
-        suggestion for, with Azure Translator. A draft is marked
+        suggestion for, with the machine translation service (Azure Translator or Google Vertex AI). A draft is marked
         <strong>Machine draft</strong> and is not shown to anyone until you accept
         or edit it.
         <strong>Machine drafts of medical terms must be checked by a clinician-translator before accepting.</strong>
@@ -142,6 +151,34 @@
     </div>
   </div>
 
+  {# Translators (owner 2026-12-12, docs/policy/translator-access.md) #}
+  <div class="card mb-4" id="itr-translators">
+    <div class="card-body">
+      <h6 class="card-title mb-2">Translators</h6>
+      <p class="small text-muted mb-3">
+        A translator may edit, accept, export as XLIFF and JSON (and
+        questionnaire PDFs), approve and activate their languages, here and on
+        the UI Strings page, and nothing else. One list serves both pages.
+        Saving replaces the user's languages; saving none removes them all.
+      </p>
+      <div class="row g-2 align-items-end">
+        <div class="col-sm-4">
+          <label class="form-label small mb-1" for="itr-tr-email">User email</label>
+          <input type="email" class="form-control form-control-sm" id="itr-tr-email" maxlength="254">
+        </div>
+        <div class="col-sm-4">
+          <label class="form-label small mb-1" for="itr-tr-locales">Languages (Ctrl or Cmd to pick several)</label>
+          <select multiple class="form-select form-select-sm" id="itr-tr-locales" size="4"></select>
+        </div>
+        <div class="col-sm-4">
+          <button class="btn btn-sm btn-primary" id="itr-tr-save">Save languages</button>
+        </div>
+      </div>
+      <div id="itr-tr-list" class="small mt-3"></div>
+    </div>
+  </div>
+  {% endif %}
+
 </div>
 
 <script>
@@ -151,6 +188,7 @@
   var ROOT = document.getElementById('panel-instrument-translations');
   var INSTRUMENT = ROOT.getAttribute('data-instrument-code');
   var API = '/admin/api/instrument-translations';
+  var IS_ADMIN = ROOT.getAttribute('data-is-admin') === '1';
 
   function csrf() { return window._adminCsrf || ''; }
 
@@ -266,13 +304,17 @@
       if (!l.is_base) {
         var approved = l.lifecycle_state === 'approved';
         var activateBtn = l.is_active
-          ? '<button class="btn btn-sm py-0 px-2 btn-outline-danger itr-toggle-btn"'
-            + ' data-locale="' + esc(l.locale_code) + '" data-active="1">Deactivate</button>'
+          ? (!IS_ADMIN ? '' : '<button class="btn btn-sm py-0 px-2 btn-outline-danger itr-toggle-btn"'
+            + ' data-locale="' + esc(l.locale_code) + '" data-active="1">Deactivate</button>')
           : '<button class="btn btn-sm py-0 px-2 btn-outline-success itr-toggle-btn"'
             + ' data-locale="' + esc(l.locale_code) + '" data-active="0"'
             + (approved ? '' : ' disabled title="Approve this locale before activating it."')
             + '>Activate</button>';
+        // Deactivate and XLIFF import stay admin only (translator-access.md).
         actions = activateBtn
+          + ' <a class="btn btn-sm py-0 px-2 btn-primary"'
+          + ' href="/admin/translator-workbench/' + encodeURIComponent(l.locale_code)
+          + '?instrument_code=' + encodeURIComponent(INSTRUMENT) + '">Workbench</a>'
           + ' <a class="btn btn-sm py-0 px-2 btn-outline-primary"'
           + ' href="/admin/instrument-translations/' + encodeURIComponent(INSTRUMENT) + '/'
           + encodeURIComponent(l.locale_code) + '">Edit</a>'
@@ -282,8 +324,23 @@
           + ' <a class="btn btn-sm py-0 px-2 btn-outline-secondary"'
           + ' href="' + API + '/' + encodeURIComponent(INSTRUMENT) + '/'
           + encodeURIComponent(l.locale_code) + '/xliff">XLIFF</a>'
-          + ' <button class="btn btn-sm py-0 px-2 btn-outline-primary itr-xliff-btn"'
-          + ' data-locale="' + esc(l.locale_code) + '">Import XLIFF</button>';
+          + ' <div class="btn-group btn-group-sm d-inline-block">'
+          + '<button type="button" class="btn btn-sm py-0 px-2 btn-outline-secondary dropdown-toggle"'
+          + ' data-bs-toggle="dropdown" data-bs-popper-config=\'{"strategy":"fixed"}\' aria-expanded="false">PDF</button>'
+          + '<ul class="dropdown-menu dropdown-menu-end">'
+          + '<li><a class="dropdown-item small" href="' + API + '/' + encodeURIComponent(INSTRUMENT) + '/'
+          + encodeURIComponent(l.locale_code) + '/pdf?version=published">Published PDF</a></li>'
+          + '<li><a class="dropdown-item small" href="' + API + '/' + encodeURIComponent(INSTRUMENT) + '/'
+          + encodeURIComponent(l.locale_code) + '/pdf?version=review">Awaiting Approval PDF</a></li>'
+          + '<li><a class="dropdown-item small" href="' + API + '/' + encodeURIComponent(INSTRUMENT) + '/'
+          + encodeURIComponent(l.locale_code) + '/pdf?version=review&amp;only_issues=1">Issues Only PDF</a></li>'
+          + '<li><a class="dropdown-item small" href="' + API + '/' + encodeURIComponent(INSTRUMENT) + '/'
+          + encodeURIComponent(l.locale_code) + '/pdf?version=published&amp;include_guidance=1">Published + Guidance PDF</a></li>'
+          + '</ul></div>'
+          + (IS_ADMIN
+            ? ' <button class="btn btn-sm py-0 px-2 btn-outline-primary itr-xliff-btn"'
+              + ' data-locale="' + esc(l.locale_code) + '">Import XLIFF</button>'
+            : '');
       } else {
         actions = '<span class="text-muted small">base locale</span>';
       }
@@ -382,7 +439,8 @@
 
   // ── import ────────────────────────────────────────────────────────────────
 
-  document.getElementById('itr-import-btn').addEventListener('click', function () {
+  // The admin-only cards are not rendered for a translator: bind only for admins.
+  if (IS_ADMIN) document.getElementById('itr-import-btn').addEventListener('click', function () {
     alertBox();
     var out = document.getElementById('itr-import-result');
     out.innerHTML = '';
@@ -453,7 +511,7 @@
 
   var _xliffLocale = null;
 
-  document.getElementById('itr-xliff-file').addEventListener('change', function () {
+  if (IS_ADMIN) document.getElementById('itr-xliff-file').addEventListener('change', function () {
     alertBox();
     var out = document.getElementById('itr-xliff-result');
     out.innerHTML = '';
@@ -516,7 +574,7 @@
       return;
     }
     if (!s.locales.length) {
-      body.innerHTML = '<span class="text-muted">No set-up language is supported by Azure Translator. Add one above.</span>';
+      body.innerHTML = '<span class="text-muted">No set-up language is supported by the machine translation service. Add one above.</span>';
       return;
     }
     var html = '<div class="d-flex gap-2 flex-wrap align-items-center">';
@@ -549,7 +607,7 @@
     });
   }
 
-  document.getElementById('itr-mt-body').addEventListener('click', function (evt) {
+  if (IS_ADMIN) document.getElementById('itr-mt-body').addEventListener('click', function (evt) {
     if (evt.target.id !== 'itr-mt-run') return;
     var chosen = Array.prototype.map.call(
       document.querySelectorAll('.itr-mt-locale:checked'), function (el) { return el.value; });
@@ -564,7 +622,7 @@
 
   // ── add a language (digitva-9lsd) ─────────────────────────────────────────
 
-  document.getElementById('itr-add-btn').addEventListener('click', function () {
+  if (IS_ADMIN) document.getElementById('itr-add-btn').addEventListener('click', function () {
     var code = document.getElementById('itr-add-code').value.trim();
     var name = document.getElementById('itr-add-name').value.trim();
     alertBox();
@@ -575,7 +633,7 @@
       var note = {
         queued: 'Machine drafting was queued; reload in a few minutes. Machine drafts of medical terms must be checked by a clinician-translator before accepting.',
         unsupported: 'Machine drafting is not available for this language. Translate it by hand or with XLIFF.',
-        not_configured: 'Azure Translator is not configured, so nothing was drafted.',
+        not_configured: 'The machine translation service is not configured, so nothing was drafted.',
         busy: 'A machine-translation run is in progress; draft this language from its editor page afterwards.',
       }[res.data.machine] || '';
       alertBox('success', 'Added ' + code + ' as a draft, inactive language. ' + note);
@@ -586,10 +644,94 @@
     }).catch(function () { alertBox('danger', 'Network error.'); });
   });
 
+  // ── translators (admin only; docs/policy/translator-access.md) ────────────
+
+  var _trPage = 1;
+
+  function loadTranslators(page) {
+    _trPage = page || _trPage;
+    apiJson('/admin/api/translators?page=' + _trPage).then(function (res) {
+      if (!res.ok) { alertBox('danger', res.data.error || 'Failed to load translators.'); return; }
+      renderTranslators(res.data);
+    }).catch(function () { alertBox('danger', 'Network error.'); });
+  }
+
+  function renderTranslators(d) {
+    var select = document.getElementById('itr-tr-locales');
+    var chosen = Array.prototype.map.call(select.selectedOptions, function (o) { return o.value; });
+    select.innerHTML = (d.known_locales || []).map(function (code) {
+      return '<option value="' + esc(code) + '"' + (chosen.indexOf(code) > -1 ? ' selected' : '')
+        + '>' + esc(code) + '</option>';
+    }).join('');
+    var rows = (d.translators || []).map(function (t) {
+      return '<tr><td>' + esc(t.email) + '</td><td>' + esc(t.name) + '</td>'
+        + '<td>' + t.locales.map(esc).join(', ') + '</td>'
+        + '<td class="text-end">'
+        + '<button class="btn btn-sm py-0 px-2 btn-outline-primary itr-tr-edit" data-email="' + esc(t.email)
+        + '" data-locales="' + esc(t.locales.join(',')) + '">Edit</button> '
+        + '<button class="btn btn-sm py-0 px-2 btn-outline-danger itr-tr-remove" data-email="'
+        + esc(t.email) + '">Remove</button></td></tr>';
+    }).join('');
+    var last = Math.max(1, Math.ceil(d.total / d.page_size));
+    var pager = last > 1
+      ? '<div class="d-flex gap-2 align-items-center">'
+        + '<button class="btn btn-sm btn-outline-secondary itr-tr-page" data-page="' + (d.page - 1) + '"'
+        + (d.page <= 1 ? ' disabled' : '') + '>Previous</button>'
+        + '<span class="text-muted">Page ' + d.page + ' of ' + last + '</span>'
+        + '<button class="btn btn-sm btn-outline-secondary itr-tr-page" data-page="' + (d.page + 1) + '"'
+        + (d.page >= last ? ' disabled' : '') + '>Next</button></div>'
+      : '';
+    document.getElementById('itr-tr-list').innerHTML = rows
+      ? '<table class="table table-sm align-middle mb-2"><thead><tr><th>Email</th><th>Name</th>'
+        + '<th>Languages</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' + pager
+      : '<span class="text-muted">No translator yet.</span>';
+  }
+
+  function saveTranslator(email, locales) {
+    alertBox();
+    apiJson('/admin/api/translators', 'PUT', { email: email, locales: locales }).then(function (res) {
+      if (!res.ok) { alertBox('danger', res.data.error || 'The languages were not saved.'); return; }
+      alertBox('success', res.data.locales.length
+        ? 'Saved: ' + res.data.email + ' translates ' + res.data.locales.join(', ') + '.'
+        : 'Removed every language from ' + res.data.email + '.');
+      loadTranslators();
+    }).catch(function () { alertBox('danger', 'Network error.'); });
+  }
+
+  if (IS_ADMIN) {
+    document.getElementById('itr-tr-save').addEventListener('click', function () {
+      var select = document.getElementById('itr-tr-locales');
+      saveTranslator(
+        document.getElementById('itr-tr-email').value.trim(),
+        Array.prototype.map.call(select.selectedOptions, function (o) { return o.value; })
+      );
+    });
+    document.getElementById('itr-tr-list').addEventListener('click', function (evt) {
+      var target = evt.target;
+      if (target.classList.contains('itr-tr-page')) {
+        loadTranslators(Number(target.getAttribute('data-page')));
+      } else if (target.classList.contains('itr-tr-edit')) {
+        document.getElementById('itr-tr-email').value = target.getAttribute('data-email');
+        var codes = target.getAttribute('data-locales').split(',');
+        Array.prototype.forEach.call(document.getElementById('itr-tr-locales').options, function (o) {
+          o.selected = codes.indexOf(o.value) > -1;
+        });
+      } else if (target.classList.contains('itr-tr-remove')) {
+        var email = target.getAttribute('data-email');
+        window.confirmDialog('Remove every language from ' + email + '?').then(function (ok) {
+          if (ok) saveTranslator(email, []);
+        });
+      }
+    });
+  }
+
   // ── init ──────────────────────────────────────────────────────────────────
 
   loadLocales();
-  loadMachine();
+  if (IS_ADMIN) {
+    loadMachine();
+    loadTranslators(1);
+  }
 
 }());
 </script>

@@ -1,0 +1,258 @@
+{% extends "va_frontpages/va_base.html" %}
+{% block title %}Translator Workbench — DigitVA{% endblock %}
+{% block content %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<div id="twh-root" data-instrument-code="{{ instrument_code }}" data-is-admin="{{ '1' if is_admin else '0' }}">
+
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h4 class="mb-0">
+        <i class="fa-solid fa-pen-ruler me-2 text-primary"></i>Translator Workbench
+      </h4>
+      <div class="text-muted small">
+        Question-by-question revalidation across WHO 2022 VA, Social Autopsy, DigitVA Layers, and App Screens.
+      </div>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+      <a class="btn btn-sm btn-outline-secondary"
+         href="/admin/?panel={{ '/admin/panels/instrument-translations' | urlencode }}">
+        <i class="fa-solid fa-sliders me-1"></i>{{ 'Full Admin Console' if is_admin else 'Exports & Language Panels' }}
+      </a>
+    </div>
+  </div>
+
+  <div id="twh-alert" class="alert d-none small py-2"></div>
+
+  <div id="twh-cards" class="row g-3">
+    <div class="col-12 text-center text-muted py-5">
+      <i class="fa-solid fa-spinner fa-spin me-2"></i>Loading assigned languages…
+    </div>
+  </div>
+
+</div>
+
+<style>
+  .twh-card { transition: box-shadow .15s ease; }
+  .twh-card:hover { box-shadow: 0 .25rem .75rem rgba(15, 23, 42, .08); }
+  .twh-track-row { font-size: .82rem; border-top: 1px solid var(--bs-border-color-translucent); padding-top: .4rem; margin-top: .4rem; }
+  .twh-progress { height: .5rem; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+
+  var ROOT = document.getElementById('twh-root');
+  var INSTRUMENT = ROOT.getAttribute('data-instrument-code') || 'WHO_2022_VA';
+  var IS_ADMIN = ROOT.getAttribute('data-is-admin') === '1';
+
+  function csrf() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.content : '';
+  }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function alertBox(kind, msg) {
+    var el = document.getElementById('twh-alert');
+    if (!msg) { el.className = 'alert d-none small py-2'; el.textContent = ''; return; }
+    el.className = 'alert alert-' + kind + ' small py-2';
+    el.textContent = msg;
+  }
+
+  function apiJson(url, method, body) {
+    var headers = { 'X-CSRFToken': csrf() };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    return fetch(url, {
+      method: method || 'GET',
+      credentials: 'same-origin',
+      headers: headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
+    });
+  }
+
+  function wbUrl(locale, ref) {
+    var base = '/admin/translator-workbench/' + encodeURIComponent(locale)
+      + '?instrument_code=' + encodeURIComponent(INSTRUMENT);
+    if (ref && ref.track) base += '&track=' + encodeURIComponent(ref.track);
+    if (ref && ref.item_key) base += '&item=' + encodeURIComponent(ref.item_key);
+    return base;
+  }
+
+  function lifecycleBadgeHtml(inst) {
+    if (!inst) return '<span class="badge text-bg-light border">UI strings only</span>';
+    var state = inst.lifecycle_state || 'draft';
+    var cls = state === 'approved' ? 'success' : (state === 'in_review' ? 'info' : 'secondary');
+    var label = state === 'approved' ? 'Approved' : (state === 'in_review' ? 'In review' : 'Draft');
+    var active = inst.is_active ? ' <span class="badge text-bg-primary">Active</span>' : '';
+    return '<span class="badge text-bg-' + cls + '">' + label + '</span>' + active;
+  }
+
+  function renderCards(data) {
+    var wrap = document.getElementById('twh-cards');
+    var locales = data.locales || [];
+    if (!locales.length) {
+      wrap.innerHTML =
+        '<div class="col-12"><div class="alert alert-light border py-4 text-center">'
+        + '<div class="fw-semibold mb-1">No translator languages assigned yet</div>'
+        + '<div class="text-muted small">Ask an administrator to assign your account a language in Instrument Translations.</div>'
+        + '</div></div>';
+      return;
+    }
+
+    var trackOrder = ['who', 'social_autopsy', 'digitva_layers', 'app_screens'];
+    wrap.innerHTML = locales.map(function (loc) {
+      var o = loc.overall || {};
+      var total = o.total || 0;
+      var reviewed = o.reviewed || 0;
+      var pct = total ? Math.round((reviewed / total) * 100) : 0;
+      var inst = loc.instrument;
+      var ui = loc.ui_language;
+
+      var tracksHtml = trackOrder.filter(function (tk) { return loc.tracks && loc.tracks[tk]; }).map(function (tk) {
+        var t = loc.tracks[tk];
+        var tUrl = wbUrl(loc.locale_code, t.next_pending || { track: tk });
+        return '<div class="twh-track-row d-flex justify-content-between align-items-center gap-2">'
+          + '<a class="text-decoration-none fw-medium" href="' + esc(tUrl) + '">' + esc(t.title) + '</a>'
+          + '<span class="text-muted text-nowrap">'
+          + '<strong class="text-success">' + t.reviewed + '</strong>/' + t.total
+          + (t.pending ? ' · <span class="text-primary">' + t.pending + ' pending</span>' : '')
+          + (t.flagged ? ' · <span class="text-warning">' + t.flagged + ' flagged</span>' : '')
+          + '</span></div>';
+      }).join('');
+
+      var resumeRef = o.next_pending || (loc.tracks.who ? { track: 'who' } : { track: 'app_screens' });
+      var resumeLabel = o.pending > 0 ? 'Resume Review (' + o.pending + ' left)' : 'Open Workbench';
+      var issuesBtn = o.issues > 0 && o.next_issue
+        ? '<a class="btn btn-sm btn-outline-danger" href="' + esc(wbUrl(loc.locale_code, o.next_issue)) + '&filter=issues">Issues (' + o.issues + ')</a>'
+        : '';
+
+      var pdfHtml = inst
+        ? '<div class="btn-group btn-group-sm">'
+          + '<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">'
+          + '<i class="fa-solid fa-file-pdf me-1"></i>PDF</button>'
+          + '<ul class="dropdown-menu dropdown-menu-end">'
+          + '<li><a class="dropdown-item small" href="/admin/api/instrument-translations/' + encodeURIComponent(INSTRUMENT) + '/' + encodeURIComponent(loc.locale_code) + '/pdf?version=published">Published PDF</a></li>'
+          + '<li><a class="dropdown-item small" href="/admin/api/instrument-translations/' + encodeURIComponent(INSTRUMENT) + '/' + encodeURIComponent(loc.locale_code) + '/pdf?version=review">Awaiting Approval PDF</a></li>'
+          + '<li><a class="dropdown-item small" href="/admin/api/instrument-translations/' + encodeURIComponent(INSTRUMENT) + '/' + encodeURIComponent(loc.locale_code) + '/pdf?version=review&amp;only_issues=1">Issues Only PDF</a></li>'
+          + '</ul></div>'
+        : '';
+
+      var publishControls = '';
+      if (inst && !inst.is_active) {
+        if (inst.lifecycle_state === 'draft') {
+          publishControls += '<button type="button" class="btn btn-sm btn-outline-secondary twh-lifecycle-btn" data-locale="' + esc(loc.locale_code) + '" data-state="in_review">Send for review</button>';
+        } else if (inst.lifecycle_state === 'in_review') {
+          publishControls += '<button type="button" class="btn btn-sm btn-outline-success twh-lifecycle-btn" data-locale="' + esc(loc.locale_code) + '" data-state="approved">Approve form</button>';
+        } else if (inst.lifecycle_state === 'approved') {
+          publishControls += '<button type="button" class="btn btn-sm btn-success twh-activate-btn" data-locale="' + esc(loc.locale_code) + '">Activate form</button>';
+        }
+      }
+      if (ui && !ui.published) {
+        publishControls += '<button type="button" class="btn btn-sm btn-outline-primary twh-ui-publish-btn"'
+          + ' data-locale="' + esc(loc.locale_code) + '"'
+          + ' data-native-name="' + esc(ui.native_name || '') + '"'
+          + ' data-bcp47-tag="' + esc(ui.bcp47_tag || '') + '"'
+          + ' data-direction="' + esc(ui.direction || '') + '"'
+          + '>Publish UI strings</button>';
+      }
+
+      return '<div class="col-12 col-md-6 col-xl-4">'
+        + '<div class="card h-100 twh-card">'
+        + '<div class="card-body d-flex flex-column">'
+        + '<div class="d-flex justify-content-between align-items-start gap-2 mb-2">'
+        + '<div><h5 class="card-title mb-0">' + esc(loc.language_name) + ' <code class="small">' + esc(loc.locale_code) + '</code></h5>'
+        + (inst && inst.version ? '<div class="small text-muted">Form v' + inst.version + '</div>' : '')
+        + '</div>'
+        + '<div class="text-end">' + lifecycleBadgeHtml(inst)
+        + (ui ? ' <span class="badge text-bg-' + (ui.published ? 'success' : 'light border') + '">UI ' + (ui.published ? 'Published' : 'Draft') + '</span>' : '')
+        + '</div></div>'
+
+        + '<div class="mb-2">'
+        + '<div class="d-flex justify-content-between small mb-1">'
+        + '<span>Reviewed <strong>' + reviewed + '</strong> / ' + total + '</span>'
+        + '<span><strong>' + o.pending + '</strong> pending' + (o.flagged ? ' · <span class="text-warning">' + o.flagged + ' flagged</span>' : '') + '</span>'
+        + '</div>'
+        + '<div class="progress twh-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100">'
+        + '<div class="progress-bar bg-success" style="width:' + pct + '%"></div>'
+        + '</div></div>'
+
+        + '<div class="mb-3">' + tracksHtml + '</div>'
+
+        + '<div class="mt-auto d-flex flex-wrap gap-2 pt-2">'
+        + '<a class="btn btn-sm btn-primary flex-grow-1" href="' + esc(wbUrl(loc.locale_code, resumeRef)) + '">'
+        + '<i class="fa-solid fa-play me-1"></i>' + esc(resumeLabel) + '</a>'
+        + issuesBtn + pdfHtml
+        + '</div>'
+        + (publishControls ? '<div class="d-flex flex-wrap gap-2 mt-2 pt-2 border-top">' + publishControls + '</div>' : '')
+        + '</div></div></div>';
+    }).join('');
+
+    wrap.querySelectorAll('.twh-lifecycle-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var lc = btn.getAttribute('data-locale');
+        var st = btn.getAttribute('data-state');
+        btn.disabled = true;
+        apiJson('/admin/api/instrument-translations/' + encodeURIComponent(INSTRUMENT) + '/' + encodeURIComponent(lc) + '/lifecycle', 'POST', { state: st })
+          .then(function (r) {
+            if (!r.ok) { alertBox('danger', r.data.error || 'Could not update lifecycle.'); btn.disabled = false; return; }
+            alertBox('success', lc + ' moved to ' + st + '.');
+            loadHub();
+          }).catch(function () { alertBox('danger', 'Network error.'); btn.disabled = false; });
+      });
+    });
+
+    wrap.querySelectorAll('.twh-activate-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var lc = btn.getAttribute('data-locale');
+        btn.disabled = true;
+        apiJson('/admin/api/instrument-translations/' + encodeURIComponent(INSTRUMENT) + '/' + encodeURIComponent(lc) + '/activate', 'POST', {})
+          .then(function (r) {
+            if (!r.ok) { alertBox('danger', r.data.error || 'Could not activate.'); btn.disabled = false; return; }
+            alertBox('success', lc + ' is now active for interviews.');
+            loadHub();
+          }).catch(function () { alertBox('danger', 'Network error.'); btn.disabled = false; });
+      });
+    });
+
+    wrap.querySelectorAll('.twh-ui-publish-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var lc = btn.getAttribute('data-locale');
+        btn.disabled = true;
+        apiJson('/admin/api/ui-languages/' + encodeURIComponent(lc), 'PUT', {
+          published: true,
+          native_name: btn.getAttribute('data-native-name') || undefined,
+          bcp47_tag: btn.getAttribute('data-bcp47-tag') || undefined,
+          direction: btn.getAttribute('data-direction') || undefined
+        })
+          .then(function (r) {
+            if (!r.ok) { alertBox('danger', r.data.error || 'Could not publish UI strings.'); btn.disabled = false; return; }
+            alertBox('success', lc + ' UI strings published.');
+            loadHub();
+          }).catch(function () { alertBox('danger', 'Network error.'); btn.disabled = false; });
+      });
+    });
+  }
+
+  function loadHub() {
+    apiJson('/admin/api/translator-workbench/hub?instrument_code=' + encodeURIComponent(INSTRUMENT))
+      .then(function (res) {
+        if (!res.ok) {
+          alertBox('danger', res.data.error || 'Failed to load workbench.');
+          return;
+        }
+        renderCards(res.data);
+      }).catch(function () {
+        alertBox('danger', 'Network error loading workbench.');
+      });
+  }
+
+  loadHub();
+}());
+</script>
+{% endblock %}

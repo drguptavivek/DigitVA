@@ -19,6 +19,7 @@ from app.models.auth_station import (
     AuthStationCustodian,
     AuthStationRosterMember,
 )
+from app.models.auth_translator_locales import AuthTranslatorLocale
 from app.models.cod_search_telemetry import CodSearchTelemetry
 from app.models.va_ai_analytics import VaAiQueryAuditLog, VaAiSavedQuery
 from app.models.map_death_identifier import (
@@ -29,6 +30,10 @@ from app.models.map_death_identifier import (
 from app.models.map_icd10_legacy_reporting_alias import MapIcd10LegacyReportingAlias
 from app.models.map_instrument_translation_suggestions import (
     MapInstrumentTranslationSuggestions,
+)
+from app.models.map_translation_reviews import (
+    MapTranslationProposal,
+    MapTranslationReview,
 )
 from app.models.map_payload_version_pii import MapPayloadVersionPii
 from app.models.map_project_members import MapProjectMember
@@ -173,6 +178,7 @@ __all__ = [
     "AuthStationConfig",
     "AuthStationCustodian",
     "AuthStationRosterMember",
+    "AuthTranslatorLocale",
     "AuthWebauthnCredential",
     "AuthTotp",
     "AuthMobileCode",
@@ -265,6 +271,8 @@ __all__ = [
     "MasUiStringOverride",
     "MapInstrumentTranslations",
     "MapInstrumentTranslationSuggestions",
+    "MapTranslationReview",
+    "MapTranslationProposal",
     "MasMentorInstitute",
     "MapMentorInstituteOrgUnit",
     "MapMentorInstituteUser",

@@ -1,0 +1,212 @@
+{
+  "ta": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-4-argon / gemini-3.5-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-12",
+    "validation_models": "Gemini 4 Carbon (Low)"
+  },
+  "or": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash (+ legacy Azure)",
+    "validated_4stage": true,
+    "validation_date": "2026-12-12",
+    "validation_models": "Gemini 4 Carbon (Low) → Gemini 4 Hydrogen (High)"
+  },
+  "hi": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-4-argon / gemini-3.5-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-12",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "kn": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-4-argon / gemini-3.5-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-12",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "gu": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-4-argon / gemini-3.5-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-12",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "ml": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-12",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "bn": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-12",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "mr": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-12",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "ne": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "si": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "id": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "th": {
+    "draft_provider": "anthropic",
+    "draft_model": "claude-sonnet-5-5",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "my": {
+    "draft_provider": "anthropic",
+    "draft_model": "claude-sonnet-5-5",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "te": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "pa": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "as": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High) + Claude Opus 5.5 (High)"
+  },
+  "kok": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "mai": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "bho": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": true,
+    "validation_date": "2026-12-13",
+    "validation_models": "Gemini 4 Carbon (Low) + Gemini 4 Hydrogen (High)"
+  },
+  "es": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "pt": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "fr": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "vi": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "lo": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "sw": {
+    "draft_provider": "vertex",
+    "draft_model": "gemini-3.7-flash",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "ms": {
+    "draft_provider": "anthropic",
+    "draft_model": "claude-sonnet-5-5",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "fil": {
+    "draft_provider": "anthropic",
+    "draft_model": "claude-sonnet-5-5",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "ceb": {
+    "draft_provider": "anthropic",
+    "draft_model": "claude-sonnet-5-5",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "zu": {
+    "draft_provider": "anthropic",
+    "draft_model": "claude-sonnet-5-5",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  },
+  "af": {
+    "draft_provider": "anthropic",
+    "draft_model": "claude-sonnet-5-5",
+    "validated_4stage": false,
+    "validation_date": null,
+    "validation_models": null
+  }
+}

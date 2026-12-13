@@ -25,6 +25,7 @@ from app.decorators import role_required
 from app.routes._json import _json_error
 from app.services import collection_gate, collection_hold, consent_service
 from app.services.authz import SELF_REFUSAL
+from app.services.authz.translators import translator_locales
 from app.services.consent_service import ConsentError
 from app.services.odk_case_service import ODK_SYNC_USER_ID
 from app.services.project_country_service import parse_project_country, project_country
@@ -1147,7 +1148,7 @@ def _may_list_project(project_id):
 
 
 @admin.get("/api/bootstrap")
-@role_required("admin", "project_pi")
+@role_required("admin", "project_pi", "translator")
 def admin_bootstrap():
     if "csrf_token" not in session:
         session["csrf_token"] = token_hex(32)
@@ -1170,6 +1171,9 @@ def admin_bootstrap():
                 "name": current_user.name,
                 "is_admin": current_user.is_admin(),
                 "project_pi_projects": sorted(current_user.get_project_pi_projects()),
+                # The languages the console's translation panels open for a
+                # translator (docs/policy/translator-access.md).
+                "translator_locales": sorted(translator_locales(current_user)),
             },
             "accessible_projects": sorted(accessible_projects),
         }
@@ -2924,7 +2928,7 @@ def admin_toggle_access_grant(grant_id):
 
 
 @admin.get("/", strict_slashes=False)
-@role_required("admin", "project_pi")
+@role_required("admin", "project_pi", "translator")
 def admin_index():
     from app.services import tls_health_service
 

@@ -1,0 +1,1363 @@
+{
+ "instrument_code": "WHO_2022_VA",
+ "locale": "or",
+ "source": "machine",
+ "provider": "Azure Translator",
+ "drafted_on": "2026-12-12",
+ "drafted_on_environment": "staging",
+ "status": "machine drafts: not reviewed; a clinician-translator must check medical terms before any is accepted",
+ "rows": [
+  {
+   "item_kind": "choice",
+   "item_key": "CONSENT_MODE/in_person",
+   "field": "label",
+   "text": "ପ୍ରତ୍ୟକ୍ଷ ଭାବେ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "CONSENT_MODE/telephonic",
+   "field": "label",
+   "text": "ଟେଲିଫୋନ ମାଧ୍ୟମରେ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "EQUITY_YES_NO_DK_REF/dk",
+   "field": "label",
+   "text": "ଜାଣି ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "EQUITY_YES_NO_DK_REF/no",
+   "field": "label",
+   "text": "ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "EQUITY_YES_NO_DK_REF/ref",
+   "field": "label",
+   "text": "କହିବାକୁ ପସନ୍ଦ କରେ ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "EQUITY_YES_NO_DK_REF/yes",
+   "field": "label",
+   "text": "ହଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/community_mutual",
+   "field": "label",
+   "text": "ପାରସ୍ପରିକ ସ୍ୱାସ୍ଥ୍ୟ ସଂଗଠନ କିମ୍ବା ସମ୍ପ୍ରଦାୟ ଭିତ୍ତିକ ବୀମା"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/dk",
+   "field": "label",
+   "text": "ଜାଣି ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/employer",
+   "field": "label",
+   "text": "ଅନ୍ୟ ନିଯୁକ୍ତିଦାତା ଭିତ୍ତିକ ବୀମା"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/government_scheme",
+   "field": "label",
+   "text": "ଏକ ସରକାରୀ ସ୍ବାସ୍ଥ୍ୟ ଯୋଜନା (ଆୟୁଷ୍ମାନ ଭାରତ PM-JAY କିମ୍ୱା ଏକ ରାଜ୍ୟ ଯୋଜନା)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/none",
+   "field": "label",
+   "text": "କୌଣସି ସ୍ୱାସ୍ଥ୍ୟ ବୀମା ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/other",
+   "field": "label",
+   "text": "ଅନ୍ୟାନ୍ୟ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/private",
+   "field": "label",
+   "text": "ବ୍ୟକ୍ତିଗତ ଭାବରେ କ୍ରୟ ହୋଇଥିବା ବାଣିଜ୍ୟିକ ବୀମା"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/ref",
+   "field": "label",
+   "text": "କହିବାକୁ ପସନ୍ଦ କରେ ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "HEALTH_COVERAGE/social_security",
+   "field": "label",
+   "text": "ସାମାଜିକ ସୁରକ୍ଷା ସ୍ୱାସ୍ଥ୍ୟ ବୀମା"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "INTERVIEW_OUTCOME/completed",
+   "field": "label",
+   "text": "ସମାପ୍ତ ହୋଇଛି"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "INTERVIEW_OUTCOME/partially_completed",
+   "field": "label",
+   "text": "ଆଂଶିକ ସମାପ୍ତ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "INTERVIEW_OUTCOME/refused",
+   "field": "label",
+   "text": "ପ୍ରତ୍ୟାଖ୍ୟାନ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "INTERVIEW_OUTCOME/respondent_unavailable",
+   "field": "label",
+   "text": "ଉତ୍ତରଦାତା ଅନୁପଲବ୍ଧ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_AGE_GROUP/15_49y",
+   "field": "label",
+   "text": "15 ରୁ 49 ବର୍ଷ ବୟସ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_AGE_GROUP/50_64y",
+   "field": "label",
+   "text": "50 ରୁ 64 ବର୍ଷ ବୟସ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_AGE_GROUP/65_plus",
+   "field": "label",
+   "text": "65 ବର୍ଷ କିମ୍ବା ତାଠୁ ଅଧିକ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_AGE_GROUP/child",
+   "field": "label",
+   "text": "ଶିଶୁ (28 ଦିନରୁ 14 ବର୍ଷ)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_AGE_GROUP/neonate",
+   "field": "label",
+   "text": "ନବଜାତ ଶିଶୁ (28 ଦିନରୁ କମ୍)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_AGE_GROUP/unknown",
+   "field": "label",
+   "text": "ଅଜ୍ଞାତ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_SEX/female",
+   "field": "label",
+   "text": "ମହିଳା"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_SEX/male",
+   "field": "label",
+   "text": "ପୁରୁଷ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "REFUSAL_SEX/unknown",
+   "field": "label",
+   "text": "ଅଜ୍ଞାତ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "RESIDENCE_TYPE/dk",
+   "field": "label",
+   "text": "ଜାଣି ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "RESIDENCE_TYPE/rural",
+   "field": "label",
+   "text": "ଗ୍ରାମୀଣ (ଗ୍ରାମ)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "RESIDENCE_TYPE/urban",
+   "field": "label",
+   "text": "ସହରୀ (ସହର କିମ୍ୱା ସହର)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "RESIDENCE_TYPE/urban_slum",
+   "field": "label",
+   "text": "ସହରୀ ବସ୍ତି କିମ୍ବା ଅନୌପଚାରିକ ବସତି"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "SOCIAL_GROUP/dk",
+   "field": "label",
+   "text": "ଜାଣି ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "SOCIAL_GROUP/general",
+   "field": "label",
+   "text": "ଏଗୁଡ଼ିକ ମଧ୍ୟରୁ କୌଣସିଟି (ସାଧାରଣ)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "SOCIAL_GROUP/obc",
+   "field": "label",
+   "text": "ଅନ୍ୟାନ୍ୟ ପଛୁଆ ବର୍ଗ (ଓବିସି)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "SOCIAL_GROUP/ref",
+   "field": "label",
+   "text": "କହିବାକୁ ପସନ୍ଦ କରେ ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "SOCIAL_GROUP/sc",
+   "field": "label",
+   "text": "ଅନୁସୂଚିତ ଜାତି (ଏସସି)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "SOCIAL_GROUP/st",
+   "field": "label",
+   "text": "ଅନୁସୂଚିତ ଜନଜାତି (ଏସ୍ ଟି), ପିଭିଟିଜି ଅନ୍ତର୍ଭୁକ୍ତ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "VULNERABLE_GROUP/disability",
+   "field": "label",
+   "text": "ଜଣେ ଅକ୍ଷମତା ଥିବା ବ୍ୟକ୍ତି (ଶାରୀରିକ, ସମ୍ବେଦନଶୀଳ, ବୌଦ୍ଧିକ କିମ୍ବା ମାନସିକ)"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "VULNERABLE_GROUP/displaced",
+   "field": "label",
+   "text": "ଆଭ୍ୟନ୍ତରୀଣ ଭାବରେ ବିସ୍ଥାପିତ ବ୍ୟକ୍ତି, ଶରଣାର୍ଥୀ, ଆଶ୍ରୟ ଖୋଜୁଥିବା କିମ୍ବା ରାଷ୍ଟ୍ରହୀନ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "VULNERABLE_GROUP/dk",
+   "field": "label",
+   "text": "ଜାଣି ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "VULNERABLE_GROUP/homeless",
+   "field": "label",
+   "text": "ବାସହୀନ କିମ୍ବା ନିରାଶ୍ରୟ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "VULNERABLE_GROUP/migrant",
+   "field": "label",
+   "text": "ପ୍ରବାସୀ ଶ୍ରମିକ, ଋତୁକାଳୀନ କିମ୍ବା ଅନ୍ୟ ଅଞ୍ଚଳରୁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "VULNERABLE_GROUP/none",
+   "field": "label",
+   "text": "ଏଗୁଡ଼ିକ ମଧ୍ୟରୁ କୌଣସିଟି ନୁହେଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "VULNERABLE_GROUP/poverty_programme",
+   "field": "label",
+   "text": "ଜାତୀୟ ଦାରିଦ୍ର୍ୟ କିମ୍ବା ଖାଦ୍ୟ-ସୁରକ୍ଷା ପ୍ରୋଗ୍ରାମ୍ (ଏଏୱାଇ କିମ୍ବା ପ୍ରାଥମିକ ଘରୋଇ ରାସନ୍ କାର୍ଡ) ରେ ନାମାଙ୍କିତ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "VULNERABLE_GROUP/ref",
+   "field": "label",
+   "text": "କହିବାକୁ ପସନ୍ଦ କରେ ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "dob_precision/month_year",
+   "field": "label",
+   "text": "ମାସ ଏବଂ ବର୍ଷ ଜଣାଶୁଣା"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "dob_precision/neither",
+   "field": "label",
+   "text": "ଉଭୟ ଜଣା ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "dob_precision/year",
+   "field": "label",
+   "text": "କେବଳ ଜଣାଶୁଣା ବର୍ଷ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_date_known/full",
+   "field": "label",
+   "text": "ସମ୍ପୂର୍ଣ୍ଣ ତାରିଖ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_date_known/month_year",
+   "field": "label",
+   "text": "ମାସ ଏବଂ ବର୍ଷ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_date_known/unknown",
+   "field": "label",
+   "text": "ଜଣା ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/0",
+   "field": "label",
+   "text": "ଘରେ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/1",
+   "field": "label",
+   "text": "ଆବାସିକ ଅନୁଷ୍ଠାନ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/2",
+   "field": "label",
+   "text": "ସ୍କୁଲ୍, ଅନ୍ୟ ଅନୁଷ୍ଠାନ, ପବ୍ଲିକ୍ ଆଡମିନିଷ୍ଟ୍ରେସନ୍ କ୍ଷେତ୍ର"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/3",
+   "field": "label",
+   "text": "କ୍ରୀଡା ଏବଂ ଆଥଲେଟିକ୍ସ କ୍ଷେତ୍ର"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/4",
+   "field": "label",
+   "text": "ରାସ୍ତା ଏବଂ ରାଜପଥ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/5",
+   "field": "label",
+   "text": "ବାଣିଜ୍ୟ ଏବଂ ସେବା କ୍ଷେତ୍ର"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/6",
+   "field": "label",
+   "text": "ଶିଳ୍ପ ଏବଂ ନିର୍ମାଣ କ୍ଷେତ୍ର"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/7",
+   "field": "label",
+   "text": "ଫାର୍ମ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/8",
+   "field": "label",
+   "text": "ଅନ୍ୟ ସ୍ଥାନ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "injury_place/9",
+   "field": "label",
+   "text": "ଅଜ୍ଞାତ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/1",
+   "field": "label",
+   "text": "ଇଂରାଜୀ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/2",
+   "field": "label",
+   "text": "ଭାଷା ୨"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/3",
+   "field": "label",
+   "text": "ଭାଷା ୩"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/bangla",
+   "field": "label",
+   "text": "ବଙ୍ଗଳା"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/english",
+   "field": "label",
+   "text": "ଇଂରାଜୀ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/hindi",
+   "field": "label",
+   "text": "ହିନ୍ଦୀ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/kannada",
+   "field": "label",
+   "text": "କନ୍ନଡ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/malayalam",
+   "field": "label",
+   "text": "ମଲୟାଳମ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "language/marathi",
+   "field": "label",
+   "text": "ମରାଠୀ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "legal_war/dk",
+   "field": "label",
+   "text": "ଜାଣେ ନାହିଁ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "legal_war/legal",
+   "field": "label",
+   "text": "ପୋଲିସ୍ କିମ୍ୱା ଆଇନଗତ କାର୍ଯ୍ୟାନୁଷ୍ଠାନ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "legal_war/neither",
+   "field": "label",
+   "text": "ନା"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "legal_war/war",
+   "field": "label",
+   "text": "ଯୁଦ୍ଧ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "time_unit/days",
+   "field": "label",
+   "text": "ଦିନଗୁଡିକ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "time_unit/months",
+   "field": "label",
+   "text": "ମାସ[ସମ୍ପାଦନା]"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "time_unit/weeks",
+   "field": "label",
+   "text": "ସପ୍ତାହ"
+  },
+  {
+   "item_kind": "choice",
+   "item_key": "time_unit/years",
+   "field": "label",
+   "text": "ବର୍ଷ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10007",
+   "field": "constraint_message",
+   "text": "ଉତ୍ତରଦାତାଙ୍କ ନାମରେ କେବଳ ଅକ୍ଷର ଏବଂ ଖାଲି ସ୍ଥାନ ରହିପାରେ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10007b",
+   "field": "constraint_message",
+   "text": "ଉତ୍ତରଦାତା ଜଣେ ପ୍ରାପ୍ତ ବୟସ୍କ ହେବା ଉଚିତ ଏବଂ 90 ବର୍ଷରୁ ଅଧିକ ବୟସ୍କ ହେବା ଉଚିତ୍ ନୁହେଁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10010",
+   "field": "constraint_message",
+   "text": "ସାକ୍ଷାତକର୍ତ୍ତା ନାମ କେବଳ ଅକ୍ଷର ଏବଂ ସ୍ପେସ୍ ଧାରଣ କରିପାରିବ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10010a",
+   "field": "constraint_message",
+   "text": "ସାକ୍ଷାତକର୍ତ୍ତା ଜଣେ ବୟସ୍କ ହେବା ଉଚିତ ଏବଂ 89 ବର୍ଷରୁ ଅଧିକ ବୟସ୍କ ହେବା ଉଚିତ୍"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10021",
+   "field": "constraint_message",
+   "text": "ତାରିଖ ଭବିଷ୍ୟତରେ ହୋଇପାରିବ ନାହିଁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10023_a",
+   "field": "constraint_message",
+   "text": "ମୃତ୍ୟୁ ତାରିଖ ଜନ୍ମ ତାରିଖରେ କିମ୍ୱା ପରେ ହେବା ଆବଶ୍ୟକ ଏବଂ ଭବିଷ୍ୟତରେ ହୋଇପାରିବ ନାହିଁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10023_b",
+   "field": "constraint_message",
+   "text": "ମୃତ୍ୟୁ ତାରିଖ ଭବିଷ୍ୟତରେ ହୋଇପାରିବ ନାହିଁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10024",
+   "field": "constraint_message",
+   "text": "ଭବିଷ୍ୟତରେ ମୃତ୍ୟୁ ବର୍ଷ ହୋଇପାରିବ ନାହିଁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10106",
+   "field": "constraint_message",
+   "text": "1 ରୁ 60 ମଧ୍ୟରେ ଏକ ସଂଖ୍ୟା ପ୍ରବେଶ କରନ୍ତୁ । ଯଦି ଉତ୍ତରଦାତା କୁହନ୍ତି ଯେ ଶିଶୁ କେବେ କାନ୍ଦି ନାହିଁ, ତେବେ ଫେରିଯାଆନ୍ତୁ ଏବଂ \"ନା\" ପ୍ରବେଶ କରନ୍ତୁ, ଶିଶୁ କେବେ କାନ୍ଦି ନାହିଁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10120_0",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି ମୃତ୍ୟୁ ସମୟରେ ନବଜାତ ବୟସରୁ କମ୍ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10120_1",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ଅନ୍ୟ ୟୁନିଟ୍ ରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10121",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 11 ମାସରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ବର୍ଷରେ ସମୟ ରିପୋର୍ଟ କରିବାକୁ କୁହନ୍ତୁ। ଦୟାକରି ଏହା ମଧ୍ୟ ଯାଞ୍ଚ କରନ୍ତୁ ଯେ ପ୍ରବେଶ କରାଯାଇଥିବା ମୂଲ୍ୟ ମୃତ ବ୍ୟକ୍ତିଙ୍କ ବୟସଠାରୁ କମ୍ ଅଟେ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10122",
+   "field": "constraint_message",
+   "text": "ପ୍ରବେଶ କରାଯାଇଥିବା ଅବଧି ମୃତ୍ୟୁ ସମୟରେ ବୟସକୁ ଅତିକ୍ରମ କରେ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10148_a",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି ମୃତ୍ୟୁ ସମୟରେ ନବଜାତ ବୟସରୁ କମ୍ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10148_b",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10148_c",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10154_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10154_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10161_0",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି ମୃତ୍ୟୁ ସମୟରେ ନବଜାତ ବୟସରୁ କମ୍ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10161_1",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ଅନ୍ୟ ୟୁନିଟ୍ ରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10162",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 11 ମାସରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ବର୍ଷରେ ସମୟ ରିପୋର୍ଟ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10163",
+   "field": "constraint_message",
+   "text": "ପ୍ରବେଶ କରାଯାଇଥିବା ଅବଧି ମୃତ୍ୟୁ ସମୟରେ ବୟସକୁ ଅତିକ୍ରମ କରେ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10167_a",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି ମୃତ୍ୟୁ ସମୟରେ ନବଜାତ ବୟସରୁ କମ୍ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10167_b",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10167_c",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10173_nc",
+   "field": "constraint_message",
+   "text": "ଅନ୍ୟ ବିକଳ୍ପ ସହିତ \"ଜାଣେ ନାହିଁ\" କିମ୍ବା \"ପ୍ରତ୍ୟାଖ୍ୟାନ\" କିମ୍ବା \"ନା\" ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ । ଦୟାକରି ପଛକୁ ଯାଆନ୍ତୁ ଏବଂ ଚୟନକୁ ସଂଶୋଧନ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10176",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 0 ଏବଂ 99 ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ । ଯଦି ପ୍ରତିକ୍ରିୟା 98 ଦିନରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 98 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10179",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 23 ଘଣ୍ଟାରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ଦିନରେ ସମୟ ରିପୋର୍ଟ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10179_1",
+   "field": "constraint_message",
+   "text": "ପ୍ରତିକ୍ରିୟା ID10176 ପାଇଁ ପ୍ରତିକ୍ରିୟା ଠାରୁ କମ୍ ହେବା ଉଚିତ୍ |"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10182_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10182_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10183",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 1-20, 88, 99 ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ । ଯଦି ପ୍ରତିକ୍ରିୟା 20 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 20 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10184_a",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି ମୃତ୍ୟୁ ସମୟରେ ନବଜାତ ବୟସରୁ କମ୍ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10184_b",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10184_c",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10190_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10190_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10196",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 23 ଘଣ୍ଟାରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ଅନ୍ୟ ୟୁନିଟ୍ ରେ ସମୟ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10197_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10198",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10199",
+   "field": "constraint_message",
+   "text": "ଅନ୍ୟ ପସନ୍ଦ ସହିତ \"ଅଲ୍ ଓଭର\" ବାଛିବା ସମ୍ଭବ ନୁହେଁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10201_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10202",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10205_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10206",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10209_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10209_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10213_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10213_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10216_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 23 ଘଣ୍ଟାରୁ ଅଧିକ ଥିଲା, ତେବେ ଉତ୍ତରଦାତାଙ୍କୁ ଦିନରେ ସମୟ ରିପୋର୍ଟ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10216_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 99 ଦିନରୁ କମ୍ ଅଟେ । ଯଦି ପ୍ରତିକ୍ରିୟା 99 ଦିନରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 99 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10232_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10232_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10234",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 0 ଏବଂ 99 ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ । ଯଦି ପ୍ରତିକ୍ରିୟା 98 ଦିନରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 98 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10235",
+   "field": "constraint_message",
+   "text": "ଅନ୍ୟ ବିକଳ୍ପ ସହିତ \"ଜାଣି ନାହିଁ\" କିମ୍ବା \"ଉତ୍ତର ଦେବାକୁ ମନା କରିଦେଲେ\" ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ । ଦୟାକରି ପଛକୁ ଯାଆନ୍ତୁ ଏବଂ ଚୟନକୁ ସଂଶୋଧନ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10248_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10248_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10250_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10250_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10260",
+   "field": "constraint_message",
+   "text": "ଅନ୍ୟ ବିକଳ୍ପ ସହିତ \"ଜାଣେ ନାହିଁ\" କିମ୍ବା \"ଉତ୍ତର ଦେବାକୁ ମନା କଲା\" ଚୟନ କରିବା କିମ୍ବା \"କେବଳ ଗୋଟିଏ ପାର୍ଶ୍ୱ ପକ୍ଷାଘାତ\" ଏବଂ \"ବାମ ଏବଂ ଡାହାଣ ପାର୍ଶ୍ୱ\" କିମ୍ବା \"ସମଗ୍ର ଶରୀର\" ଏକତ୍ର ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ । . ଦୟାକରି ପଛକୁ ଯାଆନ୍ତୁ ଏବଂ ମନୋନୟନ ସଂଶୋଧନ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10262_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10262_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10266_a",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10266_b",
+   "field": "constraint_message",
+   "text": "ସମ୍ଭାବ୍ୟ ପ୍ରତିକ୍ରିୟା 60 ମାସରୁ କମ୍ । ଯଦି ପ୍ରତିକ୍ରିୟା 60 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 60 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10274_a",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି ମୃତ୍ୟୁ ସମୟରେ ନବଜାତ ବୟସରୁ କମ୍ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10274_b",
+   "field": "constraint_message",
+   "text": "ଯଦି ଉତ୍ତର 30 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ମାସ ମଧ୍ୟରେ ସମୟ ବିଷୟରେ ରିପୋର୍ଟ୍ କରିବାକୁ କୁହନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10274_c",
+   "field": "constraint_message",
+   "text": "1-11 ମାସ ମଧ୍ୟରେ ଏକ ପ୍ରତିକ୍ରିୟା ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10303",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 0 ଏବଂ 99 ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10309",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 0 ରୁ 11 ମାସ ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ । ଯଦି ପ୍ରତିକ୍ରିୟା 11 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 11 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10319",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 0 ଏବଂ 20 ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ । ଯଦି ପ୍ରତିକ୍ରିୟା 20 ରୁ ଅଧିକ ହୁଏ, ତେବେ ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 20 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10332",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 0 ଏବଂ 99 ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ । ଯଦି ପ୍ରତିକ୍ରିୟା 98 ଘଣ୍ଟାରୁ ଅଧିକ ଥିଲା, ପ୍ରତିକ୍ରିୟା ନିଶ୍ଚିତ କରନ୍ତୁ ଏବଂ 98 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10351",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି ମୃତ୍ୟୁର ଦିନଗୁଡିକରେ ବୟସରୁ କମ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10366",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 0 ଏବଂ 9999 ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10366_confirm",
+   "field": "label",
+   "text": "${Id10366} ଗ୍ରାମର ଜନ୍ମ ଓଜନ ଅସ୍ୱାଭାବିକ ଅଟେ । କାର୍ଡ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ଓଜନ ଗ୍ରାମରେ ଅଛି ନିଶ୍ଚିତ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10367",
+   "field": "constraint_message",
+   "text": "ଦୟାକରି 0 ଏବଂ 11 ମାସ ମଧ୍ୟରେ ଏକ ମୂଲ୍ୟ ପ୍ରବେଶ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10382",
+   "field": "constraint_message",
+   "text": "0 ରୁ 98 ପର୍ଯ୍ୟନ୍ତ ସମ୍ପୂର୍ଣ୍ଣ ଘଣ୍ଟା ପ୍ରବେଶ କରନ୍ତୁ । 1 ଘଣ୍ଟାରୁ କମ୍ ସମୟ ପାଇଁ 0 ବ୍ୟବହାର କରନ୍ତୁ; 23 କିମ୍ବା 25 ବ୍ୟବହାର କରନ୍ତୁ ଯେତେବେଳେ କେବଳ 24 ଘଣ୍ଟାରୁ କମ୍ କିମ୍ବା ଅଧିକ ଆକଳନ ଜଣାଯାଏ; ପ୍ରତ୍ୟାଖ୍ୟାନ ପାଇଁ 88 ବ୍ୟବହାର କରନ୍ତୁ; ଏବଂ ଜାଣି ନାହିଁ ପାଇଁ 99 ବ୍ୟବହାର କରନ୍ତୁ । ଯଦି ପ୍ରକୃତ ଅବଧି 88 ଘଣ୍ଟା ଥିଲା, 87 ପ୍ରବେଶ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10389",
+   "field": "constraint_message",
+   "text": "ପୂର୍ବ ତିନୋଟି ପ୍ରଶ୍ନ ପାଇଁ \"ନା\" ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ । ଦୟାକରି ପଛକୁ ଯାଆନ୍ତୁ ଏବଂ ଉତ୍ତରଗୁଡିକ ସମୀକ୍ଷା କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10414",
+   "field": "constraint_message",
+   "text": "ସିଗାରେଟ୍ କିମ୍ବା ପାଇପ୍ ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ ଏବଂ \"ସେ ତମାଖୁ ଟାଣିଥିଲେ କି?\" କୁ \"ନା\" କରିବା ସମ୍ଭବ ନୁହେଁ । ଦୟାକରି ପଛକୁ ଯାଆନ୍ତୁ ଏବଂ ଚୟନଗୁଡ଼ିକୁ ସଂଶୋଧନ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10414_a",
+   "field": "constraint_message",
+   "text": "ସିଗାରେଟ୍ କିମ୍ବା ପାଇପ୍ ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ ଏବଂ \"ସେ ତମାଖୁ ଟାଣିଥିଲେ କି?\" କୁ \"ନା\" କରିବା ସମ୍ଭବ ନୁହେଁ । ଦୟାକରି ପଛକୁ ଯାଆନ୍ତୁ ଏବଂ ଚୟନଗୁଡ଼ିକୁ ସଂଶୋଧନ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10414_b",
+   "field": "constraint_message",
+   "text": "ସିଗାରେଟ୍ କିମ୍ବା ପାଇପ୍ ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ ଏବଂ \"ସେ ତମାଖୁ ଟାଣିଥିଲେ କି?\" କୁ \"ନା\" କରିବା ସମ୍ଭବ ନୁହେଁ । ଦୟାକରି ପଛକୁ ଯାଆନ୍ତୁ ଏବଂ ଚୟନଗୁଡ଼ିକୁ ସଂଶୋଧନ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10477",
+   "field": "constraint_message",
+   "text": "ଅନ୍ୟ ବିକଳ୍ପ ସହିତ \"ଜାଣିନାହିଁ\" କିମ୍ବା \"ଉପରୋକ୍ତ ମଧ୍ୟରୁ କୌଣସିଟି ନୁହେଁ\" ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10478",
+   "field": "constraint_message",
+   "text": "ଅନ୍ୟ ବିକଳ୍ପ ସହିତ \"ଜାଣିନାହିଁ\" କିମ୍ବା \"ଉପରୋକ୍ତ ମଧ୍ୟରୁ କୌଣସିଟି ନୁହେଁ\" ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "Id10479",
+   "field": "constraint_message",
+   "text": "ଅନ୍ୟ ବିକଳ୍ପ ସହିତ \"ଜାଣିନାହିଁ\" କିମ୍ବା \"ଉପରୋକ୍ତ ମଧ୍ୟରୁ କୌଣସିଟି ନୁହେଁ\" ଚୟନ କରିବା ସମ୍ଭବ ନୁହେଁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "abha_address",
+   "field": "hint",
+   "text": "ଉଦାହରଣ: name@abdm"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "abha_address",
+   "field": "label",
+   "text": "ମୃତଙ୍କ ABHA ଠିକଣା, ଯଦି ଜଣା ଥାଏ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "abha_number",
+   "field": "hint",
+   "text": "ଆୟୁଷ୍ମାନ ଭାରତ ହେଲ୍ଥ ଆକାଉଣ୍ଟ ନମ୍ବର, ଉଦାହରଣ: 12-3456-7890-1234"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "abha_number",
+   "field": "label",
+   "text": "ମୃତଙ୍କ ABHA ନମ୍ବର (14 ଅଙ୍କ), ଯଦି ଜଣା ଥାଏ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "age_adult",
+   "field": "constraint_message",
+   "text": "ବୟସ୍କ ବୟସ ୧୧ ବର୍ଷରୁ ଅଧିକ; ୧୨୦ ବର୍ଷରୁ ଅଧିକ ବୟସ ହେବାର ସମ୍ଭାବନା ନାହିଁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "age_child_days",
+   "field": "constraint_message",
+   "text": "ଶିଶୁର ବୟସ 28 ଦିନରୁ ଅଧିକ ଅଟେ; ଯଦି ଉତ୍ତର 60 ଦିନରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ଅନ୍ୟ ୟୁନିଟ୍ ରେ ସମୟ ରିପୋର୍ଟ କରିବାକୁ କୁହନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "age_child_months",
+   "field": "constraint_message",
+   "text": "ପ୍ରବେଶ କରାଯାଇଥିବା ସଂଖ୍ୟା ସମ୍ଭାବନା ନାହିଁ୤ ଯଦି ଉତ୍ତର ୫୯ ମାସରୁ ଅଧିକ ଥିଲା, ଉତ୍ତରଦାତାଙ୍କୁ ବର୍ଷରେ ସମୟ ରିପୋର୍ଟ କରିବାକୁ କୁହନ୍ତୁ୤"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "age_child_years",
+   "field": "constraint_message",
+   "text": "ଶିଶୁର ବୟସ କେବଳ 28 ଦିନରୁ 11 ବର୍ଷ ମଧ୍ୟରେ!"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "age_group",
+   "field": "constraint_message",
+   "text": "ବୟସ ଗୋଷ୍ଠୀ ସୂଚିତ ହୋଇଥିବା ଜନ୍ମ ତାରିଖ ଏବଂ ମୃତ୍ୟୁ ବର୍ଷ ସହିତ ସୁସଙ୍ଗତ ନୁହେଁ । ଦୟାକରି ଚୟନକୁ ସମୀକ୍ଷା କରନ୍ତୁ କିମ୍ବା ପୂର୍ବରୁ ପ୍ରବେଶ କରାଯାଇଥିବା ତଥ୍ୟକୁ ସଂଶୋଧନ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "age_neonate_days",
+   "field": "constraint_message",
+   "text": "ନବଜାତ ବୟସ କେବଳ 0 ରୁ 27 ଦିନ!"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "age_neonate_hours",
+   "field": "constraint_message",
+   "text": "ସର୍ବାଧିକ 23 ଘଣ୍ଟା"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "consent_mode",
+   "field": "label",
+   "text": "ସମ୍ମତି କେମିତି ନିଆଯାଇଥିଲା"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "custom_medical_certificate_upload",
+   "field": "hint",
+   "text": "ଏକ JPEG କିମ୍ବା PNG ଛବି, କିମ୍ବା PDF ଡକ୍ୟୁମେଣ୍ଟ ବାଛନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "custom_medical_certificate_upload",
+   "field": "label",
+   "text": "ଚିକିତ୍ସା ପ୍ରମାଣପତ୍ର ଅପଲୋଡ କରନ୍ତୁ (ଛବି କିମ୍ବା PDF)"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "digitva_documents",
+   "field": "label",
+   "text": "ଚିକିତ୍ସା ଏବଂ ମୃତ୍ୟୁ ସମ୍ବନ୍ଧୀୟ ଡକ୍ୟୁମେଣ୍ଟ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "digitva_outcome",
+   "field": "label",
+   "text": "ସାକ୍ଷାତକାର ଫଳାଫଳ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "digitva_visit_note",
+   "field": "label",
+   "text": "ପରିଦର୍ଶନ ନୋଟ୍"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "dob_month_year",
+   "field": "label",
+   "text": "କେଉଁ ମାସ ଏବଂ ବର୍ଷରେ ମୃତ ବ୍ୟକ୍ତି ଜନ୍ମ ହୋଇଥିଲେ?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "dob_precision",
+   "field": "label",
+   "text": "ଜନ୍ମର ମାସ ଏବଂ ବର୍ଷ, କିମ୍ବା କେବଳ ବର୍ଷ ଜଣାଶୁଣା କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "dob_year",
+   "field": "label",
+   "text": "ମୃତ ବ୍ୟକ୍ତି କେଉଁ ବର୍ଷରେ ଜନ୍ମ ହୋଇଥିଲେ?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_autopsy_findings",
+   "field": "label",
+   "text": "ଶବ ବ୍ୟବଚ୍ଛେଦ ଫଳାଫଳ ଉପଲବ୍ଧ କରାଯାଇଥିଲା କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_autopsy_requested",
+   "field": "label",
+   "text": "ଶବ ବ୍ୟବଚ୍ଛେଦ (ଶବ ବ୍ୟବଚ୍ଛେଦ ପରୀକ୍ଷା) ପାଇଁ ଅନୁରୋଧ କରାଯାଇଥିଲା କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_hours_survived",
+   "field": "label",
+   "text": "ଶିଶୁଟି କେତେ ଘଣ୍ଟା ବଞ୍ଚିଥିଲା?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_injury_date",
+   "field": "label",
+   "text": "କେଉଁ ତାରିଖରେ ସେ ଆହତ ହୋଇଥିଲେ?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_injury_date_known",
+   "field": "label",
+   "text": "ଆଘାତର ତାରିଖ ଜଣା ଅଛି କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_injury_legal_war",
+   "field": "label",
+   "text": "ଆଘାତ ପୋଲିସ୍ କିମ୍ବା ଆଇନଗତ କାର୍ଯ୍ୟାନୁଷ୍ଠାନରୁ କିମ୍ବା ଯୁଦ୍ଧରୁ ହୋଇଥିଲା କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_injury_month_year",
+   "field": "label",
+   "text": "କେଉଁ ମାସ ଏବଂ ବର୍ଷରେ ସେ ଆହତ ହୋଇଥିଲେ?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_injury_place",
+   "field": "label",
+   "text": "ଆଘାତ କେଉଁଠାରେ ଘଟିଲା?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_mother_age",
+   "field": "label",
+   "text": "ଶିଶୁଟି ଜନ୍ମ ହେବା ସମୟରେ ଶିଶୁର ମା'ଙ୍କର ବୟସ କେତେ ଥିଲା?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_pregnancy_weeks",
+   "field": "label",
+   "text": "ଗର୍ଭଧାରଣ କେତେ ସପ୍ତାହ ଲମ୍ବା ଥିଲା? (କେବଳ ଯଦି ଜଣାଯାଏ, ଉଦାହରଣ ସ୍ୱରୂପ ଏକ ପ୍ରସବ ପୂର୍ବ କାର୍ଡରୁ)"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_surgery_performed",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁ ପୂର୍ବରୁ ତାଙ୍କର ଅସ୍ତ୍ରୋପଚାର ହୋଇଥିଲା କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_surgery_reason",
+   "field": "label",
+   "text": "କେଉଁ ରୋଗ କିମ୍ବା ଅବସ୍ଥା ପାଇଁ ଏହା କରାଯାଇଥିଲା?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_surgery_type",
+   "field": "label",
+   "text": "କେଉଁ ଅପରେସନ୍ କରାଯାଇଥିଲା?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_surgery_when",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁର କେତେ ସମୟ ପୂର୍ବରୁ ଅସ୍ତ୍ରୋପଚାର ହୋଇଥିଲା? (ସଂଖ୍ୟା)"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "doris_surgery_when_unit",
+   "field": "label",
+   "text": "ୟୁନିଟ୍"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "ds_count",
+   "field": "hint",
+   "text": "0 ରୁ 5"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "eventchronology",
+   "field": "label",
+   "text": "ଇଭେଣ୍ଟ କ୍ରୋନୋଲୋଜି"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "health_coverage",
+   "field": "label",
+   "text": "ମୃତକଙ୍କର କ'ଣ ସ୍ୱାସ୍ଥ୍ୟ ବୀମା ଥିଲା? ପ୍ରଯୁଜ୍ୟ ସମସ୍ତ ଟିକ୍ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "interview_outcome",
+   "field": "hint",
+   "text": "ଦାଖଲ ଉପରେ ସେଟ୍ କରନ୍ତୁ: ସମ୍ମତି ଦିଆଯାଇନଥିବା ସମୟରେ ପ୍ରତ୍ୟାଖ୍ୟାନ କରାଯାଇଛି, ପ୍ରତ୍ୟେକ ଆବଶ୍ୟକୀୟ ପ୍ରଶ୍ନର ଉତ୍ତର ଦିଆଯିବା ପରେ ସମାପ୍ତ ହୋଇଛି । ଅନ୍ୟଥା ଆଂଶିକ ସମାପ୍ତ କିମ୍ବା ଉତ୍ତରଦାତା ଅନୁପଲବ୍ଧ ବାଛନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "interview_outcome",
+   "field": "label",
+   "text": "ସାକ୍ଷାତକାରର ଫଳାଫଳ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "hint",
+   "text": "0 ରୁ 30"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "noteend",
+   "field": "guidance_hint",
+   "text": "ସାକ୍ଷାତକର୍ତ୍ତାଙ୍କ ବିଷୟରେ କୌଣସି ଅତିରିକ୍ତ ବିବରଣୀ ଏଠାରେ ଲିପିବଦ୍ଧ କରନ୍ତୁ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "reachinghealthcare",
+   "field": "label",
+   "text": "ହେଲ୍ ଥ କେୟାର ଫେସିଲିଟି (ଏଚ୍ ସିଏଫ୍ ) ରେ ପହଞ୍ଚିବା"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "refusal_age_group",
+   "field": "hint",
+   "text": "ପୂର୍ବରୁ ଯାହା ଜଣାଶୁଣା ତାହା ରେକର୍ଡ କରନ୍ତୁ, କିମ୍ବା ପରିବାର ଇଚ୍ଛୁକ ହେଲେ କେବଳ ଏହାକୁ ପଚାରନ୍ତୁ । ଅଜ୍ଞାତ ଅନୁମତିପ୍ରାପ୍ତ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "refusal_age_group",
+   "field": "label",
+   "text": "ମୃତକଙ୍କ ବୟସ ବର୍ଗ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "refusal_sex",
+   "field": "label",
+   "text": "ମୃତକଙ୍କ ଲିଙ୍ଗ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "residence_type",
+   "field": "label",
+   "text": "ମୃତ ବ୍ୟକ୍ତି ସାଧାରଣତଃ ଗ୍ରାମାଞ୍ଚଳ, ସହରାଞ୍ଚଳ କିମ୍ବା ସହରାଞ୍ଚଳ ବସ୍ତି ରହୁଥିବା ସ୍ଥାନ ଥିଲା କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "sa05",
+   "field": "hint",
+   "text": "ଟିପ୍ପଣୀ: \nଛୋଟ ଡାକ୍ତରଖାନା (ଛୋଟ ନର୍ସିଂହୋମ୍ ଏବଂ କ୍ଲିନିକ୍ ଗୁଡିକ; <30 ଶଯ୍ୟା)\nମଧ୍ୟମ ଡାକ୍ତରଖାନା (ପଲିକ୍ଲିନିକ୍; 30-200 ଶଯ୍ୟା)\nବଡ଼ ଡାକ୍ତରଖାନା (କର୍ପୋରେଟ୍ ଡାକ୍ତରଖାନା, ସରକାରୀ/ବେସରକାରୀ ମେଡିକାଲ୍ କଲେଜ୍; ≥ 200 ଶଯ୍ୟା)"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "social_group",
+   "field": "hint",
+   "text": "ନିରପେକ୍ଷ ଭାବରେ ପଚାରନ୍ତୁ । ନାମ, ଉପନାମ କିମ୍ବା ଚେହେରାରୁ କଦାପି ଉତ୍ତର ଅନୁମାନ କରନ୍ତୁ ନାହିଁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "social_group",
+   "field": "label",
+   "text": "ମୃତ ବ୍ୟକ୍ତି ଏଗୁଡ଼ିକ ମଧ୍ୟରୁ କେଉଁ ଗୋଷ୍ଠୀର ଥିଲେ?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "socialautopsy",
+   "field": "label",
+   "text": "ସାମାଜିକ ଶବ ବ୍ୟବଚ୍ଛେଦ ପ୍ରଶ୍ନାବଳୀ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "socioeconomic",
+   "field": "label",
+   "text": "ସାମାଜିକ-ଅର୍ଥନୈତିକ ବିବରଣୀ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "visit_address",
+   "field": "hint",
+   "text": "ଯେଉଁଠାରେ ସାକ୍ଷାତକାର ଚେଷ୍ଟା କରାଯାଇଥିଲା, ତେଣୁ ପରିବାରକୁ ଚିହ୍ନଟ କରାଯାଇପାରିବ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "visit_address",
+   "field": "label",
+   "text": "ପରିଦର୍ଶନ କରାଯାଇଥିବା ଠିକଣା"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "visit_date",
+   "field": "label",
+   "text": "ପରିଦର୍ଶନର ତାରିଖ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "visit_remarks",
+   "field": "label",
+   "text": "ମନ୍ତବ୍ୟ"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "vulnerable_group",
+   "field": "hint",
+   "text": "ନିରପେକ୍ଷ ଭାବରେ ପଚାରନ୍ତୁ । ନାମ, ଉପନାମ କିମ୍ବା ଚେହେରାରୁ କଦାପି ଉତ୍ତର ଅନୁମାନ କରନ୍ତୁ ନାହିଁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "vulnerable_group",
+   "field": "label",
+   "text": "ଏଗୁଡ଼ିକ ମଧ୍ୟରୁ କୌଣସିଟି ମୃତ ବ୍ୟକ୍ତିଙ୍କ ପାଇଁ ପ୍ରଯୁଜ୍ୟ ଥିଲା କି? ପ୍ରଯୁଜ୍ୟ ସମସ୍ତ ଟିକ୍ କରନ୍ତୁ ।"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "vulnerable_group_child_no_care",
+   "field": "label",
+   "text": "ମୃତ ବ୍ୟକ୍ତି ପିତାମାତାଙ୍କ ଯତ୍ନ ବିନା ଏକ ଶିଶୁ ଥିଲେ କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "vulnerable_group_custody",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁ ସମୟରେ ମୃତ ବ୍ୟକ୍ତି କାରାଗାରରେ କିମ୍ବା ହେପାଜତରେ ଥିଲେ କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "vulnerable_group_elderly_alone",
+   "field": "label",
+   "text": "ମୃତ ବ୍ୟକ୍ତି ଏକୁଟିଆ ରହୁଥିବା ଜଣେ ବୟସ୍କ ବ୍ୟକ୍ତି ଥିଲେ କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "vulnerable_group_female_head",
+   "field": "label",
+   "text": "ମୃତ ବ୍ୟକ୍ତି ବିଧବା କିମ୍ବା ଏକାକୀ ଘରର ନେତୃତ୍ୱ ନେଉଥିବା ମହିଳା ଥିଲେ କି?"
+  },
+  {
+   "item_kind": "question",
+   "item_key": "vulnerable_group_gender_minority",
+   "field": "label",
+   "text": "ମୃତ ବ୍ୟକ୍ତି ଜଣେ ଟ୍ରାନ୍ସଜେଣ୍ଡର କିମ୍ବା ଲିଙ୍ଗ-ବିବିଧ ବ୍ୟକ୍ତି ଥିଲେ କି?"
+  }
+ ],
+ "excluded_english_copies": 339,
+ "note": "Questionnaire text only (form labels, hints, constraint messages); no submission data or personal data. 339 rows that Azure returned unchanged in English (guidance hints) were removed: they were not translations. These are unreviewed machine drafts; load them as source=machine, never as approved text."
+}

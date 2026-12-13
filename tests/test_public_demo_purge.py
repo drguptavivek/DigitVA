@@ -312,12 +312,14 @@ class PurgeBase(PublicDemoBase):
 
     #: Covered by the purge but not seeded: a bundle ingest needs an offline
     #: station configuration, which a demo account never has; nor does it
-    #: file a staff deletion request (it deletes itself).
+    #: file a staff deletion request (it deletes itself), nor is it made a
+    #: translator.
     UNSEEDED = {"va_bundle_ingests", "map_bundle_records", "va_bundle_pending_coding", "mas_org_unit_worker",
                 "map_mentor_institute_user", "map_training_participants", "map_project_members",
                 "auth_mobile_codes",
                 "auth_recovery_codes", "auth_totp", "auth_webauthn_credentials",
-                "auth_account_deletion_requests", "va_coder_feedback_notes", "va_consent_withdrawals"}
+                "auth_account_deletion_requests", "va_coder_feedback_notes", "va_consent_withdrawals",
+                "auth_translator_locales"}
 
 
 class PurgeTests(PurgeBase):

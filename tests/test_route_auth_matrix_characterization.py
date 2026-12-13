@@ -101,8 +101,8 @@ GOLDEN = Path(__file__).parent / "fixtures" / "route_auth_matrix.json"
 REGEN = "REGEN_ROUTE_AUTH_MATRIX"
 #: Development check: sweep in reverse order; the matrix must not change.
 REVERSED = "ROUTE_AUTH_MATRIX_REVERSED"
-EXPECTED_RULE_COUNT = 732
-EXPECTED_KEY_COUNT = 747
+EXPECTED_RULE_COUNT = 743
+EXPECTED_KEY_COUNT = 758
 
 SKIPPED_METHODS = {"HEAD", "OPTIONS"}
 STATE_CHANGING = {"POST", "PUT", "PATCH", "DELETE"}
@@ -454,7 +454,7 @@ class RouteAuthMatrixTests(_MatrixBase):
         self.assertEqual(sorted(set(EXCLUDED_ENDPOINTS) - endpoints), [])
         keys = [item for item in keys if item[1].endpoint not in EXCLUDED_ENDPOINTS]
 
-        access = "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user"
+        access = "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user"
         expected_anchor = {
             "bearer": access,
             "cookie": f"{access} xcsrf",

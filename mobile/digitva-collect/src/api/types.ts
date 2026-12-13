@@ -125,6 +125,8 @@ export interface TrainingAccess {
 export interface AccessSummary {
   user: { user_id: string; name: string; coding_languages?: string[] };
   is_admin: boolean;
+  /** Language codes the user translates (policy translator-access.md); absent from older servers. */
+  translator_locales?: string[];
   roles: string[];
   demo_coding: { available: boolean; project_ids: string[] };
   projects: AccessProject[];
@@ -148,6 +150,7 @@ export function parseAccessSummary(value: unknown): AccessSummary {
       typeof value.is_admin !== "boolean" || !record(value.demo_coding) || typeof value.demo_coding.available !== "boolean" ||
       !strings(value.roles) || !strings(value.demo_coding.project_ids) || !Array.isArray(value.projects)) throw new ApiError(200, "malformed_response");
   if (value.user.coding_languages !== undefined && !strings(value.user.coding_languages)) throw new ApiError(200, "malformed_response");
+  if (value.translator_locales !== undefined && !strings(value.translator_locales)) throw new ApiError(200, "malformed_response");
   for (const project of value.projects) {
     if (!record(project) || typeof project.project_id !== "string" || typeof project.project_name !== "string" ||
         typeof project.has_tree !== "boolean" || !Array.isArray(project.grants) || !Array.isArray(project.sites) ||

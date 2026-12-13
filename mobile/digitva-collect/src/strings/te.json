@@ -2390,5 +2390,6 @@
   "queueReleasedCoding": "కోడింగ్ కేసును వదులుకున్నారు.",
   "queueReleasedReview": "సమీక్ష కేసును వదులుకున్నారు. 1వ దశ ఉంచబడింది; NQA, సోషల్ ఆటాప్సీ తొలగించబడ్డాయి.",
   "dateSelect": "తేదీని ఎంచుకోండి",
-  "dateNotSet": "సెట్ చేయలేదు"
+  "dateNotSet": "సెట్ చేయలేదు",
+  "navTranslations": "అనువాదాలు"
 }

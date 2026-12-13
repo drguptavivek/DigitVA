@@ -3,7 +3,7 @@ title: Auth Decorator and RBAC Gating Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-25
+last_updated: 2026-12-12
 ---
 
 # Auth Decorator and RBAC Gating Policy
@@ -86,8 +86,12 @@ def role_required(*roles):
 Supported role strings are exactly the keys of `_ROLE_METHODS`: `"admin"`,
 `"coder"`, `"coding_tester"`, `"reviewer"`, `"data_manager"`, `"site_pi"`,
 `"project_pi"`, `"interviewer"`, `"interview_supervisor"`, `"collaborator"`,
-`"collaborator_pii"`, and `"mentor_institute_admin"`, which is not a grant
-role but a flag on an institute membership.
+`"collaborator_pii"`, `"mentor_institute_admin"`, which is not a grant
+role but a flag on an institute membership, `"view_only_data_manager"`, and
+`"translator"`, which is not a grant role either: it holds when the user has
+any row in `auth_translator_locales`, and opens only the translation routes,
+which then check the language (`can_translate`,
+[Translator Access](translator-access.md)).
 
 ### Role-name validation (at decoration time)
 

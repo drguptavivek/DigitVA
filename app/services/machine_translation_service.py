@@ -13,6 +13,7 @@ placeholder set, which the caller rejects.
 import html
 import logging
 import re
+import sys
 import time
 
 import requests
@@ -46,10 +47,95 @@ class MachineTranslationError(RuntimeError):
 
 
 class NotConfigured(MachineTranslationError):
-    """The Azure Translator settings are absent."""
+    """The provider's settings are absent."""
 
 
-def is_configured() -> bool:
+NAME = "Azure Translator"
+
+
+#: Indic scripts by Unicode block. A draft in one language must not carry letters of
+#: another script: a model can slip into a neighbouring script mid-sentence (Odia
+#: text with Bengali letters), and the other checks (markup, placeholders) pass it.
+_SCRIPT_BLOCKS = {
+    "deva": (0x0900, 0x097F), "beng": (0x0980, 0x09FF), "guru": (0x0A00, 0x0A7F),
+    "gujr": (0x0A80, 0x0AFF), "orya": (0x0B00, 0x0B7F), "taml": (0x0B80, 0x0BFF),
+    "telu": (0x0C00, 0x0C7F), "knda": (0x0C80, 0x0CFF), "mlym": (0x0D00, 0x0D7F),
+    "sinh": (0x0D80, 0x0DFF), "thai": (0x0E00, 0x0E7F), "laoo": (0x0E80, 0x0EFF),
+    "mymr": (0x1000, 0x109F),
+}
+_LOCALE_SCRIPT = {
+    "hi": "deva", "kok": "deva", "mr": "deva", "ne": "deva", "mai": "deva", "bho": "deva",
+    "bn": "beng", "as": "beng", "pa": "guru", "gu": "gujr", "or": "orya",
+    "ta": "taml", "te": "telu", "kn": "knda", "ml": "mlym",
+    "si": "sinh", "th": "thai", "lo": "laoo", "my": "mymr",
+}
+
+
+def script_ok(locale: str, text: str) -> bool:
+    """False when ``text`` has letters of an Indic script other than the language's own.
+
+    The danda (U+0964/0965) is shared by every script and is allowed. A language
+    this table does not know (Urdu, Sindhi, Khasi) is not checked.
+    """
+    own = _LOCALE_SCRIPT.get((locale or "").split("-")[0])
+    if own is None:
+        return True
+    for ch in text or "":
+        code = ord(ch)
+        if code in (0x0964, 0x0965):
+            continue
+        for name, (low, high) in _SCRIPT_BLOCKS.items():
+            if low <= code <= high and name != own:
+                return False
+    return True
+
+
+def provider(name=None):
+    """The active machine-drafting module: Azure (default), Vertex AI, or Anthropic.
+
+    ``name`` (a per-run override) wins; else ``MACHINE_TRANSLATION_PROVIDER``. An
+    unknown value falls back to Azure with a warning so an admin page never
+    fails on a typo. All modules share the interface and the error classes.
+    """
+    name = (name or current_app.config.get("MACHINE_TRANSLATION_PROVIDER") or "azure").strip().lower()
+    if name == "vertex":
+        from app.services import vertex_translation_service
+
+        return vertex_translation_service
+    if name == "anthropic":
+        from app.services import anthropic_translation_service
+
+        return anthropic_translation_service
+    if name != "azure":
+        log.warning("unknown MACHINE_TRANSLATION_PROVIDER %r; using azure", name)
+    return sys.modules[__name__]
+
+
+_MODEL_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_LOCATION_RE = re.compile(r"^[a-z0-9-]{1,32}$")
+
+
+def validate_overrides(provider=None, model=None, location=None) -> None:
+    """Raise ValueError (naming the field, never a value) for a bad per-run override.
+
+    ``model`` applies only to Vertex or Anthropic, and ``location`` applies only
+    to Vertex.
+    """
+    if provider is not None and provider not in ("azure", "vertex", "anthropic"):
+        raise ValueError("provider must be azure, vertex, or anthropic.")
+    for name, value, pattern in (("model", model, _MODEL_RE), ("location", location, _LOCATION_RE)):
+        if value is not None and not (isinstance(value, str) and pattern.fullmatch(value)):
+            raise ValueError(f"{name} is not a valid value.")
+    if model is not None or location is not None:
+        effective = (provider or current_app.config.get("MACHINE_TRANSLATION_PROVIDER") or "azure").strip().lower()
+        if location is not None and effective != "vertex":
+            raise ValueError("location applies only to the vertex provider.")
+        if model is not None and effective not in ("vertex", "anthropic"):
+            raise ValueError("model applies only to the vertex or anthropic providers.")
+
+
+def is_configured(settings=None) -> bool:
+    """``settings`` (per-run overrides) is accepted for the shared interface; Azure has none."""
     cfg = current_app.config
     return bool(cfg.get("AZURE_TRANSLATOR_KEY") and cfg.get("AZURE_TRANSLATOR_REGION"))
 
@@ -136,12 +222,12 @@ def _post(url: str, headers: dict, body: list[dict]) -> list[dict]:
     )
 
 
-def translate_batch(texts: list[str], target: str) -> list[str]:
+def translate_batch(texts: list[str], target: str, settings=None) -> list[str]:
     """English ``texts`` into ``target``, same order. Raises on any failure."""
-    return [t for part in translate_chunks(texts, target) for t in part]
+    return [t for part in translate_chunks(texts, target, settings) for t in part]
 
 
-def translate_chunks(texts: list[str], target: str):
+def translate_chunks(texts: list[str], target: str, settings=None):
     """Yield the translation of each request-sized slice of ``texts`` in order.
 
     A caller that saves each slice as it arrives keeps the earlier ones when a

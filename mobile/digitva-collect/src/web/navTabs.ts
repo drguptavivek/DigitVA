@@ -77,6 +77,8 @@ export function navEntries(bootstrap: NavBootstrap): { primary: NavEntry[]; more
   }
   if (bootstrap.access?.is_admin || roles.includes("admin")) more.push({ key: "/withdrawn-cases", labelKey: "navWithdrawnCases", route: "/withdrawn-cases" });
   if (bootstrap.access?.is_admin || roles.includes("admin")) more.push({ key: "/admin/", labelKey: "homeAdminConsole", serverPath: "/admin/" });
+  // A translator (policy translator-access.md) opens the question-by-question Translator Workbench directly.
+  else if ((bootstrap.access?.translator_locales ?? []).length > 0) more.push({ key: "/admin/translator-workbench", labelKey: "navTranslations", serverPath: "/admin/translator-workbench" });
   return { primary, more };
 }
 

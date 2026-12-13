@@ -3,7 +3,7 @@ title: Policy Docs
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-12-10
+last_updated: 2026-12-13
 ---
 
 # Policy Docs
@@ -48,6 +48,8 @@ Current policy docs:
 - [Request Method Abuse Control Policy](request-method-abuse-control.md)
 - [Site Maintenance Mode Policy](site-maintenance-mode.md)
 - [Server Container Log Retention](server-log-retention.md) — container logs copied from json-file to the app host by rsyslog, 180 days, public-demo visitor IPs included, `root:adm` 0640
+- [Linguistic Translation and Back-Translation Validation Methodology](linguistic-validation-methodology.md) — 5-stage (Stages 0–4) blinded back-translation, clinical comparison, canonical option unification, deterministic gates, and 79-key clinician spot check for `WHO_2022_VA`
+- [Translator Access](translator-access.md) — per-language translator allocation (`auth_translator_locales`), Translator Workbench, single-item AI proposals, and review PDFs
 - [UI String Corrections Policy](ui-strings.md) — admin corrections to Expo UI strings, served without a new build
 - [VA Cause Definitions](va-cause-definitions.md) — WHO VA codes and definitions in the database, admin rich-text editing, coder lookup
 - [Sync Dashboard Operations Policy](sync-dashboard-operations.md)

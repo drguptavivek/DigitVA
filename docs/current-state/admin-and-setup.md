@@ -3,7 +3,7 @@ title: Admin And Setup Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-11
+last_updated: 2026-12-13
 ---
 
 # Admin And Setup Model
@@ -559,7 +559,30 @@ include options contributed to a shared WHO choice list. Coverage badges open
 the matching extension view, with filters preserved in the editor URL. These
 read-only controls leave saved translations, version and lifecycle unchanged.
 
-Admin-only. Lists each instrument locale from `mas_instrument_locales`:
+Admin, and translators for their own languages (owner 2026-12-12,
+[translator-access.md](../policy/translator-access.md)). A translator reaches
+the console (`/admin/`, from the navbar's **Translate** link) and sees only the
+Instrument Translations and UI Strings links; each panel lists only their
+languages and omits the admin-only cards (add a language, workbook import,
+machine drafts, XLIFF import, suggestions queue, Translators) and the
+Deactivate and Unpublish controls (both admin only). The JSON exports, XLIFF
+export, printable review PDFs (`GET /admin/api/instrument-translations/<instrument_code>/<locale>/pdf`,
+WeasyPrint `published` and `review` versions, omitting pending district-staff
+suggestions for translators), and the **Translator Workbench** stay open to them
+for their assigned languages. The Collect web app shows them **Translations**
+under More (`navEntries`, driven by `translator_locales` in `GET /me/access`),
+which opens `/admin/translator-workbench` directly (where each card links to the
+4-track 3-column workbench `/admin/translator-workbench/<locale>`, backed by
+`map_translation_reviews` and `map_translation_proposals`, rate-limited `30/hour`
+single-item AI proposal regeneration, and 4-stage validated vs. raw vs. AI
+provenance badges, plus a link back to the scoped admin panels). The Instrument
+Translations and UI Strings panels also link into the workbench. The routes
+check `can_translate(user, locale)` (`app/services/authz/translators.py`) per
+request; `role_required("admin", "translator")` only admits them. The
+**Translators** card (admin only, `GET`/`PUT /admin/api/translators`) sets a
+user's full language list by email.
+
+Lists each instrument locale from `mas_instrument_locales`:
 language, locale code, headline coverage (all translatable reference items —
 labels, hints, guidance hints, choice labels — informational, decided
 2026-09-19 it never gates activation) with a label breakdown (WHO base +

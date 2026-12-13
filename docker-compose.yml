@@ -113,6 +113,12 @@ services:
     volumes:
       - .:/app
       - minerva_venv:/app/.venv
+    # The checkout is bind-mounted, so the Vertex key in ./private/gcp would be
+    # readable here (the internet-facing process). It is masked: the key is for
+    # the workers only (which mount it at /run/gcp). On servers also keep
+    # GCP_CREDENTIALS_DIR outside the checkout.
+    tmpfs:
+      - /app/private/gcp:size=1m,mode=0700
     environment:
       - EXPO_CLIENT_DIST=${EXPO_CLIENT_DIST:-/opt/digitva/expo-client}
       - SECRET_KEY=${SECRET_KEY}
@@ -132,6 +138,16 @@ services:
       - ICD11_API_CACHE_REDIS_URL=redis://:${REDIS_PASSWORD}@minerva_icd_cache_redis_service:6379/0
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@minerva_redis_service:6379/0
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD}@minerva_redis_service:6379/0
+      # Machine drafting through Google Vertex AI (docs/policy/ui-strings.md,
+      # "Machine providers"). Values come from .env; blank keeps Azure.
+      - MACHINE_TRANSLATION_PROVIDER=${MACHINE_TRANSLATION_PROVIDER:-azure}
+      - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT:-}
+      - GOOGLE_CLOUD_LOCATION=${GOOGLE_CLOUD_LOCATION:-}
+      - VERTEX_PROJECT=${VERTEX_PROJECT:-}
+      - VERTEX_LOCATION=${VERTEX_LOCATION:-}
+      - VERTEX_TRANSLATION_MODEL=${VERTEX_TRANSLATION_MODEL:-}
+      # GOOGLE_APPLICATION_CREDENTIALS is deliberately not passed here: google-auth
+      # reads a set-but-empty value as a file path. Set it in .env (load_dotenv).
       - ICD11_API_BASE_URL=http://icd_api_service
       - TYPESENSE_HOST=minerva_typesense_service
       - TYPESENSE_PORT=8108
@@ -230,6 +246,12 @@ services:
     volumes:
       - .:/app
       - minerva_venv:/app/.venv
+      # Application Default Credentials file for Vertex AI, workers only: the
+      # internet-facing web process queues the drafting job and never calls
+      # Vertex itself. Read-only; the folder may stay empty (and Compose creates
+      # it) when Vertex is not used. Dev runs the CLI in the app container, so
+      # docker-compose.override.yml mounts it there too.
+      - ${GCP_CREDENTIALS_DIR:-./private/gcp}:/run/gcp:ro
     environment:
       - SECRET_KEY=${SECRET_KEY}
       - CAPTCHA_HMAC_KEY=${CAPTCHA_HMAC_KEY:-}
@@ -247,6 +269,16 @@ services:
       - ICD11_API_CACHE_REDIS_URL=redis://:${REDIS_PASSWORD}@minerva_icd_cache_redis_service:6379/0
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@minerva_redis_service:6379/0
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD}@minerva_redis_service:6379/0
+      # Machine drafting through Google Vertex AI (docs/policy/ui-strings.md,
+      # "Machine providers"). Values come from .env; blank keeps Azure.
+      - MACHINE_TRANSLATION_PROVIDER=${MACHINE_TRANSLATION_PROVIDER:-azure}
+      - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT:-}
+      - GOOGLE_CLOUD_LOCATION=${GOOGLE_CLOUD_LOCATION:-}
+      - VERTEX_PROJECT=${VERTEX_PROJECT:-}
+      - VERTEX_LOCATION=${VERTEX_LOCATION:-}
+      - VERTEX_TRANSLATION_MODEL=${VERTEX_TRANSLATION_MODEL:-}
+      # GOOGLE_APPLICATION_CREDENTIALS is deliberately not passed here: google-auth
+      # reads a set-but-empty value as a file path. Set it in .env (load_dotenv).
     secrets:
       - pii_kem_private_key
     depends_on:

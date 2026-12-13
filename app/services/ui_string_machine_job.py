@@ -2,7 +2,7 @@
 
 Policy: docs/policy/ui-strings.md ("Machine candidates"). For each target locale
 the job finds the English keys the bundled file lacks (or holds only whitespace)
-and that have no override row of any source, asks Azure Translator, and inserts
+and that have no override row of any source, asks the machine provider (Azure Translator, or Vertex AI with context), and inserts
 ``source='machine'`` rows with ``ON CONFLICT DO NOTHING``. It never updates a
 row, so an edit, an accepted text or an earlier candidate is never overwritten,
 and nothing it writes is served until an administrator accepts it.
@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app import db
 from app.models.mas_ui_string_override import MasUiStringOverride
+from app.services import machine_translation_context as contexts
 from app.services import machine_translation_service as azure
 from app.services import ui_string_service as uis
 from app.services.instrument_translation_service import (
@@ -133,7 +134,7 @@ def _missing(locale: str, english: dict) -> list[str]:
 
 
 def _run_locale(locale: str, english: dict, dry_run: bool, limit: int | None,
-                client=None, token: str = "") -> dict:
+                client=None, token: str = "", context=None, overrides=None) -> dict:
     result = {"created": 0, "rejected": 0, "skipped": 0, "errors": 0}
     todo = _missing(locale, english)
     result["skipped"] = len(english) - len(todo)
@@ -147,11 +148,20 @@ def _run_locale(locale: str, english: dict, dry_run: bool, limit: int | None,
     # Each request's drafts are committed before the next is sent, so a later
     # failure keeps them and a rerun drafts only what is still missing.
     now, pos = datetime.now(UTC), 0
+    # End the read transaction: a model call can outlast the database's
+    # idle_in_transaction_session_timeout (30 s), which would kill the connection.
+    # Nothing is pending here, so commit (a rollback would drop a caller's fixtures).
+    db.session.commit()
     try:
-        for translated in azure.translate_chunks([english[k] for k in todo], locale):
+        # ``context`` is set only for a provider that can use it (Vertex).
+        extra = ([context(k) for k in todo],) if context else ()
+        kw = {"settings": overrides} if overrides else {}
+        for translated in azure.provider((overrides or {}).get("provider")).translate_chunks(
+            [english[k] for k in todo], locale, *extra, **kw
+        ):
             keys, pos = todo[pos:pos + len(translated)], pos + len(translated)
             for key, text in zip(keys, translated):
-                if not _acceptable(text, english[key]):
+                if not _acceptable(text, english[key]) or not azure.script_ok(locale, text):
                     result["rejected"] += 1
                     continue
                 inserted = db.session.execute(
@@ -180,20 +190,29 @@ def _run_locale(locale: str, english: dict, dry_run: bool, limit: int | None,
     return result
 
 
-def run(locales=None, dry_run: bool = False, limit: int | None = None) -> dict:
+def run(locales=None, dry_run: bool = False, limit: int | None = None,
+        overrides: dict | None = None) -> dict:
     """Create machine candidates; returns ``{locale: counts}`` under ``results``.
 
-    Raises :class:`~app.services.machine_translation_service.NotConfigured`
+    ``overrides`` is an optional ``{"provider", "model", "location"}`` dict for
+    this run only; it is validated and passed down, never written to the config.
+    The provider is otherwise ``MACHINE_TRANSLATION_PROVIDER`` (Azure by default). Raises
+    :class:`~app.services.machine_translation_service.NotConfigured`
     (unless ``dry_run``), :class:`AlreadyRunning`, or ``UiStringError`` for a
     locale outside the allow-list.
     """
+    overrides = {k: v for k, v in (overrides or {}).items() if v is not None}
+    azure.validate_overrides(**overrides)
     chosen = list(locales) if locales else list(uis.MACHINE_LOCALES)
     for code in chosen:
         if code not in uis.MACHINE_LOCALES:
             raise uis.UiStringError(f"{code!r} is not a machine-translation locale.")
-    if not dry_run and not azure.is_configured():
-        raise azure.NotConfigured("Azure Translator is not configured.")
+    prov = azure.provider(overrides.get("provider"))
+    if not dry_run and not prov.is_configured(overrides):
+        raise azure.NotConfigured(f"{prov.NAME} is not configured.")
     english = uis._bundle(BASE_LOCALE)
+    context = contexts.ui_contexts(english) if getattr(prov, "ACCEPTS_CONTEXT", False) else None
+    log.info("machine translation of UI strings with %s", prov.NAME)
 
     client = _redis()
     token = _acquire(client)
@@ -202,14 +221,16 @@ def run(locales=None, dry_run: bool = False, limit: int | None = None) -> dict:
     status = {
         "state": "running",
         "dry_run": dry_run,
+        "provider": prov.NAME,
         "started_at": datetime.now(UTC).isoformat(),
         "results": {},
     }
+    status.update({k: overrides[k] for k in ("model", "location") if overrides.get(k)})
     if not dry_run:
         _save(client, status)
     try:
         for code in chosen:
-            status["results"][code] = _run_locale(code, english, dry_run, limit, client, token)
+            status["results"][code] = _run_locale(code, english, dry_run, limit, client, token, context, overrides)
             if not dry_run:
                 _save(client, status)
         status["state"] = "done"

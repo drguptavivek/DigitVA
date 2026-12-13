@@ -2395,5 +2395,6 @@
   "queueReleasedCoding": "କୋଡିଂ କେସ୍ ଛାଡ଼ାଗଲା।",
   "queueReleasedReview": "ସମୀକ୍ଷା କେସ୍ ଛାଡ଼ାଗଲା। ଷ୍ଟେପ୍ 1 ରହିଲା; NQA ଓ ସାମାଜିକ ଶବ ପରୀକ୍ଷା ସଫା ହେଲା।",
   "dateSelect": "ତାରିଖ ବାଛନ୍ତୁ",
-  "dateNotSet": "ସେଟ୍ ହୋଇନାହିଁ"
+  "dateNotSet": "ସେଟ୍ ହୋଇନାହିଁ",
+  "navTranslations": "ଅନୁବାଦ"
 }

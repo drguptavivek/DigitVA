@@ -3,7 +3,7 @@ title: Access Control Model
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-30
+last_updated: 2026-12-12
 ---
 
 # Access Control Model
@@ -113,6 +113,10 @@ DigitVA uses these roles:
 - `interview_supervisor` (Tier 3 — Health-system field supervision, PII)
 
 Roles are additive and do not inherit from each other.
+
+A **translator** is not a grant role: it is a per-user list of language codes
+an administrator allocates, opening only the translation panels for those
+languages. See [Translator Access](translator-access.md) (owner 2026-12-12).
 
 ## Role Meaning
 

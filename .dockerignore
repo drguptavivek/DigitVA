@@ -38,6 +38,13 @@ desktop/
 vendor/who-icd11-api/
 vendor/smartva-analyze/rust/evidence/
 resource/pyodk
+# Keep the ~47 MB of 4-stage validation Markdown reports and already-applied
+# machine-fix logs in git and dev bind-mounts only; ship just the 6 KB
+# provenance registry and 3.5 MB queued human corrections so staging
+# Workbench & Review PDFs keep 4-Stage Validated and PROPOSED badges.
+resource/linguistic_validation_2026_12_12/**
+!resource/linguistic_validation_2026_12_12/provenance.json
+!resource/linguistic_validation_2026_12_12/*_human_corrections.json
 security-audit/
 bin/
 *.amr

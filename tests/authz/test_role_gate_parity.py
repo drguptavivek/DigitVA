@@ -5,8 +5,9 @@ form-resolved (``_get_granted_va_forms``). The parity table below runs every
 fixture user through both the legacy predicate and the new gate, so a user
 whose gate opens or closes differently fails by name.
 
-``mentor_institute_admin`` is a membership flag, not a grant: effective_roles
-does not answer it and the gate keeps its predicate.
+``mentor_institute_admin`` is a membership flag and ``translator`` a language
+assignment, not grants: effective_roles does not answer them and the gate
+keeps their predicates.
 """
 from datetime import UTC, datetime
 
@@ -33,6 +34,9 @@ LEGACY = {
     "death_reporter": lambda u: u.is_death_reporter(),
     "interview_supervisor": lambda u: u.is_interview_supervisor(),
     "mentor_institute_admin": lambda u: u.is_mentor_institute_admin(),
+    # A language assignment (auth_translator_locales), not a grant: the gate
+    # keeps its own predicate (docs/policy/translator-access.md).
+    "translator": lambda u: u.is_translator(),
     # New with digitva-yg9j, no legacy predicate: authz's own answer.
     "view_only_data_manager": lambda u: any(
         g.role == R.data_manager and not g.worker_backed and resolve_grants(u)._mentor_member()
@@ -133,7 +137,7 @@ class RoleGateParityTests(AuthzFixtureMixin, BaseTestCase):
             self.assertTrue(_ROLE_METHODS["data_manager"](user))
             with count_queries() as statements:
                 for role in LEGACY:
-                    if role != "mentor_institute_admin":
+                    if role not in ("mentor_institute_admin", "translator"):  # these two read their own tables
                         _ROLE_METHODS[role](user)
             self.assertEqual(statements, [])
 

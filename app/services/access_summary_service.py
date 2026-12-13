@@ -40,6 +40,7 @@ from app.services import training_demo_service
 from app.services.authz import action_reach, resolve_grants, role_flags
 from app.services.authz.actions import ADMIN_BYPASS, DEMO_VIRTUAL_ROLES
 from app.services.authz.consulted import mark_consulted
+from app.services.authz.translators import translator_locales
 from app.services.case_content_service import social_autopsy_enabled
 from app.services.cod_entry_mode import project_mode
 from app.services.viewer_pii_service import pii_scope, sees_pii_in_any_project
@@ -176,6 +177,8 @@ def build_access_summary(user, *, native: bool | None = None) -> dict:
             "coding_languages": list(user.vacode_language or []),
         },
         "is_admin": resolved.is_admin,
+        # Language codes only, no personal data (docs/policy/translator-access.md).
+        "translator_locales": sorted(translator_locales(user)),
         "account": {
             "privileged": bool(
                 {"admin", "data_manager"} & role_flags(user, _grants=resolved)

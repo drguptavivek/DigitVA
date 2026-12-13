@@ -350,7 +350,7 @@ class AdminApiTests(BaseTestCase):
         # (docs/policy/auth-decorator-rbac.md:88).
         self.assertEqual(
             response.get_json()["error"],
-            "admin or project_pi access is required.",
+            "admin or project_pi or translator access is required.",
         )
 
     def test_bootstrap_returns_csrf_contract_and_scope_for_project_pi(self):

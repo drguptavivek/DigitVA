@@ -335,6 +335,12 @@ class VaUsers(UserMixin, db.Model):
 
         return bool(administered_institutes(self.user_id))
 
+    def is_translator(self) -> bool:
+        """Allocated any language to translate (docs/policy/translator-access.md)."""
+        from app.services.authz.translators import is_translator
+
+        return is_translator(self)
+
     def is_admin(self):
         # A device bearer token carries a credential-scoped view of the
         # account.  Do not let a mixed collector/admin account regain the

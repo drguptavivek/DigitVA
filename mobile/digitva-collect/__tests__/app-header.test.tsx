@@ -554,3 +554,15 @@ test("bottom tab labels wrap at spaces only, never inside a word", () => {
   expect(rule).toContain("hyphens:none");
   expect(rule).not.toMatch(/anywhere|break-all|break-word/);
 });
+
+test("translator sees Translations link pointing directly to the Translator Workbench", () => {
+  const b = boot([]) as unknown as { user: { user_id: string; name: string }; access: { roles: string[]; translator_locales?: string[] }; capabilities: Record<string, boolean> };
+  b.access.translator_locales = ["ta"];
+  mockBootstrap = b;
+  mockWidth = 375;
+  mountAll();
+  act(() => moreButton().click());
+  const linkEl = host.querySelector("[role='menuitem'][href='/admin/translator-workbench']");
+  expect(linkEl).not.toBeNull();
+  expect(host.querySelector("[role='menuitem'][href='/admin/']")).toBeNull();
+});

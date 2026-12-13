@@ -3,7 +3,7 @@ title: UI String Corrections Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-06
+last_updated: 2026-12-12
 ---
 
 # UI String Corrections Policy
@@ -15,7 +15,9 @@ The bundled JSON stays the shipped default and the offline fallback.
 ## Who
 
 Admin only, as the questionnaire translations editor is (owner decision,
-2026-10-12). No translator role is decided. The admin page sits under Setup,
+2026-10-12), except that a translator allocated a language may edit, accept,
+revert, export and publish it, but not unpublish it (owner 2026-12-12,
+[Translator Access](translator-access.md)). The admin page sits under Setup,
 beside Instrument Translations, and every write is refused to any other role
 on the server, whatever the page shows.
 
@@ -95,7 +97,9 @@ translation packs (`docs/policy/va-form-project-configuration.md`).
 
 A UI language reaches clients only once an administrator publishes it on the
 UI strings page ("UI languages" card, `PUT /admin/api/ui-languages/<locale>`,
-admin only, CSRF-checked). Each language is one `mas_ui_locale` row: the code
+admin only, CSRF-checked). A translator allocated the language may publish
+it on the same card (never unpublish it), but never add a language or change its name,
+tag or direction ([Translator Access](translator-access.md)). Each language is one `mas_ui_locale` row: the code
 (2 or 3 lower-case letters, never `en`), its name in its own script, a BCP 47
 tag starting with the code (`pa-IN`), the direction (`ltr` or `rtl`) and the
 published flag. Adding a language makes it editable on the page, with machine
@@ -220,6 +224,51 @@ language lacks to be drafted by machine, then review each draft.
   `Retry-After` honoured on 429/503. Drafts are committed per request, so a
   failure part-way keeps them and a rerun drafts only the remainder; the page
   shows the language's error message.
+
+### Machine providers (decided 2026-12-12)
+
+Machine drafting has three providers; the questionnaire drafting
+(`docs/policy/va-form-project-configuration.md`) uses the same choice.
+
+- **Azure Translator** is the default and behaves as described above. It
+  translates each string alone and cannot use context.
+- **Google Vertex AI (Gemini)** is optional, chosen by
+  `MACHINE_TRANSLATION_PROVIDER=vertex` (or `--provider vertex` on the CLI for
+  one run). It translates in context: with each string it is given a short
+  English note on where the string sits (for a UI string, its key and the
+  English of neighbouring keys with the same prefix; for the questionnaire, the
+  group, the question's own wording and the sibling answer options), so that
+  "Head" in "Relationship to head of household" is the household's head, not an
+  honorific. Settings: `VERTEX_PROJECT`, `VERTEX_LOCATION`,
+  `VERTEX_TRANSLATION_MODEL`; credentials are Application Default Credentials
+  from the environment, never in the repository and never logged. An admin or
+  script may override the model and location for one run (`--model`,
+  `--location`, or the same fields on the admin API) without changing the settings.
+- **Anthropic (Claude)** is the third optional provider, chosen by
+  `MACHINE_TRANSLATION_PROVIDER=anthropic` (or `--provider anthropic` on the
+  CLI or admin API for one run). It uses the same context, prompt rules,
+  bounded glossary, and human parent-question wording as Vertex AI. Settings:
+  `ANTHROPIC_API_KEY` (never in the repository and never logged) and optional
+  `ANTHROPIC_TRANSLATION_MODEL` (defaulting to `AI_ANALYTICS_MODEL_ANTHROPIC` /
+  `claude-sonnet-5-5`). A `--model` override is supported for one run;
+  `--location` is rejected as Vertex-only.
+- **Dev re-sync of questionnaire rows:** `instrument-translations merge-rows` is a
+  dev tool. It writes into `approved` locales without demoting them (workbook and
+  XLIFF import do demote), because snapshot human rows count as already reviewed
+  text. What guards human text entering from a file is the header `taken_from`, the
+  explicit `--accept-human` flag and the required `--actor`.
+- **What is sent, all providers:** English source text and English context
+  (question wording, group, option lists) only. For questionnaire drafting on
+  Vertex or Anthropic, requests also include the bounded questionnaire glossary
+  (`resource/machine_translation_glossary.json`) and, when available, the
+  locale's existing human-translated (`imported`/`edited`) parent question
+  wording (static WHO VA form definitions only; never user, case or site
+  data).
+- **What is written, all providers:** `source='machine'` rows, insert only,
+  never served until an administrator accepts or edits them. The checks above
+  apply unchanged.
+- **Medical terms** in any provider's drafts must be checked by a
+  clinician-translator before they are accepted.
 
 ## Keeping translations across a cutover (decided 2026-10-24, digitva-3b65)
 

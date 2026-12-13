@@ -1,0 +1,5417 @@
+{
+ "instrument_code": "WHO_2022_VA",
+ "taken_from": "staging",
+ "taken_on": "2026-12-12",
+ "scope": "human translations (source imported or edited) of the questionnaire extension forms (equity, social autopsy, medical records, death summary, DORIS support, narration language, ABHA, DigitVA layer); core WHO text is not included",
+ "note": "Questionnaire text only; no submission or personal data. Load so that a human row replaces a machine draft and never overwrites a different human row.",
+ "rows": [
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "ds_available",
+   "field": "label",
+   "text": "মৃত ব্যক্তির জন্য কি কোনো মৃত্যু সংক্ষিপ্তসার / সনদের নথি (ছবি) উপলব্ধ আছে?",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "ds_count",
+   "field": "label",
+   "text": "How many images for death summary / certificate document? (Max: 05)\nমৃত্যু সংক্ষিপ্তসার / সনদের নথির জন্য মোট কতটি ছবি আছে? (সর্বোচ্চ: ০৫)",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "ds_im1",
+   "field": "label",
+   "text": "মৃত্যু নথি ছবি 01",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "ds_im2",
+   "field": "label",
+   "text": "মৃত্যু নথি ছবি 02",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "ds_im3",
+   "field": "label",
+   "text": "মৃত্যু নথি ছবি 03",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "ds_im4",
+   "field": "label",
+   "text": "মৃত্যু নথি ছবি 04",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "ds_im5",
+   "field": "label",
+   "text": "মৃত্যু নথি ছবি 05",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "imagenarr",
+   "field": "label",
+   "text": "(Capture image for narration) Thank you for your information. Now can you please tell me in your own words about the events that led to the death? \n(বর্ণনার জন্য ফটোগ্রাফ তুলুন) আপনার তথ্যের জন্য ধন্যবাদ। এখন আপনি কি অনুগ্রহ করে নিজের কথায় সেই ঘটনাগুলি সম্পর্কে বলতে পারেন যা মৃত্যুর কারণ হয়েছিল?",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_available",
+   "field": "label",
+   "text": "মৃত ব্যক্তির সাথে সম্পর্কিত কোনো চিকিৎসা নথি কি পাওয়া যাবে?",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "label",
+   "text": "How many images for medical documents? (Max: 30)\nচিকিৎসা নথির জন্য কতটি ফটোগ্রাফ? (সর্বাধিক: 30)",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im1",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 01",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im10",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 10",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im11",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 11",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im12",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 12",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im13",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 13",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im14",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 14",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im15",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 15",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im16",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 16",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im17",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 17",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im18",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 18",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im19",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 19",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im2",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 02",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im20",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 20",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im21",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 21",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im22",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 22",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im23",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 23",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im24",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 24",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im25",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 25",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im26",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 26",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im27",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 27",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im28",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 28",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im29",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 29",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im3",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 03",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im30",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 30",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im4",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 04",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im5",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 05",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im6",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 06",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im7",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 07",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im8",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 08",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "md_im9",
+   "field": "label",
+   "text": "চিকিৎসা নথির ফটোগ্রাফ 09",
+   "source": "imported"
+  },
+  {
+   "locale": "bn",
+   "item_kind": "question",
+   "item_key": "narr_language",
+   "field": "label",
+   "text": "বর্ণনার ভাষা",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/DK",
+   "field": "label",
+   "text": "पता नहीं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/no",
+   "field": "label",
+   "text": "नहीं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/yes",
+   "field": "label",
+   "text": "हाँ",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sa_tu/days",
+   "field": "label",
+   "text": "दिन",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sa_tu/hours",
+   "field": "label",
+   "text": "घंटे",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sa_tu/minutes",
+   "field": "label",
+   "text": "मिनट",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sa_tu/na",
+   "field": "label",
+   "text": "लागू नहीं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas01/1",
+   "field": "label",
+   "text": "निजी कैशलेस",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas01/2",
+   "field": "label",
+   "text": "निजी प्रतिपूर्ति",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas01/3",
+   "field": "label",
+   "text": "आयुष्मान भारत",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas01/4",
+   "field": "label",
+   "text": "राज्य/केंद्र सरकार",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas01/5",
+   "field": "label",
+   "text": "कर्मचारी आधारित (ईएसआई/सीजीएचएस/अन्य)",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas01/6",
+   "field": "label",
+   "text": "कोई नहीं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas02/1",
+   "field": "label",
+   "text": "बहुत जल्द ही मृत्यु हो गई",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas02/2",
+   "field": "label",
+   "text": "वित्तीय बाधा",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas02/3",
+   "field": "label",
+   "text": "परिवहन की कमी",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas02/4",
+   "field": "label",
+   "text": "मदद करने के लिए लोगों की कमी",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas02/5",
+   "field": "label",
+   "text": "स्वास्थ्य सुविधा बहुत दूर",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas02/6",
+   "field": "label",
+   "text": "अन्य",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas03/1",
+   "field": "label",
+   "text": "चिकित्सक द्वारा घर पर दौरा",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas03/2",
+   "field": "label",
+   "text": "व्यक्तिगत चिकित्सक",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas03/3",
+   "field": "label",
+   "text": "छोटा अस्पताल",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas03/4",
+   "field": "label",
+   "text": "मध्यम अस्पताल",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas03/5",
+   "field": "label",
+   "text": "बड़े अस्पताल (सरकारी/निजी मेडिकल कॉलेज)",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas03/6",
+   "field": "label",
+   "text": "अन्य",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas04/1",
+   "field": "label",
+   "text": "होम",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas04/2",
+   "field": "label",
+   "text": "अस्पताल",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas04/3",
+   "field": "label",
+   "text": "पारगमन में",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas04/4",
+   "field": "label",
+   "text": "अन्य",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas05/1",
+   "field": "label",
+   "text": "सरकारी एम्बुलेंस",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas05/2",
+   "field": "label",
+   "text": "गैर-सरकारी एम्बुलेंस",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas05/3",
+   "field": "label",
+   "text": "स्वयं का मोटर वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas05/4",
+   "field": "label",
+   "text": "स्वयं का गैर-मोटर वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas05/5",
+   "field": "label",
+   "text": "किराए पर लिया गया मोटर वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas05/6",
+   "field": "label",
+   "text": "किराए पर लिया गया गैर-मोटर वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas05/7",
+   "field": "label",
+   "text": "शारीरिक रूप से ले जाया गया",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas05/8",
+   "field": "label",
+   "text": "अन्य",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas06/1",
+   "field": "label",
+   "text": "सरकारी एम्बुलेंस",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas06/2",
+   "field": "label",
+   "text": "गैर-सरकारी एम्बुलेंस",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas06/3",
+   "field": "label",
+   "text": "स्वयं का मोटर वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas06/4",
+   "field": "label",
+   "text": "स्वयं का गैर-मोटर वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas06/5",
+   "field": "label",
+   "text": "शारीरिक रूप से ले जाया गया",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas06/6",
+   "field": "label",
+   "text": "लागू नहीं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas07/1",
+   "field": "label",
+   "text": "सुविधा का अभाव",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas07/2",
+   "field": "label",
+   "text": "विशेषज्ञ उपलब्ध नहीं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas07/3",
+   "field": "label",
+   "text": "वित्तीय बाधाएँ",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "choice",
+   "item_key": "sas07/4",
+   "field": "label",
+   "text": "रोगी/परिवार का निर्णय",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "Id10366_confirm",
+   "field": "label",
+   "text": "जन्म के समय ${Id10366} ग्राम वज़न होना असामान्य है। कार्ड देखें और पुष्टि करें कि वज़न ग्राम में ही है।",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "abha_address",
+   "field": "hint",
+   "text": "उदाहरण: name@abdm",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "abha_address",
+   "field": "label",
+   "text": "मृतक का ABHA पता, यदि ज्ञात हो",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "digitva_outcome",
+   "field": "label",
+   "text": "साक्षात्कार का परिणाम",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "digitva_visit_note",
+   "field": "label",
+   "text": "मुलाक़ात नोट",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "dob_month_year",
+   "field": "label",
+   "text": "मृतक का जन्म किस महीने और वर्ष में हुआ था?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "dob_precision",
+   "field": "label",
+   "text": "क्या जन्म का महीना और साल, या सिर्फ साल, पता है?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "dob_year",
+   "field": "label",
+   "text": "मृतक का जन्म किस वर्ष हुआ था?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_autopsy_findings",
+   "field": "label",
+   "text": "क्या पोस्टमार्टम के नतीजे उपलब्ध कराए गए थे?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_autopsy_requested",
+   "field": "label",
+   "text": "क्या शव-परीक्षण (ऑटोप्सी) के लिए कहा गया था?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_hours_survived",
+   "field": "label",
+   "text": "बच्चा कितने घंटे जीवित रहा?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_injury_date",
+   "field": "label",
+   "text": "वह किस तारीख को घायल हुआ/हुई?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_injury_date_known",
+   "field": "label",
+   "text": "क्या चोट लगने की तारीख पता है?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_injury_legal_war",
+   "field": "label",
+   "text": "क्या यह चोट पुलिस या कानूनी कार्रवाई से लगी थी, या फिर युद्ध से?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_injury_month_year",
+   "field": "label",
+   "text": "वह किस महीने और साल में घायल हुआ/हुई थी?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_injury_place",
+   "field": "label",
+   "text": "चोट कहाँ लगी?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_mother_age",
+   "field": "label",
+   "text": "बच्चे के जन्म के समय, उसकी माँ की उम्र (पूरे वर्षों में) कितनी थी?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_pregnancy_weeks",
+   "field": "label",
+   "text": "गर्भावस्था कितने पूरे हफ्तों की थी? (केवल तभी बताएं जब पता हो, जैसे कि प्रसव-पूर्व कार्ड से)",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_surgery_performed",
+   "field": "label",
+   "text": "क्या मौत से पहले उसका ऑपरेशन हुआ था?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_surgery_reason",
+   "field": "label",
+   "text": "यह किस बीमारी या स्थिति के लिए किया गया था?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_surgery_type",
+   "field": "label",
+   "text": "कौन-सा ऑपरेशन किया गया?",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_surgery_when",
+   "field": "label",
+   "text": "मृत्यु से कितने समय पहले ऑपरेशन हुआ था? (संख्या)",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "doris_surgery_when_unit",
+   "field": "label",
+   "text": "इकाई",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "ds_available",
+   "field": "label",
+   "text": "क्या मृतक के लिए कोई मृत्यु सारांश / प्रमाण पत्र दस्तावेज़ (छवियाँ) उपलब्ध है?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "ds_count",
+   "field": "label",
+   "text": "How many images for death summary / certificate document? (Max: 05)\nमृत्यु सारांश / प्रमाण पत्र दस्तावेज़ की कितनी छवियाँ हैं? (अधिकतम: ०५)",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "ds_im1",
+   "field": "label",
+   "text": "मृत्यु दस्तावेज़ छवि 01",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "ds_im2",
+   "field": "label",
+   "text": "मृत्यु दस्तावेज़ छवि 02",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "ds_im3",
+   "field": "label",
+   "text": "मृत्यु दस्तावेज़ छवि 03",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "ds_im4",
+   "field": "label",
+   "text": "मृत्यु दस्तावेज़ छवि 04",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "ds_im5",
+   "field": "label",
+   "text": "मृत्यु दस्तावेज़ छवि 05",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "eventchronology",
+   "field": "label",
+   "text": "घटना कालक्रम",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "imagenarr",
+   "field": "label",
+   "text": "(Capture image for narration) Thank you for your information. Now can you please tell me in your own words about the events that led to the death?\n(विवरण के लिए फ़ोटोग्राफ़ लें) आपकी जानकारी के लिए धन्यवाद। अब क्या आप कृपया अपने शब्दों में उन घटनाओं के बारे में बता सकते हैं जो मृत्यु का कारण बनीं?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "interview_outcome",
+   "field": "hint",
+   "text": "नियम: यदि सहमति नहीं दी गई तो 'अस्वीकृत' करें, यदि प्रत्येक आवश्यक प्रश्न का उत्तर दिया गया है तो 'पूर्ण' करें। अन्यथा 'आंशिक रूप से पूर्ण' या 'उत्तरदाता उपलब्ध नहीं' का चयन करें।",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "interview_outcome",
+   "field": "label",
+   "text": "साक्षात्कार का परिणाम",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_available",
+   "field": "label",
+   "text": "क्या मृतक से संबंधित कोई मेडिकल दस्तावेज़ उपलब्ध हैं?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "label",
+   "text": "How many images for medical documents? (Max: 30)\nमेडिकल दस्तावेज़ों के लिए कितने फ़ोटोग्राफ़ हैं? (अधिकतम: 30)",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im1",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 01",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im10",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 10",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im11",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 11",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im12",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 12",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im13",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 13",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im14",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 14",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im15",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 15",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im16",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 16",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im17",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 17",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im18",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 18",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im19",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 19",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im2",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 02",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im20",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 20",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im21",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 21",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im22",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 22",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im23",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 23",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im24",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 24",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im25",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 25",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im26",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 26",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im27",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 27",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im28",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 28",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im29",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 29",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im3",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 03",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im30",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 30",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im4",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 04",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im5",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 05",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im6",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 06",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im7",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 07",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im8",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 08",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "md_im9",
+   "field": "label",
+   "text": "मेडिकल दस्तावेज़ फ़ोटोग्राफ़ 09",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "narr_language",
+   "field": "label",
+   "text": "वर्णन की भाषा",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "reachinghealthcare",
+   "field": "label",
+   "text": "स्वास्थ्य देखभाल केंद्र (HCF) तक पहुँचना",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa01",
+   "field": "label",
+   "text": "1. क्या मृतक के पास कोई स्वास्थ्य बीमा था?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa02",
+   "field": "label",
+   "text": "3. क्या उस बीमारी के लिए कोई स्वास्थ्य देखभाल उपलब्ध कराई गई थी जिसके कारण मृत्यु हुई?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa03",
+   "field": "label",
+   "text": "4. यदि सलाह के अनुसार कोई स्वास्थ्य देखभाल नहीं ली गई या उपचार नहीं दिया गया, तो इसके क्या कारण थे?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa04",
+   "field": "label",
+   "text": "4.1 कृपया अन्य कारण बताएं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa05",
+   "field": "label",
+   "text": "5. यदि हाँ, तो प्रथम परामर्श का प्रकार",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa05_a",
+   "field": "label",
+   "text": "5.1 कृपया पहली परामर्श के अन्य प्रकार को बताएं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa06",
+   "field": "label",
+   "text": "2. मृत्यु का स्थान",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa06_a",
+   "field": "label",
+   "text": "2.1 कृपया अन्य मृत्यु स्थान बताएं",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa07",
+   "field": "label",
+   "text": "6. घर से अस्पताल तक पहुँचने के लिए किस परिवहन का उपयोग किया गया?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa07_a",
+   "field": "label",
+   "text": "6.1 कृपया घर से स्वास्थ्य केंद्र तक पहुँचने के लिए उपयोग किए गए अन्य परिवहन का उल्लेख करें।",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa08",
+   "field": "label",
+   "text": "11. उच्चतर केंद्र के लिए रेफर करने की स्थिति में, प्रयुक्त परिवहन",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa09",
+   "field": "label",
+   "text": "7. आप मरीज़ को कितने अस्पतालों में ले गए?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa10",
+   "field": "label",
+   "text": "8. क्या मरीज को किसी अन्य स्वास्थ्य सुविधा के लिए रेफर किया गया था?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa11",
+   "field": "label",
+   "text": "9. रेफरल का कारण क्या था?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa12",
+   "field": "label",
+   "text": "10. क्या मरीज रेफर किये गए संस्थान में गया था?",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa13",
+   "field": "label",
+   "text": "12.1. कृपया स्वास्थ्य सेवा प्राप्त करने के निर्णय में लिया गया समय दर्ज करें (in ${sa_tu13})",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa14",
+   "field": "label",
+   "text": "13.1. कृपया परिवहन की व्यवस्था करने में लिया गया समय दर्ज करें (in ${sa_tu14})",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa15",
+   "field": "label",
+   "text": "14.1. कृपया पहले स्वास्थ्य केंद्र/चिकित्सक तक पहुँचने में लिया गया समय दर्ज करें (in ${sa_tu15})",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa16",
+   "field": "label",
+   "text": "15.1. कृपया डॉक्टर द्वारा रोगी को देखने में लिया गया समय दर्ज करें (in ${sa_tu16})",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa17",
+   "field": "label",
+   "text": "16.1. कृपया उपचार शुरू करने या उच्च केंद्र के लिए रेफ़रल करने में लिया गया समय दर्ज करें (in ${sa_tu17})",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa18",
+   "field": "label",
+   "text": "17.1. कृपया उस स्वास्थ्य केंद्र तक पहुँचने में लिया गया समय दर्ज करें जहाँ मृत्यु हुई  (in ${sa_tu18})",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa19",
+   "field": "hint",
+   "text": "कृपया स्वास्थ्य सेवा लेने का निर्णय करने से लेकर मृत्यु होने तक का कुल समय दर्ज करें (in ${sa_tu19}).",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa19",
+   "field": "label",
+   "text": "18.1. मृत्यु का समय (in ${sa_tu19})",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_note",
+   "field": "label",
+   "text": "संकेत/लक्षण की पहली शुरुआत को \"शून्य\" मानें। कृपया निम्नलिखित प्रत्येक कार्य बिंदु के लिए लिया गया समय बताएँ।",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_tu13",
+   "field": "label",
+   "text": "12. स्वास्थ्य सेवा प्राप्त करने के निर्णय में लिया गया समय",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_tu14",
+   "field": "label",
+   "text": "13. परिवहन की व्यवस्था करने में लिया गया समय",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_tu15",
+   "field": "label",
+   "text": "14. पहले स्वास्थ्य केंद्र/चिकित्सक तक पहुँचने में लिया गया समय",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_tu16",
+   "field": "label",
+   "text": "15. डॉक्टर द्वारा रोगी को देखने में लिया गया समय",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_tu17",
+   "field": "label",
+   "text": "16. उपचार शुरू करने या उच्च केंद्र के लिए रेफ़रल करने में लिया गया समय",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_tu18",
+   "field": "label",
+   "text": "17. उस स्वास्थ्य केंद्र तक पहुँचने में लिया गया समय जहाँ मृत्यु हुई",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_tu19",
+   "field": "hint",
+   "text": "कृपया स्वास्थ्य सेवा लेने का निर्णय करने से लेकर मृत्यु होने तक का कुल समय बताएं।",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "sa_tu19",
+   "field": "label",
+   "text": "18. मृत्यु के समय की इकाई",
+   "source": "imported"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "socialautopsy",
+   "field": "label",
+   "text": "सामाजिक ऑटोप्सी प्रश्नावली",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "socioeconomic",
+   "field": "label",
+   "text": "सामाजिक-आर्थिक विवरण",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "visit_address",
+   "field": "hint",
+   "text": "जहाँ साक्षात्कार का प्रयास किया गया था, ताकि परिवार की पहचान की जा सके।",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "visit_address",
+   "field": "label",
+   "text": "विजिट किया गया पता",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "visit_date",
+   "field": "label",
+   "text": "दौरे की तारीख",
+   "source": "edited"
+  },
+  {
+   "locale": "hi",
+   "item_kind": "question",
+   "item_key": "visit_remarks",
+   "field": "label",
+   "text": "टिप्पणी",
+   "source": "edited"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/DK",
+   "field": "label",
+   "text": "Ym tip",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/no",
+   "field": "label",
+   "text": "Em",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/yes",
+   "field": "label",
+   "text": "Hooid",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sa_tu/days",
+   "field": "label",
+   "text": "sngi",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sa_tu/hours",
+   "field": "label",
+   "text": "Kynta",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sa_tu/minutes",
+   "field": "label",
+   "text": "Minet",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sa_tu/na",
+   "field": "label",
+   "text": "Ym long ban pyndep",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas01/1",
+   "field": "label",
+   "text": "Kaba leh hi bad kaba khlem pisa",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas01/2",
+   "field": "label",
+   "text": "Kaba leh hi ha kaba lah ban ioh pat ia ka pisa ba la pynlut",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas01/3",
+   "field": "label",
+   "text": "Ka skhim sorkar pdeng ka Ayushman Bharat",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas01/4",
+   "field": "label",
+   "text": "Ki lad jingiarap na ka sorkar jylla/sorkar pdeng",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas01/5",
+   "field": "label",
+   "text": "ka skhim ki nongtrei kum ka ESI/CGHS/ kiwei kiwei",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas01/6",
+   "field": "label",
+   "text": "Ym don",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas02/1",
+   "field": "label",
+   "text": "Khlad kloi palat",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas02/2",
+   "field": "label",
+   "text": "Ka jingshitom ban pynbiang pisa ban sumar",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas02/3",
+   "field": "label",
+   "text": "Ba ym don kali ban kit ia u/ka",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas02/4",
+   "field": "label",
+   "text": "Ba ym don ba iarap",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas02/5",
+   "field": "label",
+   "text": "Ba jngai palat ka jaka sumar",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas02/6",
+   "field": "label",
+   "text": "Kiwei kiwei",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas03/1",
+   "field": "label",
+   "text": "Ba wan peit u doktor ha ing",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas03/2",
+   "field": "label",
+   "text": "U doktor ba trei kam lade",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas03/3",
+   "field": "label",
+   "text": "Ka aspatal rit",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas03/4",
+   "field": "label",
+   "text": "Ka aspatal ba kham heh",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas03/5",
+   "field": "label",
+   "text": "Ka aspatal ba heh bha (aspatal sorkar/jaka hikai private)",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas03/6",
+   "field": "label",
+   "text": "Kiwei kiwei",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas04/1",
+   "field": "label",
+   "text": "Ha ing",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas04/2",
+   "field": "label",
+   "text": "Jaka sumar",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas04/3",
+   "field": "label",
+   "text": "Ha lynti",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas04/4",
+   "field": "label",
+   "text": "Kiwei kiwei",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas05/1",
+   "field": "label",
+   "text": "Kali ambulance ka sorkar",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas05/2",
+   "field": "label",
+   "text": "Ka ambulance riew shimet",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas05/3",
+   "field": "label",
+   "text": "Ka kali lade",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas05/4",
+   "field": "label",
+   "text": "Kiwei ki lad leit jingleit lade hi",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas05/5",
+   "field": "label",
+   "text": "Ka kali ba shu shim wai",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas05/6",
+   "field": "label",
+   "text": "Kiwei ki lad leit jingleit ba shu wai",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas05/7",
+   "field": "label",
+   "text": "La shu rah da ki briew",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas05/8",
+   "field": "label",
+   "text": "Kiwei kiwei",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas06/1",
+   "field": "label",
+   "text": "Ka ambulance sorkar",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas06/2",
+   "field": "label",
+   "text": "Ka ambulance riew shimet",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas06/3",
+   "field": "label",
+   "text": "Ka kali lade",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas06/4",
+   "field": "label",
+   "text": "Kiwei ki lad leit jingleit lade hi",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas06/5",
+   "field": "label",
+   "text": "La shu rah da ki briew",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas06/6",
+   "field": "label",
+   "text": "Ym treikam",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas07/1",
+   "field": "label",
+   "text": "Bym biang ka jaka sumar",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas07/2",
+   "field": "label",
+   "text": "Bym bianng ki doktor",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas07/3",
+   "field": "label",
+   "text": "Ba duna ka ioh ka kot",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "choice",
+   "item_key": "sas07/4",
+   "field": "label",
+   "text": "Ba rai hi u/ka nongpang ne ki bahaing",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "ds_available",
+   "field": "label",
+   "text": "Haba don kano-kano ka death summary / certificate document (images) na bynta uta/ka ba la khlad?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "ds_count",
+   "field": "label",
+   "text": "How many images for death summary / certificate document? (Max: 05)\nKatno tylli ki images jong ka death summary / certificate document? (Shi kyndon: 05)",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "ds_im1",
+   "field": "label",
+   "text": "Image 01 jong ka Death Document",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "ds_im2",
+   "field": "label",
+   "text": "Image 02 jong ka Death Document",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "ds_im3",
+   "field": "label",
+   "text": "Image 03 jong ka Death Document",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "ds_im4",
+   "field": "label",
+   "text": "Image 04 jong ka Death Document",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "ds_im5",
+   "field": "label",
+   "text": "Image 05 jong ka Death Document",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "eventchronology",
+   "field": "label",
+   "text": "Ka rukom wan jong ki jingjia ne jingshitom",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "imagenarr",
+   "field": "label",
+   "text": "(Capture image for narration) Thank you for your information. Now can you please tell me in your own words about the events that led to the death? \n(shim ia ka dur na ka bynta ka jingbatai) Khublei shibun na ka bynta ki jingtip ba phi la ai. Mynta pat ha kane ka por, phi lah ban iathuh ha ki ktien jong phi shaphang ki jingjia kiba lam sha ka jingkhlad noh?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_available",
+   "field": "label",
+   "text": "Hato don kino kino ki jot ki sla ba iadei bad kaba la khlad noh?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "label",
+   "text": "How many images for medical documents? (Max: 30)\nDon katno tylli ki dur ki kot sumar (ym dei ban palat ia ka 10 tylli)",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im1",
+   "field": "label",
+   "text": "Dur kot sumar 01",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im10",
+   "field": "label",
+   "text": "Dur kot sumar 10",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im11",
+   "field": "label",
+   "text": "Dur kot sumar 11",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im12",
+   "field": "label",
+   "text": "Dur kot sumar 12",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im13",
+   "field": "label",
+   "text": "Dur kot sumar 13",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im14",
+   "field": "label",
+   "text": "Dur kot sumar 14",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im15",
+   "field": "label",
+   "text": "Dur kot sumar 15",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im16",
+   "field": "label",
+   "text": "Dur kot sumar 16",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im17",
+   "field": "label",
+   "text": "Dur kot sumar 17",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im18",
+   "field": "label",
+   "text": "Dur kot sumar 18",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im19",
+   "field": "label",
+   "text": "Dur kot sumar 19",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im2",
+   "field": "label",
+   "text": "Dur kot sumar 02",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im20",
+   "field": "label",
+   "text": "Dur kot sumar 20",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im21",
+   "field": "label",
+   "text": "Dur kot sumar 21",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im22",
+   "field": "label",
+   "text": "Dur kot sumar 22",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im23",
+   "field": "label",
+   "text": "Dur kot sumar 23",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im24",
+   "field": "label",
+   "text": "Dur kot sumar 24",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im25",
+   "field": "label",
+   "text": "Dur kot sumar 25",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im26",
+   "field": "label",
+   "text": "Dur kot sumar 26",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im27",
+   "field": "label",
+   "text": "Dur kot sumar 27",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im28",
+   "field": "label",
+   "text": "Dur kot sumar 28",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im29",
+   "field": "label",
+   "text": "Dur kot sumar 29",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im3",
+   "field": "label",
+   "text": "Dur kot sumar 03",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im30",
+   "field": "label",
+   "text": "Dur kot sumar 30",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im4",
+   "field": "label",
+   "text": "Dur kot sumar 04",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im5",
+   "field": "label",
+   "text": "Dur kot sumar 05",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im6",
+   "field": "label",
+   "text": "Dur kot sumar 06",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im7",
+   "field": "label",
+   "text": "Dur kot sumar 07",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im8",
+   "field": "label",
+   "text": "Dur kot sumar 08",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "md_im9",
+   "field": "label",
+   "text": "Dur kot sumar 09",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "narr_language",
+   "field": "label",
+   "text": "Ka ktien jingbatai",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa01",
+   "field": "label",
+   "text": "1. Hato u/ka ba la khlad u don lad jingiarap lyngba ki skhim insurance?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa02",
+   "field": "label",
+   "text": "3. Hato u/ka la wad lad jingsumar na ka bynta ki jingsumar kaba lam sha ka jingkhlad noh?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa03",
+   "field": "label",
+   "text": "4. Lada ym shym la wad lad ne ioh jingsumar katkum ba la bthah, kiei ki daw kiba pynlong ban ym ioh ia ki?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa04",
+   "field": "label",
+   "text": "4.1 Sngewbha batai ïa ki daw kiba dang sah / kiba dang kylluid",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa05",
+   "field": "label",
+   "text": "5. Lada hooid, kano ka lad jingsumar",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa05_a",
+   "field": "label",
+   "text": "5.1 Sngewbha bata ïa kawei pat ka jait jong ka jingialang nyngkong",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa06",
+   "field": "label",
+   "text": "2. Ka jaka ba la khlad",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa06_a",
+   "field": "label",
+   "text": "2.1 Sngewbha bata ïa kawei pat ka jaka iap",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa07",
+   "field": "label",
+   "text": "6. Kano ka lad lah pyndonkam ban poi sha ka jaka sumar na ing",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa07_a",
+   "field": "label",
+   "text": "6.1 Sngewbha bata ia kawei pat ka jingiaid kaba la pyndonkam ban poi sha HCF na ïing.",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa08",
+   "field": "label",
+   "text": "11. Lada la leit sha kiwei ki jaka sumar, da kano ka rukom la ialam ia u/ka nongpang",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa09",
+   "field": "label",
+   "text": "7. Katno tylli ki jaka sumar ba la ialam ia u/ka nongpang",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa10",
+   "field": "label",
+   "text": "8. Hato la phah rah ia u/ka nongpang sha kawei pat ka jaka sumar?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa11",
+   "field": "label",
+   "text": "9. Na kano ka daw la phah rah sha kawei ka jaka sumar?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa12",
+   "field": "label",
+   "text": "10. Hato u/ka nongpang ki la leit sha ka jaka sumar ba la phah?",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa13",
+   "field": "label",
+   "text": "12.1. Sngewbha thoh ia ka por ba shim ban pynbeit ban leit shim ka jingsumar (in ${sa_tu13})",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa14",
+   "field": "label",
+   "text": "13.1. Sngewbha thoh ia ka por ba shim ban pynkhreh ia ka jingiaid lynti/transport (in ${sa_tu14})",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa15",
+   "field": "label",
+   "text": "14.1. Sngewbha thoh ia ka por ba shim ban poi ha ka HCF/doctor kaba nyngkong (in ${sa_tu15})",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa16",
+   "field": "label",
+   "text": "15.1. Sngewbha thoh ia ka por ba shim ban ioh ka jingsumar na u doctor (in ${sa_tu16})",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa17",
+   "field": "label",
+   "text": "16.1. Sngewbha thoh ia ka por ba shim ban sdang ia ka jingsumar lane ban phah sha ka jaka sumar kaba kham heh (in ${sa_tu17})",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa18",
+   "field": "label",
+   "text": "17.1. Sngewbha thoh ia ka por ba shim ban poi ha ka HCF ha kaba u/ka la iap  (in ${sa_tu18})",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa19",
+   "field": "hint",
+   "text": "Sngewbha thoh ïa ka jingjrong por baroh na kaba shim rai ban wad jingsumar haduh ka por ba iap (in ${sa_tu19}).",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa19",
+   "field": "label",
+   "text": "18.1. Ka por iap (in ${sa_tu19})",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_note",
+   "field": "label",
+   "text": "Shim ia ka dak jingshitom ba nyngkong kum \"zero\". Sngewbha ban ai ia ka por ba shim na ka bynta kawei pa kawei ka jingjia katkum ba la kdew harum.",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_tu13",
+   "field": "label",
+   "text": "12. Ka por ba shim ban pynbeit ban leit shim ka jingsumar",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_tu14",
+   "field": "label",
+   "text": "13. Ka por ba shim ban pynkhreh ia ka jingiaid lynti/transport",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_tu15",
+   "field": "label",
+   "text": "14. Ka por ba shim ban poi ha ka HCF/doctor kaba nyngkong",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_tu16",
+   "field": "label",
+   "text": "15. Ka por ba shim ban ioh ka jingsumar na u doctor",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_tu17",
+   "field": "label",
+   "text": "16. Ka por ba shim ban sdang ia ka jingsumar lane ban phah sha ka jaka sumar kaba kham heh",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_tu18",
+   "field": "label",
+   "text": "17. Ka por ba shim ban poi ha ka HCF ha kaba u/ka la iap",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_tu19",
+   "field": "hint",
+   "text": "Sngewbha batai ïa ka por baroh na kaba shim rai ban wad jingsumar haduh ka por ba iap.",
+   "source": "imported"
+  },
+  {
+   "locale": "kha",
+   "item_kind": "question",
+   "item_key": "sa_tu19",
+   "field": "label",
+   "text": "18. Ka unit jong ka por iap",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "choice",
+   "item_key": "language/hindi",
+   "field": "label",
+   "text": "हिन्दी",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "choice",
+   "item_key": "language/marathi",
+   "field": "label",
+   "text": "मराठी",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "ds_available",
+   "field": "label",
+   "text": "ಮೃತ ವ್ಯಕ್ತಿಗೆ ಸಂಬಂಧಿಸಿದ ಮರಣ ಸಾರಾಂಶ / ಪ್ರಮಾಣಪತ್ರದ ದಾಖಲೆ (ಚಿತ್ರಗಳು) ಲಭ್ಯವಿದೆಯೆ?",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "ds_count",
+   "field": "label",
+   "text": "How many images for death summary / certificate document? (Max: 05)\nಮರಣ ಸಾರಾಂಶ / ಪ್ರಮಾಣಪತ್ರದ ಎಷ್ಟು ಚಿತ್ರಗಳಿವೆ? (ಗರಿಷ್ಠ: ೦೫)",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "ds_im1",
+   "field": "label",
+   "text": "ಮರಣ ದಾಖಲೆ ಚಿತ್ರ 01",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "ds_im2",
+   "field": "label",
+   "text": "ಮರಣ ದಾಖಲೆ ಚಿತ್ರ 02",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "ds_im3",
+   "field": "label",
+   "text": "ಮರಣ ದಾಖಲೆ ಚಿತ್ರ 03",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "ds_im4",
+   "field": "label",
+   "text": "ಮರಣ ದಾಖಲೆ ಚಿತ್ರ 04",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "ds_im5",
+   "field": "label",
+   "text": "ಮರಣ ದಾಖಲೆ ಚಿತ್ರ 05",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "imagenarr",
+   "field": "label",
+   "text": "(Capture image for narration) Thank you for your information. Now can you please tell me in your own words about the events that led to the death? \n(ಕಥನಕ್ಕಾಗಿ ಫೋಟೋ ತೆಗೆದುಕುಳಿ) ನಿಮ್ಮ ಮಾಹಿತೆಗೆ ಧನ್ಯವಾದಗಳು. ಈಗ ದಯವಿಟ್ಟು ಸಾವಿಗೆ ಕಾರಣವಾದ ಘಟನೆಗಳ ಬಗ್ಗೆ ನಿಮ್ಮ ಮಾತಿನಲ್ಲಿ ವಿವರಿಸಬಹುದು?",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_available",
+   "field": "label",
+   "text": "ಮರಣಿಸಿರುವ ವ್ಯಕ್ತಿಗೆ ಸಂಬಂಧಿಸಿದ ಯಾವುದೇ ವೈದ್ಯಕೀಯ ದಾಖಲೆಗಳು ಲಭ್ಯವಿದೆಯೇ?",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "label",
+   "text": "How many images for medical documents? (Max: 30)\nವೈದ್ಯಕೀಯ ದಾಖಲೆಗಳಿಗಾಗಿ ಎಷ್ಟು ಫೋಟೋಗಳು? (ಗರಿಷ್ಠ: 30)",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im1",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 01",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im10",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 10",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im11",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 11",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im12",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 12",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im13",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 13",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im14",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 14",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im15",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 15",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im16",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 16",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im17",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 17",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im18",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 18",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im19",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 19",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im2",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 02",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im20",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 20",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im21",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 21",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im22",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 22",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im23",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 23",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im24",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 24",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im25",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 25",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im26",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 26",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im27",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 27",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im28",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 28",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im29",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 29",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im3",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 03",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im30",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 30",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im4",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 04",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im5",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 05",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im6",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 06",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im7",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 07",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im8",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 08",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "md_im9",
+   "field": "label",
+   "text": "ವೈದ್ಯಕೀಯ ದಾಖಲೆ ಫೋಟೋ 09",
+   "source": "imported"
+  },
+  {
+   "locale": "kn",
+   "item_kind": "question",
+   "item_key": "narr_language",
+   "field": "label",
+   "text": "ವಿವರಣೆ ಭಾಷೆ",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "ds_available",
+   "field": "label",
+   "text": "മരിച്ച വ്യക്തിക്ക് മരണ സർട്ടിഫിക്കറ്റ് / സംക്ഷിപ്തം (ചിത്രങ്ങൾ) ലഭ്യമാണോ?",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "ds_count",
+   "field": "label",
+   "text": "How many images for death summary / certificate document? (Max: 05)\nമരണ സർട്ടിഫിക്കറ്റ് / സംക്ഷിപ്തത്തിനായി എത്ര ചിത്രങ്ങളുണ്ട്? (പരമാവധി: 05)",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "ds_im1",
+   "field": "label",
+   "text": "മരണ രേഖ ചിത്രം 01",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "ds_im2",
+   "field": "label",
+   "text": "മരണ രേഖ ചിത്രം 02",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "ds_im3",
+   "field": "label",
+   "text": "മരണ രേഖ ചിത്രം 03",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "ds_im4",
+   "field": "label",
+   "text": "മരണ രേഖ ചിത്രം 04",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "ds_im5",
+   "field": "label",
+   "text": "മരണ രേഖ ചിത്രം 05",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "imagenarr",
+   "field": "label",
+   "text": "(Capture image for narration) Thank you for your information. Now can you please tell me in your own words about the events that led to the death? \n(വിവരണത്തിനായി ഫോട്ടോഗ്രാഫ് പകര്‍ത്തുക) നിങ്ങളുടെ വിവരങ്ങൾക്ക് നന്ദി. മരണത്തിലേക്ക് നയിച്ച സംഭവങ്ങളെക്കുറിച്ച് നിങ്ങളുടെ സ്വന്തം വാക്കുകളിൽ എന്നോട് പറയാമോ?",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_available",
+   "field": "label",
+   "text": "മരിച്ചയാളുമായി ബന്ധപ്പെട്ട എന്തെങ്കിലും മെഡിക്കൽ രേഖകൾ ലഭ്യമാണോ?",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "label",
+   "text": "How many images for medical documents? (Max: 30)\nമെഡിക്കൽ ഡോക്യുമെന്റുകൾക്ക് എത്ര ചിത്രങ്ങൾ വേണം? (പരമാവധി: 30)",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im1",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 1",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im10",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 10",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im11",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 11",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im12",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 12",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im13",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 13",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im14",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 14",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im15",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 15",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im16",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 16",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im17",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 17",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im18",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 18",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im19",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 19",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im2",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 2",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im20",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 20",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im21",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 21",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im22",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 22",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im23",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 23",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im24",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 24",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im25",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 25",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im26",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 26",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im27",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 27",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im28",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 28",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im29",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 29",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im3",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 3",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im30",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 30",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im4",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 4",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im5",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 5",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im6",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 6",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im7",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 7",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im8",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 8",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "md_im9",
+   "field": "label",
+   "text": "മെഡിക്കൽ ഡോക്യുമെന്റ് ചിത്രം 9",
+   "source": "imported"
+  },
+  {
+   "locale": "ml",
+   "item_kind": "question",
+   "item_key": "narr_language",
+   "field": "label",
+   "text": "വിവരണ ഭാഷ",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/DK",
+   "field": "label",
+   "text": "माहित नाही",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/no",
+   "field": "label",
+   "text": "नाही",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/yes",
+   "field": "label",
+   "text": "होय",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "language/hindi",
+   "field": "label",
+   "text": "हिन्दी",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sa_tu/days",
+   "field": "label",
+   "text": "दिवस",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sa_tu/hours",
+   "field": "label",
+   "text": "तास",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sa_tu/minutes",
+   "field": "label",
+   "text": "मिनिटे",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sa_tu/na",
+   "field": "label",
+   "text": "लागू नाही",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas01/1",
+   "field": "label",
+   "text": "खाजगी कॅशलेस",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas01/2",
+   "field": "label",
+   "text": "खाजगी प्रतिपूर्ती",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas01/3",
+   "field": "label",
+   "text": "आयुष्मान भारत",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas01/4",
+   "field": "label",
+   "text": "राज्य/केंद्र सरकार",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas01/5",
+   "field": "label",
+   "text": "कर्मचारी आधारित (ESI/CGHS/इतर)",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas01/6",
+   "field": "label",
+   "text": "काहीही नाही",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas02/1",
+   "field": "label",
+   "text": "लवकरच मृत्यू झाला",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas02/2",
+   "field": "label",
+   "text": "आर्थिक अडचण",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas02/3",
+   "field": "label",
+   "text": "वाहतुकीची कमतरता",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas02/4",
+   "field": "label",
+   "text": "मदत करणाऱ्यांची कमतरता",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas02/5",
+   "field": "label",
+   "text": "आरोग्य सुविधा खूप दूर असणे",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas02/6",
+   "field": "label",
+   "text": "इतर",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas03/1",
+   "field": "label",
+   "text": "वैद्यकीय तज्ज्ञांची गृहभेट",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas03/2",
+   "field": "label",
+   "text": "वैयक्तिक प्रॅक्टिशनर",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas03/3",
+   "field": "label",
+   "text": "लहान रुग्णालय",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas03/4",
+   "field": "label",
+   "text": "मध्यम रुग्णालय",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas03/5",
+   "field": "label",
+   "text": "मोठे रुग्णालय (सरकारी/खाजगी वैद्यकीय महाविद्यालये)",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas03/6",
+   "field": "label",
+   "text": "इतर",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas04/1",
+   "field": "label",
+   "text": "घर",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas04/2",
+   "field": "label",
+   "text": "आरोग्य सेवा केंद्र (HCF)",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas04/3",
+   "field": "label",
+   "text": "वाहतुकीदरम्यान",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas04/4",
+   "field": "label",
+   "text": "Others इतर",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas05/1",
+   "field": "label",
+   "text": "सरकारी रुग्णवाहिका",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas05/2",
+   "field": "label",
+   "text": "बिगर-सरकारी रुग्णवाहिका",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas05/3",
+   "field": "label",
+   "text": "स्वतःचे मोटार वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas05/4",
+   "field": "label",
+   "text": "स्वतःचे मोटार-विरहित वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas05/5",
+   "field": "label",
+   "text": "भाड्याचे मोटार वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas05/6",
+   "field": "label",
+   "text": "भाड्याचे अमोटार वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas05/7",
+   "field": "label",
+   "text": "शारीरिकरित्या वाहून नेणे",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas05/8",
+   "field": "label",
+   "text": "इतर",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas06/1",
+   "field": "label",
+   "text": "सरकारी रुग्णवाहिका",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas06/2",
+   "field": "label",
+   "text": "बिगर-सरकारी रुग्णवाहिका",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas06/3",
+   "field": "label",
+   "text": "स्वतःचे मोटार वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas06/4",
+   "field": "label",
+   "text": "स्वतःचे मोटार-विरहित वाहन",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas06/5",
+   "field": "label",
+   "text": "शारीरिकरित्या वाहून नेले",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas06/6",
+   "field": "label",
+   "text": "लागू नाही",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas07/1",
+   "field": "label",
+   "text": "सुविधेचा अभाव",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas07/2",
+   "field": "label",
+   "text": "तज्ज्ञ डॉक्टर उपलब्ध नसणे",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas07/3",
+   "field": "label",
+   "text": "आर्थिक अडचणी",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "choice",
+   "item_key": "sas07/4",
+   "field": "label",
+   "text": "रुग्ण/कुटुंबाचा निर्णय",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "eventchronology",
+   "field": "label",
+   "text": "घटनेचा कालक्रम",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "imagenarr",
+   "field": "label",
+   "text": "(Capture image for narration) Thank you for your information. Now can you please tell me in your own words about the events that led to the death?\n(वर्णनासाठी फोटो घ्या) आपल्या माहितीसाठी धन्यवाद. आता कृपया आपल्या शब्दांत त्या घटनांबद्दल सांगाल का ज्या मृत्यूला कारणीभूत ठरल्या?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_available",
+   "field": "label",
+   "text": "मृत व्यक्तीशी संबंधित कोणतेही वैद्यकीय दस्तऐवज उपलब्ध आहेत का?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "label",
+   "text": "How many images for medical documents? (Max: 30)\nवैद्यकीय दस्तऐवजांसाठी किती फोटो आहेत? (कमाल: 30)",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im1",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 01",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im10",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 10",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im11",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 11",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im12",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 12",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im13",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 13",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im14",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 14",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im15",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 15",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im16",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 16",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im17",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 17",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im18",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 18",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im19",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 19",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im2",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 02",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im20",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 20",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im21",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 21",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im22",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 22",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im23",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 23",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im24",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 24",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im25",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 25",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im26",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 26",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im27",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 27",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im28",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 28",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im29",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 29",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im3",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 03",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im30",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 30",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im4",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 04",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im5",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 05",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im6",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 06",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im7",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 07",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im8",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 08",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "md_im9",
+   "field": "label",
+   "text": "वैद्यकीय दस्तऐवज फोटो 09",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "reachinghealthcare",
+   "field": "label",
+   "text": "आरोग्य सेवा केंद्र (HCF) पर्यंत पोहोचणे",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa01",
+   "field": "label",
+   "text": "1. मृत व्यक्तीचा कोणताही आरोग्य विमा होता का?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa02",
+   "field": "label",
+   "text": "3.मृत्यूला कारणीभूत ठरलेल्या आजारासाठी काही वैद्यकीय उपचार घेतले गेले होते का?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa03",
+   "field": "label",
+   "text": "4. जर वैद्यकीय सेवा घेतली गेली नाही किंवा सल्ल्यानुसार उपचार केले गेले नाहीत, तर त्याची कारणे काय होती?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa04",
+   "field": "label",
+   "text": "4.1 कृपया इतर कारणे नमूद करा.",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa05",
+   "field": "label",
+   "text": "5. जर होय, तर पहिल्या भेटीचा प्रकार",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa05_a",
+   "field": "label",
+   "text": "5.1 कृपया प्रथम सल्लामसलतीचा इतर प्रकार नमूद करा.",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa06",
+   "field": "label",
+   "text": "2. मृत्यूचे ठिकाण",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa06_a",
+   "field": "label",
+   "text": "2.1 कृपया मृत्यूचे इतर ठिकाण नमूद करा.",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa07",
+   "field": "label",
+   "text": "6. घरापासून HCF पर्यंत पोहोचण्यासाठी कोणत्या वाहतूक साधनांचा वापर केला गेला?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa07_a",
+   "field": "label",
+   "text": "6.1 कृपया घरातून आरोग्य सेवा केंद्र (HCF) पर्यंत पोहोचण्यासाठी वापरलेले इतर वाहतूक साधन नमूद करा.",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa08",
+   "field": "label",
+   "text": "11. उच्च केंद्राकडे पाठवताना वापरलेली वाहतूक व्यवस्था",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa09",
+   "field": "label",
+   "text": "7. तुम्ही रुग्णाला किती आरोग्य सेवा केंद्रांमध्ये (HCF) नेले?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa10",
+   "field": "label",
+   "text": "8. रुग्णाला दुसऱ्या आरोग्य केंद्रात पाठवण्यात आले होते का?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa11",
+   "field": "label",
+   "text": "9. संदर्भित (रेफर) करण्याचे कारण काय होते?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa12",
+   "field": "label",
+   "text": "10. रुग्ण शिफारस केलेल्या संस्थेत गेला का?",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa13",
+   "field": "label",
+   "text": "12.1. आरोग्य सेवा घेण्याचा निर्णय घेण्यासाठी लागलेला वेळ नोंदवा (in ${sa_tu13}).",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa14",
+   "field": "label",
+   "text": "13.1. वाहतुकीची व्यवस्था करण्यासाठी लागलेला वेळ नोंदवा  (in ${sa_tu14})",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa15",
+   "field": "label",
+   "text": "14.1. पहिल्या आरोग्य सेवा केंद्र (HCF)/वैद्यकीय सल्लामसलतीपर्यंत पोहोचण्यासाठी लागलेला वेळ नोंदवा (in ${sa_tu15})",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa16",
+   "field": "label",
+   "text": "15.1. डॉक्टरांनी रुग्णाची तपासणी करण्यासाठी घेतलेला वेळ नोंदवा (in ${sa_tu16})",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa17",
+   "field": "label",
+   "text": "16.1. उपचार सुरू करण्यासाठी किंवा उच्चस्तरीय केंद्राकडे संदर्भित (रेफर) करण्यासाठी लागलेला वेळ नोंदवा (in ${sa_tu17})",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa18",
+   "field": "label",
+   "text": "17.1. ज्या आरोग्य सेवा केंद्रात (HCF) रुग्णाचा मृत्यू झाला, तेथे पोहोचण्यासाठी लागलेला वेळ नोंदवा (in ${sa_tu18})",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa19",
+   "field": "hint",
+   "text": "आरोग्य सेवा घेण्याचा निर्णय घेतल्यापासून मृत्यूच्या वेळेपर्यंतचा एकूण कालावधी नोंदवा (in ${sa_tu19}).",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa19",
+   "field": "label",
+   "text": "18.1. मृत्यूची वेळ (in ${sa_tu19})",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_note",
+   "field": "label",
+   "text": "प्रथम लक्षण/चिन्ह दिसण्याची वेळ \"शून्य\" (0) मानावी. कृपया खालील प्रत्येक कृतीसाठी लागलेला वेळ नमूद करा.",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_tu13",
+   "field": "label",
+   "text": "12. आरोग्य सेवा घेण्याचा निर्णय घेण्यासाठी लागलेला वेळ",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_tu14",
+   "field": "label",
+   "text": "13. वाहतुकीची व्यवस्था करण्यासाठी लागलेला वेळ",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_tu15",
+   "field": "label",
+   "text": "14. पहिल्या आरोग्य सेवा केंद्र (HCF)/वैद्यकीय सल्लागारापर्यंत पोहोचण्यासाठी लागलेला वेळ",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_tu16",
+   "field": "label",
+   "text": "15. डॉक्टरांनी रुग्णाची तपासणी करण्यासाठी घेतलेला वेळ",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_tu17",
+   "field": "label",
+   "text": "16. उपचार सुरू करण्यासाठी किंवा उच्चस्तरीय केंद्राकडे संदर्भित (रेफर) करण्यासाठी लागलेला वेळ",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_tu18",
+   "field": "label",
+   "text": "17. ज्या आरोग्य सेवा केंद्रात (HCF) रुग्णाचा मृत्यू झाला, तेथे पोहोचण्यासाठी लागलेला वेळ",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_tu19",
+   "field": "hint",
+   "text": "कृपया आरोग्य सेवा घेण्याचा निर्णय घेतल्यापासून मृत्यूच्या वेळेपर्यंतचा एकूण कालावधी नमूद करा.",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "sa_tu19",
+   "field": "label",
+   "text": "18. मृत्यूच्या वेळेचे एकक",
+   "source": "imported"
+  },
+  {
+   "locale": "mr",
+   "item_kind": "question",
+   "item_key": "socioeconomic",
+   "field": "label",
+   "text": "सामाजिक-आर्थिक तपशील",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/DK",
+   "field": "label",
+   "text": "ଜାଣନ୍ତି ନାହିଁ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/no",
+   "field": "label",
+   "text": "ନଂ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "YES_NO_DK/yes",
+   "field": "label",
+   "text": "ହଁ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sa_tu/days",
+   "field": "label",
+   "text": "ଦିନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sa_tu/hours",
+   "field": "label",
+   "text": "ଘଣ୍ଟା",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sa_tu/minutes",
+   "field": "label",
+   "text": "ମିନିଟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sa_tu/na",
+   "field": "label",
+   "text": "ପ୍ରୟୋଜ୍ୟ ନୁହେଁ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas01/1",
+   "field": "label",
+   "text": "ବେସରକାରୀ ଖର୍ଚ୍ଚର ପୂରଣ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas01/2",
+   "field": "label",
+   "text": "ଘରୋଇ ପ୍ରତିଶୋଧ (ପ୍ରାଇଭେଟ୍ ରେଇନ୍ଭର୍ସମେନ୍ଟ)",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas01/3",
+   "field": "label",
+   "text": "ଆୟୁଷ୍ମାନ ଭାରତ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas01/4",
+   "field": "label",
+   "text": "ରାଜ୍ୟ/କେନ୍ଦ୍ର ସରକାର",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas01/5",
+   "field": "label",
+   "text": "କର୍ମଚାରୀ ଭିତ୍ତିକ (ଇଏସ୍ଆଇ(ESI)/ସିଜିଏଚ୍ଏସ୍(CGHS)/ଅନ୍ୟାନ୍ୟ)",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas01/6",
+   "field": "label",
+   "text": "କିଛି ନାହିଁ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas02/1",
+   "field": "label",
+   "text": "ଖୁବ୍ ଶୀଘ୍ର ମୃତ୍ୟୁ ବରଣ କଲେ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas02/2",
+   "field": "label",
+   "text": "ଆର୍ଥିକ ପ୍ରତିବନ୍ଧକ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas02/3",
+   "field": "label",
+   "text": "ପରିବହନର ଅଭାବ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas02/4",
+   "field": "label",
+   "text": "ସାହାଯ୍ୟ କରିବା ପାଇଁ ଲୋକଙ୍କ ଅଭାବ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas02/5",
+   "field": "label",
+   "text": "ସ୍ୱାସ୍ଥ୍ୟ ସୁବିଧା ବହୁତ ଦୂରରେ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas02/6",
+   "field": "label",
+   "text": "ଅନ୍ୟାନ୍ୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas03/1",
+   "field": "label",
+   "text": "ଡାକ୍ତରଙ୍କ ଦ୍ବାରା ଗୃହ ପରିଦର୍ଶନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas03/2",
+   "field": "label",
+   "text": "ବ୍ୟକ୍ତିଗତ ଚିକିତ୍ସକ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas03/3",
+   "field": "label",
+   "text": "ଛୋଟ ଡାକ୍ତରଖାନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas03/4",
+   "field": "label",
+   "text": "ମଧ୍ୟମ ଡାକ୍ତରଖାନା",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas03/5",
+   "field": "label",
+   "text": "ବଡ଼ ଡାକ୍ତରଖାନା (ସରକାରୀ/ବେସରକାରୀ ମେଡିକାଲ କଲେଜ)",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas03/6",
+   "field": "label",
+   "text": "ଅନ୍ୟାନ୍ୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas04/1",
+   "field": "label",
+   "text": "ଘର",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas04/2",
+   "field": "label",
+   "text": "ସ୍ୱାସ୍ଥ୍ୟ ସେବା କେନ୍ଦ୍ର",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas04/3",
+   "field": "label",
+   "text": "ପରିବହନରେ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas04/4",
+   "field": "label",
+   "text": "ଅନ୍ୟାନ୍ୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas05/1",
+   "field": "label",
+   "text": "ସରକାରୀ ଆମ୍ବୁଲାନ୍ସ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas05/2",
+   "field": "label",
+   "text": "ଅଣସରକାରୀ ଆମ୍ବୁଲାନ୍ସ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas05/3",
+   "field": "label",
+   "text": "ନିଜର ମୋଟର ଯାନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas05/4",
+   "field": "label",
+   "text": "ଅଣ ମୋଟର ଯାନର ମାଲିକ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas05/5",
+   "field": "label",
+   "text": "ଭଡ଼ା ମୋଟର ଯାନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas05/6",
+   "field": "label",
+   "text": "ଭଡ଼ାରେ ଅଣ ମୋଟର ଯାନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas05/7",
+   "field": "label",
+   "text": "ଶାରୀରିକ ଭାବରେ ବହନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas05/8",
+   "field": "label",
+   "text": "ଅନ୍ୟାନ୍ୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas06/1",
+   "field": "label",
+   "text": "ସରକାରୀ ଆମ୍ବୁଲାନ୍ସ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas06/2",
+   "field": "label",
+   "text": "ଅଣସରକାରୀ ଆମ୍ବୁଲାନ୍ସ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas06/3",
+   "field": "label",
+   "text": "ନିଜର ମୋଟର ଯାନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas06/4",
+   "field": "label",
+   "text": "ଅଣ ମୋଟର ଯାନର ମାଲିକ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas06/5",
+   "field": "label",
+   "text": "ଶାରୀରିକ ଭାବରେ ବହନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas06/6",
+   "field": "label",
+   "text": "ପ୍ରୟୋଜ୍ୟ ନୁହେଁ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas07/1",
+   "field": "label",
+   "text": "ସୁବିଧାର ଅଭାବ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas07/2",
+   "field": "label",
+   "text": "ବିଶେଷଜ୍ଞ ଉପଲବ୍ଧ ନାହାଁନ୍ତି",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas07/3",
+   "field": "label",
+   "text": "ଆର୍ଥିକ ଅସୁବିଧା",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "choice",
+   "item_key": "sas07/4",
+   "field": "label",
+   "text": "ରୋଗୀ/ପାରିବାରିକ ନିଷ୍ପତ୍ତି",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "ds_available",
+   "field": "label",
+   "text": "ମୃତକଙ୍କ ପାଇଁ କ anyଣସି ମୃତ୍ୟୁ ସାରାଂଶ / ପ୍ରମାଣପତ୍ର ଡକ୍ୟୁମେଣ୍ଟ (ଛବି) ଉପଲବ୍ଧ ଅଛି କି?",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "ds_count",
+   "field": "label",
+   "text": "How many images for death summary / certificate document? (Max: 05)\nମୃତ୍ୟୁ ସାରାଂଶ / ପ୍ରମାଣପତ୍ର ଡକ୍ୟୁମେଣ୍ଟ ପାଇଁ କେତେଟି ଛବି? (ସର୍ବାଧିକ: ୦୫)",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "ds_im1",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁ ଡକ୍ୟୁମେଣ୍ଟ ଛବି 01",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "ds_im2",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁ ଡକ୍ୟୁମେଣ୍ଟ ଛବି 02",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "ds_im3",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁ ଡକ୍ୟୁମେଣ୍ଟ ଛବି 03",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "ds_im4",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁ ଡକ୍ୟୁମେଣ୍ଟ ଛବି 04",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "ds_im5",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁ ଡକ୍ୟୁମେଣ୍ଟ ଛବି 05",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "imagenarr",
+   "field": "label",
+   "text": "(Capture image for narration) Thank you for your information. Now can you please tell me in your own words about the events that led to the death? \n(କଥନ ପାଇଁ ଚିତ୍ର କ୍ୟାପଚର କରନ୍ତୁ) ଆପଣଙ୍କ ସୂଚନା ପାଇଁ ଧନ୍ୟବାଦ। ଏବେ ଆପଣ କ’ଣ ଦୟାକରି . ମୃତ୍ୟ ବିଷୟରେ ସବିଶେଷ ବିବରଣୀ ପ୍ରଦାନ କରିପାରିବେ କି ?",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_available",
+   "field": "label",
+   "text": "ମୃତକଙ୍କ ସମ୍ପର୍କରେ କୌଣସି ଡାକ୍ତରୀ କାଗଜପତ୍ର ଉପଲବ୍ଧ ଅଛି କି?",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "label",
+   "text": "How many images for medical documents? (Max: 30)\nଡାକ୍ତରୀ ଦସ୍ତାବିଜ୍ ପାଇଁ କେତେଟି ଚିତ୍ର? (ସର୍ବାଧିକ: ୩୦)",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im1",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡାକ୍ତରୀ ଦସ୍ତାବିଜ୍ ପ୍ରତିଛବି 01",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im10",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 10",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im11",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 11",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im12",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 12",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im13",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 13",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im14",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 14",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im15",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 15",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im16",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 16",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im17",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 17",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im18",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 18",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im19",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 19",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im2",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 02",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im20",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 20",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im21",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 21",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im22",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 22",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im23",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 23",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im24",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 24",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im25",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 25",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im26",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 26",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im27",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 27",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im28",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 28",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im29",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 29",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im3",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 03",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im30",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 30",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im4",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 04",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im5",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 05",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im6",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 06",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im7",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 07",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im8",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 08",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "md_im9",
+   "field": "label",
+   "text": "ମେଡିକାଲ୍ ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରତିଛବି 09",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "narr_language",
+   "field": "label",
+   "text": "ବର୍ଣ୍ଣନା ଭାଷା",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa01",
+   "field": "label",
+   "text": "ମୃତକଙ୍କ ପାଖରେ କୌଣସି ସ୍ୱାସ୍ଥ୍ୟ ବୀମା ଥିଲା କି?",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa02",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁର କାରଣ ହୋଇଥିବା ରୋଗ ପାଇଁ କୌଣସି ସ୍ୱାସ୍ଥ୍ୟ ସେବା ଲୋଡ଼ାଯାଇଥିଲା କି?",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa03",
+   "field": "label",
+   "text": "ଯଦି ପରାମର୍ଶ ଅନୁଯାୟୀ କୌଣସି ସ୍ୱାସ୍ଥ୍ୟ ସେବା ନିଆଯାଇନଥିଲା କିମ୍ବା ଚିକିତ୍ସା ଯୋଗାଇ ଦିଆଯାଇନଥିଲା, ତେବେ ଏହାର କାରଣ କ'ଣ ଥିଲା? [ଏକାଧିକ ବିକଳ୍ପ]",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa04",
+   "field": "label",
+   "text": "ଦୟାକରି ଅନ୍ୟାନ୍ୟ କାରଣଗୁଡିକ ଉଲ୍ଲେଖ କରନ୍ତୁ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa05",
+   "field": "label",
+   "text": "ଯଦି ହଁ, ପ୍ରଥମ ପରାମର୍ଶ ର ପ୍ରକାର",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa05_a",
+   "field": "label",
+   "text": "5.1 ଦୟାକରି ପ୍ରଥମ ପରାମର୍ଶର ଅନ୍ୟ ପ୍ରକାରଟି ଉଲ୍ଲେଖ କରନ୍ତୁ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa06",
+   "field": "label",
+   "text": "ମୃତ୍ୟୁ ସ୍ଥାନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa06_a",
+   "field": "label",
+   "text": "2.1 ଦୟାକରି ଅନ୍ୟ ମୃତ୍ୟୁ ସ୍ଥାନଟି ଉଲ୍ଲେଖ କରନ୍ତୁ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa07",
+   "field": "label",
+   "text": "ଘରୁ ସ୍ୱାସ୍ଥ୍ୟ ସେବା କେନ୍ଦ୍ରରେ ପହଞ୍ଚିବା ପାଇଁ କେଉଁ ପରିବହନ ବ୍ୟବହାର କରାଗଲା",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa07_a",
+   "field": "label",
+   "text": "6.1 ଦୟାକରି ଘରରୁ ସ୍ୱାସ୍ଥ୍ୟ କେନ୍ଦ୍ରକୁ ପହଞ୍ଚିବା ପାଇଁ ବ୍ୟବହୃତ ଅନ୍ୟ ଯାତାୟାତ ଉପାୟ ଉଲ୍ଲେଖ କରନ୍ତୁ।",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa08",
+   "field": "label",
+   "text": "ଉଚ୍ଚ କେନ୍ଦ୍ରକୁ ରେଫରାଲ୍ ବେଳେ ବ୍ୟବହାର କରାଯାଇଥିବା ପରିବହନ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa09",
+   "field": "label",
+   "text": "ଆପଣ ରୋଗୀକୁ କେତୋଟି ସ୍ୱାସ୍ଥ୍ୟ ସେବା କେନ୍ଦ୍ର ନେଇଥିଲେ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa10",
+   "field": "label",
+   "text": "ରୋଗୀଙ୍କୁ ଅନ୍ୟ ସ୍ୱାସ୍ଥ୍ୟକେନ୍ଦ୍ରକୁ ପଠାଯାଇଥିଲା କି?",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa11",
+   "field": "label",
+   "text": "ରେଫରାଲ ହେବାର କାରଣ କ'ଣ ଥିଲା? [ଏକାଧିକ ବିକଳ୍ପ]",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa12",
+   "field": "label",
+   "text": "ରୋଗୀ ଜଣକ ରେଫର ହୋଇଥିବା ଅନୁଷ୍ଠାନକୁ ଯାଇଥିଲେ କି?",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa13",
+   "field": "label",
+   "text": "12.1. ଦୟାକରି ସ୍ୱାସ୍ଥ୍ୟ ସେବା ନେବାକୁ ସିଦ୍ଧାନ୍ତ ନେବାରେ ନିଆ ଥିବା ସମୟ ଲେଖନ୍ତୁ (in ${sa_tu13})",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa14",
+   "field": "label",
+   "text": "13.1. ଦୟାକରି ପରିବହନ ବ୍ୟବସ୍ଥା କରିବାରେ ନିଆ ଥିବା ସମୟ ଲେଖନ୍ତୁ (in ${sa_tu14})",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa15",
+   "field": "label",
+   "text": "14.1. ଦୟାକରି ପ୍ରଥମ ସ୍ୱାସ୍ଥ୍ୟ କେନ୍ଦ୍ର/ଡାକ୍ତରଙ୍କ ପାଖକୁ ପହଞ୍ଚିବାରେ ନିଆ ଥିବା ସମୟ ଲେଖନ୍ତୁ (in ${sa_tu15})",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa16",
+   "field": "label",
+   "text": "15.1. ଦୟାକରି ଡାକ୍ତରଙ୍କୁ ରୋଗୀକୁ ଦେଖିବାରେ ନିଆ ଥିବା ସମୟ ଲେଖନ୍ତୁ (in ${sa_tu16})",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa17",
+   "field": "label",
+   "text": "16.1. ଦୟାକରି ଚିକିତ୍ସା ଆରମ୍ଭ କରିବା କିମ୍ବା ଉଚ୍ଚ କେନ୍ଦ୍ରକୁ ପଠାଇବାରେ ନିଆ ଥିବା ସମୟ ଲେଖନ୍ତୁ (in ${sa_tu17})",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa18",
+   "field": "label",
+   "text": "17.1. ଦୟାକରି ସେ/ସେହିଠାରେ ମୃତ୍ୟୁ ହୋଇଥିବା ସ୍ୱାସ୍ଥ୍ୟ କେନ୍ଦ୍ରକୁ ପହଞ୍ଚିବାରେ ନିଆ ଥିବା ସମୟ ଲେଖନ୍ତୁ  (in ${sa_tu18})",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa19",
+   "field": "hint",
+   "text": "ଦୟାକରି ଚିକିତ୍ସା ସେବା ନେବାକୁ ସିଦ୍ଧାନ୍ତ ନେଇଥିବା ସମୟରୁ ମୃତ୍ୟୁ ହେବା ପର୍ଯ୍ୟନ୍ତ ମୋଟ ସମୟ ପ୍ରବେଶ କରନ୍ତୁ (in ${sa_tu19}).",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa19",
+   "field": "label",
+   "text": "18.1. ମୃତ୍ୟୁ ସମୟ (in ${sa_tu19})",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_note",
+   "field": "label",
+   "text": "ଲକ୍ଷଣ/ଲକ୍ଷଣର ପ୍ରଥମ ଆରମ୍ଭକୁ \"ଶୂନ୍ୟ\" (0) ଭାବରେ ଗ୍ରହଣ କରନ୍ତୁ। ନିମ୍ନଲିଖିତ କାର୍ଯ୍ୟସୁଚକ ପାଇଁ କେତେ ସମୟ ଲାଗିଥିଲା ଦୟାକରି ଲେଖନ୍ତୁ ।",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_tu13",
+   "field": "label",
+   "text": "12. ସ୍ୱାସ୍ଥ୍ୟ ସେବା ନେବାକୁ ସିଦ୍ଧାନ୍ତ ନେବାରେ ନିଆ ଥିବା ସମୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_tu14",
+   "field": "label",
+   "text": "13. ପରିବହନ ବ୍ୟବସ୍ଥା କରିବାରେ ନିଆ ଥିବା ସମୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_tu15",
+   "field": "label",
+   "text": "14. ପ୍ରଥମ ସ୍ୱାସ୍ଥ୍ୟ କେନ୍ଦ୍ର/ଡାକ୍ତରଙ୍କ ପାଖକୁ ପହଞ୍ଚିବାରେ ନିଆ ଥିବା ସମୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_tu16",
+   "field": "label",
+   "text": "15. ଡାକ୍ତରଙ୍କୁ ରୋଗୀକୁ ଦେଖିବାରେ ନିଆ ଥିବା ସମୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_tu17",
+   "field": "label",
+   "text": "16. ଚିକିତ୍ସା ଆରମ୍ଭ କରିବା କିମ୍ବା ଉଚ୍ଚ କେନ୍ଦ୍ରକୁ ପଠାଇବାରେ ନିଆ ଥିବା ସମୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_tu18",
+   "field": "label",
+   "text": "17. ସେ/ସେହିଠାରେ ମୃତ୍ୟୁ ହୋଇଥିବା ସ୍ୱାସ୍ଥ୍ୟ କେନ୍ଦ୍ରକୁ ପହଞ୍ଚିବାରେ ନିଆ ଥିବା ସମୟ",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_tu19",
+   "field": "hint",
+   "text": "ଦୟାକରି ଚିକିତ୍ସା ସେବା ନେବାକୁ ସିଦ୍ଧାନ୍ତ ନେଇଥିବା ସମୟରୁ ମୃତ୍ୟୁ ହେବା ପର୍ଯ୍ୟନ୍ତ ମୋଟ ସମୟଟି ଦୟାକରି ଉଲ୍ଲେଖ କରନ୍ତୁ।",
+   "source": "imported"
+  },
+  {
+   "locale": "or",
+   "item_kind": "question",
+   "item_key": "sa_tu19",
+   "field": "label",
+   "text": "18. ମୃତ୍ୟୁ ସମୟର ଏକକ",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "ds_available",
+   "field": "label",
+   "text": "Is there any death summary document available for the deceased?\nஇறந்தவருக்கான இறப்பு சுருக்க ஆவணம் ஏதும் உள்ளதா?",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "ds_count",
+   "field": "label",
+   "text": "How many images for death summary document? (Max: 05)\nஇறப்பு சுருக்க ஆவணத்திற்கான படங்கள் எத்தனை? (அதிகபட்சம்: 05)",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "ds_im1",
+   "field": "label",
+   "text": "Death Summary Document Image 01\nஇறப்பு சுருக்க ஆவண படம் 01",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "ds_im2",
+   "field": "label",
+   "text": "Death Summary Document Image 02\nஇறப்பு சுருக்க ஆவண படம் 02",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "ds_im3",
+   "field": "label",
+   "text": "Death Summary Document Image 03\nஇறப்பு சுருக்க ஆவண படம் 03",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "ds_im4",
+   "field": "label",
+   "text": "Death Summary Document Image 04\nஇறப்பு சுருக்க ஆவண படம் 04",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "ds_im5",
+   "field": "label",
+   "text": "Death Summary Document Image 05\nஇறப்பு சுருக்க ஆவண படம் 05",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "imagenarr",
+   "field": "label",
+   "text": "(Capture image for narration) Thank you for your information. Now can you please tell me in your own words about the events that led to the death? \n(விவரிப்புக்கான படத்தைப் பிடிக்கவும்) உங்கள் தகவலுக்கு நன்றி. இப்போது மரணத்திற்கு வழிவகுத்த நிகழ்வுகள் பற்றி உங்கள் சொந்த வார்த்தைகளில் சொல்ல முடியுமா?",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_available",
+   "field": "label",
+   "text": "இறந்தவர் தொடர்பான ஏதேனும் மருத்துவ ஆவணங்கள் கிடைக்கின்றனவா?",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_count",
+   "field": "label",
+   "text": "How many images for medical documents? (Max: 30)\nமருத்துவ ஆவணங்களுக்கு எத்தனை படங்கள்? (அதிகபட்சம்: 30)",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im1",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 01",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im10",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 10",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im11",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 11",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im12",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 12",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im13",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 13",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im14",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 14",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im15",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 15",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im16",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 16",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im17",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 17",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im18",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 18",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im19",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 19",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im2",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 02",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im20",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 20",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im21",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 21",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im22",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 22",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im23",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 23",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im24",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 24",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im25",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 25",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im26",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 26",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im27",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 27",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im28",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 28",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im29",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 29",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im3",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 03",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im30",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 30",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im4",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 04",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im5",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 05",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im6",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 06",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im7",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 07",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im8",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 08",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "md_im9",
+   "field": "label",
+   "text": "மருத்துவ ஆவணப் படம் 09",
+   "source": "imported"
+  },
+  {
+   "locale": "ta",
+   "item_kind": "question",
+   "item_key": "narr_language",
+   "field": "label",
+   "text": "விளக்க மொழி",
+   "source": "imported"
+  }
+ ]
+}

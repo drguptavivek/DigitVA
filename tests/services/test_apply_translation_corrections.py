@@ -29,15 +29,8 @@ class ApplyCorrectionsTests(_Fixture):
         return row.text if row else None
 
     def _actor(self):
-        user = VaUsers(
-            name="Corrections Actor", email=f"actor_{uuid.uuid4().hex[:8]}@example.com",
-            vacode_language=["English"], permission={}, landing_page="admin",
-            pw_reset_t_and_c=True, email_verified=True, user_status=VaStatuses.active,
-        )
-        user.set_password("password")
-        db.session.add(user)
-        db.session.flush()
-        return user
+        """The administrator the run is attributed to (--actor must be an active admin)."""
+        return self.base_admin_user
 
     def _run(self, path, *flags):
         if "--apply" in flags and "--actor" not in flags:
@@ -61,6 +54,27 @@ class ApplyCorrectionsTests(_Fixture):
         self.assertEqual(done.exit_code, 0, done.output)
         row = db.session.get(MapInstrumentTranslations, (xliff.INSTRUMENT, "hi", "question", "Q1", "label"))
         self.assertEqual(row.updated_by, actor.user_id)
+
+    def test_actor_must_be_an_active_administrator(self):
+        path = self.tmp / "c.json"
+        path.write_text(json.dumps([dict(locale="hi", item_kind="question", item_key="Q1",
+                                         db_now="पहला प्रश्न", proposed="नया")]), encoding="utf-8")
+        plain = VaUsers(
+            name="Plain User", email=f"plain_{uuid.uuid4().hex[:8]}@example.com",
+            vacode_language=["English"], permission={}, landing_page="admin",
+            pw_reset_t_and_c=True, email_verified=True, user_status=VaStatuses.active,
+        )
+        plain.set_password("password")
+        db.session.add(plain)
+        db.session.flush()
+        refused = CliRunner().invoke(instrument_translations_group, [
+            "apply-corrections", xliff.INSTRUMENT, str(path), "--apply", "--actor", plain.email])
+        self.assertNotEqual(refused.exit_code, 0)
+        self.assertIn("--actor must name an active administrator", refused.output)
+        unknown = CliRunner().invoke(instrument_translations_group, [
+            "apply-corrections", xliff.INSTRUMENT, str(path), "--apply", "--actor", "nobody@example.com"])
+        self.assertIn("No DigitVA user found for --actor", unknown.output)
+        self.assertEqual(self._text("question", "Q1"), "पहला प्रश्न")
 
     def test_a_failed_row_does_not_discard_the_good_rows_around_it(self):
         rows = [

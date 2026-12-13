@@ -185,7 +185,7 @@ class JobTests(Base):
 
     def test_unknown_locale_and_unseeded_locale(self):
         with self.assertRaises(svc.InstrumentTranslationError):
-            job.run(locales=["fr"])
+            job.run(locales=["kha"])
         status = self.run_job(locales=["kn"])  # machine language, no locale row
         self.assertEqual(status["results"]["kn"]["errors"], 1)
 
@@ -252,7 +252,7 @@ class ServingAndRoutesTests(Base):
             r = self.client.post(url, json={"locales": ["hi"]}, headers=h)
         self.assertEqual(r.status_code, 202)
         delay.assert_called_once_with(["hi"])
-        self.assertEqual(self.client.post(url, json={"locales": ["fr"]}, headers=h).status_code, 400)
+        self.assertEqual(self.client.post(url, json={"locales": ["kha"]}, headers=h).status_code, 400)
         self.redis.set(job.LOCK_KEY, "x")
         self.assertEqual(self.client.post(url, json={}, headers=h).status_code, 409)
         self.redis.delete(job.LOCK_KEY)

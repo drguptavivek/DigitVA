@@ -58,6 +58,7 @@ from app.services.authz import (
     resolve_grants,
 )
 from app.services.authz.consulted import mark_consulted
+from app.services.authz.translators import is_translator
 from app.utils.va_permission.va_permission_01_abortwithflash import (
     va_permission_abortwithflash,
 )
@@ -95,6 +96,10 @@ _ROLE_METHODS = {
     # grant (``ResolvedGrants.is_view_only_dm``, digitva-yg9j), for a read-only
     # page that admits it without admitting every data manager.
     "view_only_data_manager": lambda u: _holds_view_only_dm(resolve_grants(u)),
+    # Not a grant role: languages an admin allocated the user to translate
+    # (docs/policy/translator-access.md). Opens the translation routes only;
+    # each route asks can_translate for the language it touches.
+    "translator": lambda u: is_translator(u),
     "collaborator":     _opens("collaborator"),
     "collaborator_pii": _opens("collaborator_pii"),
 }

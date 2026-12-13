@@ -91,3 +91,20 @@ test("Deaths opens the deaths list for a user who interviews or reports deaths",
   const { more } = navEntries(boot({ roles: ["interview_supervisor"], caps: { supervision: true } }));
   expect(more.map((entry) => entry.route)).not.toContain("/supervision");
 });
+
+test("Translations shows under More for a translator, once, and never for others", () => {
+  const withLocales = (fixture: Fixture, locales: string[]) => {
+    const value = boot(fixture) as unknown as { access: Record<string, unknown> };
+    value.access.translator_locales = locales;
+    return navEntries(value as unknown as Parameters<typeof navEntries>[0]).more;
+  };
+  const translator = withLocales({}, ["ta"]).find((entry) => entry.key === "/admin/translator-workbench");
+  expect(translator).toMatchObject({ labelKey: "navTranslations", serverPath: "/admin/translator-workbench" });
+  expect(withLocales({}, []).some((entry) => entry.key === "/admin/translator-workbench" || entry.key === "/admin/")).toBe(false);
+  expect(reachable({ roles: ["coder"] })).not.toContain("/admin/");
+  expect(reachable({ roles: ["coder"] })).not.toContain("/admin/translator-workbench");
+  // An administrator keeps the one Admin console entry.
+  const admin = withLocales({ is_admin: true }, ["ta"]).filter((entry) => entry.key === "/admin/");
+  expect(admin).toHaveLength(1);
+  expect(admin[0].labelKey).toBe("homeAdminConsole");
+});

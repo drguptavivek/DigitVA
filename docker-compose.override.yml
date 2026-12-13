@@ -1,5 +1,9 @@
 services:
   minerva_app_service:
+    volumes:
+      # Dev only: `flask instrument-translations machine-translate` runs in this
+      # container; production keeps the key off the web process.
+      - ${GCP_CREDENTIALS_DIR:-./private/gcp}:/run/gcp:ro
     environment:
       # Dev serves its own `npm run export:web` build from the checkout, not
       # the pinned release in the image.

@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ instrument_code }} — {{ language_name }} ({{ locale_code }}) — {{ 'Awaiting Approval Review' if version == 'review' else 'Published' }}</title>
+<style>
+  @page {
+    size: A4 {{ orientation }};
+    margin: 10mm 5mm 9.5mm 5mm;
+    @top-left {
+      content: "{{ header_left }}";
+      font-family: 'Noto Sans', 'DejaVu Sans', sans-serif;
+      font-size: 8.5pt;
+      color: #334155;
+      border-bottom: 0.4pt solid #cbd5e1;
+      padding-bottom: 1mm;
+      margin-bottom: 1mm;
+    }
+    @top-right {
+      content: "{{ header_right }}";
+      font-family: 'Noto Sans', 'DejaVu Sans', sans-serif;
+      font-size: 8.5pt;
+      color: #334155;
+      border-bottom: 0.4pt solid #cbd5e1;
+      padding-bottom: 1mm;
+      margin-bottom: 1mm;
+    }
+    @bottom-left {
+      content: "DigitVA Translation Review{% if only_issues %} · Issues Only{% endif %}{% if include_guidance %} · With Guidance{% endif %}";
+      font-family: 'Noto Sans', 'DejaVu Sans', sans-serif;
+      font-size: 8.5pt;
+      color: #475569;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: 'Noto Sans', 'DejaVu Sans', sans-serif;
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #0f172a;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Oriya', 'Noto Sans Bengali', 'Noto Sans Gujarati', 'Noto Sans Telugu', 'Noto Sans Gurmukhi', 'Noto Sans Sinhala', 'Noto Sans Thai', 'Noto Sans Myanmar', 'Noto Sans Lao', 'Noto Sans Thaana', 'Noto Sans Arabic', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', 'DejaVu Sans', sans-serif;
+    font-size: 10pt;
+    line-height: 1.2;
+    color: #000000;
+  }
+
+  .mono {
+    font-family: 'Noto Sans Mono', 'Noto Mono', 'DejaVu Sans Mono', monospace;
+  }
+
+  .doc-banner {
+    border: 0.6pt solid #94a3b8;
+    background: #f8fafc;
+    padding: 1.5mm 2.2mm;
+    margin-bottom: 2mm;
+  }
+  .doc-title {
+    font-size: 11.5pt;
+    font-weight: 700;
+    color: #000000;
+    margin: 0 0 0.8mm 0;
+  }
+  .doc-meta {
+    font-size: 9pt;
+    color: #1e293b;
+    margin: 0;
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 0.25mm 1mm;
+    border-radius: 0.7mm;
+    font-size: 7.5pt;
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: 0.01em;
+    border: 0.4pt solid transparent;
+    vertical-align: middle;
+  }
+  .pill-high { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  .pill-medium { background: #fef3c7; color: #78350f; border-color: #fcd34d; }
+  .pill-fix { background: #dcfce7; color: #14532d; border-color: #86efac; }
+  .pill-draft { background: #dbeafe; color: #1e3a8a; border-color: #93c5fd; }
+  .pill-missing { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+
+  .part-banner {
+    background: #1e293b;
+    color: #ffffff;
+    padding: 1.3mm 2.2mm;
+    margin: 2.2mm 0 1mm 0;
+    break-after: avoid;
+  }
+  .part-banner:first-of-type { margin-top: 0.8mm; }
+  .part-title { font-size: 10.5pt; font-weight: 700; margin: 0; }
+  .part-sub { font-size: 9pt; color: #e2e8f0; margin: 0; }
+
+  table.q-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin-bottom: 1.5mm;
+  }
+  table.q-table thead {
+    display: table-header-group;
+  }
+  table.q-table thead th {
+    background: #f1f5f9;
+    border: 0.5pt solid #94a3b8;
+    padding: 0.8mm 1mm;
+    font-size: 9pt;
+    font-weight: 700;
+    color: #0f172a;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  /* Allow large blocks to break between rows rather than leaving 40% page whitespace,
+     while keeping individual rows attached. */
+  tbody.q-block {
+    break-inside: auto;
+  }
+  tbody.q-block tr {
+    break-inside: avoid;
+  }
+  tbody.q-block td {
+    border: 0.4pt solid #cbd5e1;
+    padding: 0.7mm 1mm;
+    vertical-align: top;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+  tbody.q-block tr:last-child td {
+    border-bottom: 0.75pt solid #64748b;
+  }
+
+  tr.sec-subhead td {
+    background: #e2e8f0;
+    color: #0f172a;
+    border: 0.5pt solid #94a3b8;
+    border-left: 2.2pt solid #1e293b;
+    padding: 0.8mm 1.2mm;
+    font-size: 10pt;
+    font-weight: 700;
+  }
+  .sec-sub-note { font-weight: 400; font-size: 9pt; color: #334155; margin-left: 1.5mm; }
+
+  /* Column widths */
+  {% if version == 'published' %}
+  .col-id { width: 8%; }
+  .col-en { width: 36.75%; }
+  .col-pub { width: 36.75%; }
+  .col-corr { width: 18.5%; }
+  {% else %}
+  .col-id { width: 6%; }
+  .col-en { width: 27.25%; }
+  .col-pub { width: 27.25%; }
+  .col-await { width: 26.5%; }
+  .col-corr { width: 13%; }
+  {% endif %}
+
+  .id-cell {
+    font-size: 7pt;
+    color: #1e293b;
+    background: #f8fafc;
+    padding: 0.6mm 0.5mm !important;
+    overflow: hidden;
+  }
+  .id-code {
+    font-weight: 700;
+    color: #000000;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .sub-tag {
+    font-size: 7pt;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    font-weight: 700;
+  }
+  .q-text {
+    font-weight: 700;
+    font-size: 10.5pt;
+    line-height: 1.2;
+    color: #000000;
+  }
+  .sec-row-text {
+    font-weight: 700;
+    font-size: 10pt;
+    color: #0f172a;
+    background: #eef2f6;
+  }
+  .hint-text {
+    font-weight: 400;
+    font-size: 10pt;
+    line-height: 1.18;
+    color: #0f172a;
+  }
+  .valid-text {
+    font-weight: 400;
+    font-size: 10pt;
+    line-height: 1.18;
+    color: #7c2d12;
+  }
+  .guide-text {
+    font-weight: 400;
+    font-size: 10pt;
+    color: #1e293b;
+    line-height: 1.18;
+  }
+
+  .rtl-text {
+    direction: rtl;
+    text-align: right;
+  }
+
+  .corr-cell {
+    background: #ffffff;
+  }
+
+  /* 4-column nested option grid (2 pairs per row) */
+  td.opt-container {
+    padding: 0 !important;
+  }
+  table.opt-grid {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  table.opt-grid tr {
+    break-inside: avoid;
+  }
+  table.opt-grid td {
+    border: none;
+    border-right: 0.35pt solid #e2e8f0;
+    border-bottom: 0.35pt solid #e2e8f0;
+    padding: 0.5mm 0.8mm;
+    font-size: 10pt;
+    line-height: 1.18;
+    vertical-align: top;
+  }
+  table.opt-grid tr:last-child td {
+    border-bottom: none;
+  }
+  table.opt-grid td:last-child {
+    border-right: none;
+  }
+  .opt-en { width: 23.5%; color: #000000; }
+  .opt-loc { width: 26.5%; color: #000000; }
+  .opt-pair-split { border-right: 0.7pt solid #94a3b8 !important; }
+  .opt-code { color: #475569; font-size: 8pt; margin-right: 0.8mm; }
+  .opt-await {
+    margin-top: 0.35mm;
+    padding: 0.3mm 0.55mm;
+    border-top: 0.3pt dashed #94a3b8;
+    font-size: 10pt;
+    line-height: 1.18;
+    color: #000000;
+  }
+  .opt-await-fix { background: #f0fdf4; color: #14532d; border-top-color: #86efac; }
+  .opt-await-draft { background: #eff6ff; color: #1e3a8a; border-top-color: #93c5fd; }
+  .opt-await-high { background: #fef2f2; color: #991b1b; border-top-color: #fca5a5; }
+  .opt-await-medium { background: #fffbeb; color: #78350f; border-top-color: #fcd34d; }
+
+  /* Severity cell tinting */
+  .sev-high { background: #fef2f2 !important; }
+  .sev-medium { background: #fffbeb !important; }
+  .sev-fix { background: #f0fdf4 !important; }
+  .sev-draft { background: #eff6ff !important; }
+  .sev-missing { background: #f8fafc !important; }
+
+  .issue-list {
+    margin-top: 0.4mm;
+    font-size: 9pt;
+    line-height: 1.16;
+    font-weight: 400;
+  }
+  .issue-high { color: #991b1b; }
+  .issue-medium { color: #78350f; }
+  .issue-draft { color: #1e3a8a; }
+  .issue-missing { color: #334155; }
+  .muted-dash { color: #64748b; font-weight: 400; }
+  .inline-tag { font-size: 8pt; font-weight: 600; color: #475569; }
+
+  .empty-state {
+    border: 0.5pt solid #cbd5e1;
+    background: #f8fafc;
+    padding: 4mm;
+    text-align: center;
+    color: #475569;
+    font-size: 7.5pt;
+  }
+</style>
+</head>
+<body>
+
+{% set BADGE_MAP = {
+  'AUDIT': 'PROPOSED',
+  'MACHINE': 'M',
+  'MACHINE·FIX': 'M·FIX',
+  'MACHINE·VERIFIED': 'M✓',
+  'SUGGESTED': 'SUGG'
+} %}
+
+{% macro badge_pill(badge) -%}
+  {% set pill_cls = 'fix' if badge in ('AUDIT', 'MACHINE·VERIFIED') else ('draft' if 'MACHINE' in (badge or '') or badge == 'SUGGESTED' else 'medium') %}
+  <span class="pill pill-{{ pill_cls }}" dir="ltr">{{ BADGE_MAP.get(badge, badge) }}</span>
+{%- endmacro %}
+
+{% macro render_target_cell(field_obj, text_class) %}
+  {% if version == 'published' %}
+    <td class="col-pub {{ text_class }}{% if field_obj.published_severity %} sev-{{ field_obj.published_severity }}{% endif %}{% if is_rtl %} rtl-text{% endif %}">
+      {% if field_obj.published %}
+        {{ field_obj.published }}
+      {% elif field_obj.has_machine %}
+        <span class="muted-dash">—</span> <span class="inline-tag">[draft]</span>
+      {% else %}
+        <span class="muted-dash">—</span> <span class="inline-tag">[missing]</span>
+      {% endif %}
+      {% if highlight_issues and field_obj.published_issues %}
+        <div class="issue-list issue-{{ field_obj.published_severity }}" dir="ltr" style="text-align:left;">
+          {% for msg in field_obj.published_issues %}<div>{{ msg }}</div>{% endfor %}
+        </div>
+      {% endif %}
+    </td>
+  {% else %}
+    <td class="col-pub {{ text_class }}{% if field_obj.published_severity %} sev-{{ field_obj.published_severity }}{% endif %}{% if is_rtl %} rtl-text{% endif %}">
+      {% if field_obj.published %}
+        {{ field_obj.published }}
+      {% else %}
+        <span class="muted-dash">—</span>
+      {% endif %}
+      {% if highlight_issues and field_obj.published_issues %}
+        <div class="issue-list issue-{{ field_obj.published_severity }}" dir="ltr" style="text-align:left;">
+          {% for msg in field_obj.published_issues %}<div>{{ msg }}</div>{% endfor %}
+        </div>
+      {% endif %}
+    </td>
+    <td class="col-await {{ text_class }}{% if field_obj.awaiting_severity %} sev-{{ field_obj.awaiting_severity }}{% endif %}{% if is_rtl %} rtl-text{% endif %}">
+      {% if field_obj.awaiting %}
+        {{ badge_pill(field_obj.awaiting_badge) }} {{ field_obj.awaiting }}
+        {% if highlight_issues and field_obj.awaiting_issues %}
+          <div class="issue-list issue-{{ field_obj.awaiting_severity }}" dir="ltr" style="text-align:left;">
+            {% for msg in field_obj.awaiting_issues %}<div>{{ msg }}</div>{% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <span class="muted-dash">—</span>
+      {% endif %}
+    </td>
+  {% endif %}
+{% endmacro %}
+
+{% macro render_option_cell(opt, extra_cls='') %}
+  {% if version == 'published' %}
+    <td class="opt-loc {{ extra_cls }}{% if opt.published_severity %} sev-{{ opt.published_severity }}{% endif %}{% if is_rtl %} rtl-text{% endif %}">
+      {% if opt.published %}
+        {{ opt.published }}
+      {% elif opt.has_machine %}
+        <span class="muted-dash">—</span> <span class="inline-tag">[draft]</span>
+      {% else %}
+        <span class="muted-dash">—</span> <span class="inline-tag">[missing]</span>
+      {% endif %}
+      {% if highlight_issues and opt.published_issues %}
+        <div class="issue-list issue-{{ opt.published_severity }}" dir="ltr" style="text-align:left;">
+          {% for msg in opt.published_issues %}<div>{{ msg }}</div>{% endfor %}
+        </div>
+      {% endif %}
+    </td>
+  {% else %}
+    <td class="opt-loc {{ extra_cls }}{% if opt.published_severity %} sev-{{ opt.published_severity }}{% elif not opt.published and opt.awaiting_severity %} sev-{{ opt.awaiting_severity }}{% endif %}{% if is_rtl %} rtl-text{% endif %}">
+      {% if opt.published %}
+        {{ opt.published }}
+        {% if highlight_issues and opt.published_issues %}
+          <div class="issue-list issue-{{ opt.published_severity }}" dir="ltr" style="text-align:left;">
+            {% for msg in opt.published_issues %}<div>{{ msg }}</div>{% endfor %}
+          </div>
+        {% endif %}
+        {% if opt.awaiting %}
+          <div class="opt-await{% if opt.awaiting_severity %} opt-await-{{ opt.awaiting_severity }}{% endif %}">
+            {{ badge_pill(opt.awaiting_badge) }} {{ opt.awaiting }}
+            {% if highlight_issues and opt.awaiting_issues %}
+              <div class="issue-list issue-{{ opt.awaiting_severity }}" dir="ltr" style="text-align:left;">
+                {% for msg in opt.awaiting_issues %}<div>{{ msg }}</div>{% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+      {% elif opt.awaiting %}
+        {{ badge_pill(opt.awaiting_badge) }} {{ opt.awaiting }}
+        {% if highlight_issues and opt.awaiting_issues %}
+          <div class="issue-list issue-{{ opt.awaiting_severity }}" dir="ltr" style="text-align:left;">
+            {% for msg in opt.awaiting_issues %}<div>{{ msg }}</div>{% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <span class="muted-dash">—</span>
+      {% endif %}
+    </td>
+  {% endif %}
+{% endmacro %}
+
+<div class="doc-banner">
+  <div class="doc-title">
+    {{ instrument_code }} — {{ language_name }} (<code>{{ locale_code }}</code>)
+    · {{ 'Awaiting Approval vs Published' if version == 'review' else 'Published Translation' }}
+  </div>
+  <div class="doc-meta">
+    v{{ locale_version }} ({{ lifecycle_state }}{% if is_active %}, active{% endif %}) · Items: <strong>{{ stats.shown_blocks }}</strong>{% if only_issues %} of {{ stats.total_blocks }}{% endif %}
+    {% if version == 'review' %} · Awaiting: <strong>{{ stats.awaiting_blocks }}</strong>{% endif %}
+    {% if highlight_issues %} · Flagged: <strong>{{ stats.flagged_blocks }}</strong> (H:{{ stats.severity_counts.high }}, M:{{ stats.severity_counts.medium }}, D:{{ stats.severity_counts.draft }}, Miss:{{ stats.severity_counts.missing }}){% endif %}
+    &nbsp;|&nbsp;
+    <span class="pill pill-high">RED: Published/QA Defect</span>
+    <span class="pill pill-medium">AMBER: Clinical/Glossary/Drift</span>
+    <span class="pill pill-fix">GREEN: PROPOSED / M✓ Verified Fix</span>
+    <span class="pill pill-draft">BLUE: M=Machine / SUGG</span>
+    <span class="pill pill-missing">GRAY: Missing</span>
+  </div>
+</div>
+
+{% if not parts %}
+  <div class="empty-state">
+    No items match the selected filter{% if only_issues %} (only issues){% endif %}.
+  </div>
+{% endif %}
+
+{% set total_cols = 5 if version == 'review' else 4 %}
+{% for part in parts %}
+  <div class="part-banner">
+    <span class="part-title">{{ part.title }}</span>
+    <span class="part-sub"> — {{ part.subtitle }}</span>
+  </div>
+
+  <table class="q-table">
+    <thead>
+      <tr>
+        <th class="col-id">ID</th>
+        <th class="col-en">English</th>
+        <th class="col-pub">Published ({{ locale_code }})</th>
+        {% if version == 'review' %}
+          <th class="col-await">Awaiting Approval ({{ locale_code }})</th>
+        {% endif %}
+        <th class="col-corr">Corrections</th>
+      </tr>
+    </thead>
+    {% for sec in part.sections %}
+      {% set first_has_own_section_row = sec.blocks and sec.blocks[0].is_section %}
+      {% if not first_has_own_section_row %}
+        <tbody>
+          <tr class="sec-subhead">
+            <td colspan="{{ total_cols }}">
+              {{ sec.title }}{% if sec.subtitle %}<span class="sec-sub-note">{{ sec.subtitle }}</span>{% endif %}
+            </td>
+          </tr>
+        </tbody>
+      {% endif %}
+
+      {% for blk in sec.blocks %}
+        <tbody class="q-block">
+          {% if blk.label %}
+            <tr class="q-head">
+              <td class="id-cell col-id">
+                <div class="id-code mono">{{ blk.item_key }}</div>
+                {% if blk.is_section %}<div class="sub-tag">sec</div>{% endif %}
+              </td>
+              <td class="col-en {% if blk.is_section %}sec-row-text{% else %}q-text{% endif %}">
+                {{ blk.label.english }}
+              </td>
+              {{ render_target_cell(blk.label, 'sec-row-text' if blk.is_section else 'q-text') }}
+              <td class="col-corr corr-cell"></td>
+            </tr>
+          {% elif blk.is_choice_list %}
+            <tr class="q-head">
+              <td class="id-cell col-id">
+                <div class="id-code mono">{{ blk.item_key }}</div>
+                <div class="sub-tag">list</div>
+              </td>
+              <td class="col-en sec-row-text" colspan="{{ 3 if version == 'review' else 2 }}">
+                Choice list: <span class="mono">{{ blk.item_key }}</span> ({{ blk.option_count }} options)
+              </td>
+              <td class="col-corr corr-cell"></td>
+            </tr>
+          {% endif %}
+
+          {% if blk.hint %}
+            <tr>
+              <td class="id-cell col-id"><span class="sub-tag">Hint</span></td>
+              <td class="col-en hint-text">{{ blk.hint.english }}</td>
+              {{ render_target_cell(blk.hint, 'hint-text') }}
+              <td class="col-corr corr-cell"></td>
+            </tr>
+          {% endif %}
+
+          {% if blk.option_pairs %}
+            <tr>
+              <td class="id-cell col-id">
+                <span class="sub-tag">Opts({{ blk.option_count }})</span>
+              </td>
+              <td class="opt-container" colspan="{{ 3 if version == 'review' else 2 }}">
+                <table class="opt-grid">
+                  <tbody>
+                    {% for left, right in blk.option_pairs %}
+                      <tr>
+                        <td class="opt-en">
+                          {% if left.show_code %}<span class="opt-code mono">{{ left.value }}</span>{% endif %}{{ left.english }}
+                        </td>
+                        {{ render_option_cell(left, 'opt-pair-split') }}
+                        {% if right %}
+                          <td class="opt-en">
+                            {% if right.show_code %}<span class="opt-code mono">{{ right.value }}</span>{% endif %}{{ right.english }}
+                          </td>
+                          {{ render_option_cell(right) }}
+                        {% else %}
+                          <td class="opt-en"></td>
+                          <td class="opt-loc"></td>
+                        {% endif %}
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </td>
+              <td class="col-corr corr-cell"></td>
+            </tr>
+          {% endif %}
+
+          {% if blk.constraint_message %}
+            <tr>
+              <td class="id-cell col-id"><span class="sub-tag">Valid.</span></td>
+              <td class="col-en valid-text">{{ blk.constraint_message.english }}</td>
+              {{ render_target_cell(blk.constraint_message, 'valid-text') }}
+              <td class="col-corr corr-cell"></td>
+            </tr>
+          {% endif %}
+
+          {% if blk.guidance %}
+            <tr>
+              <td class="id-cell col-id"><span class="sub-tag">Guide</span></td>
+              <td class="col-en guide-text">{{ blk.guidance.english }}</td>
+              {{ render_target_cell(blk.guidance, 'guide-text') }}
+              <td class="col-corr corr-cell"></td>
+            </tr>
+          {% endif %}
+        </tbody>
+      {% endfor %}
+    {% endfor %}
+  </table>
+{% endfor %}
+
+</body>
+</html>

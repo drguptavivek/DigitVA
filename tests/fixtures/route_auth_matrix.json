@@ -713,6 +713,17 @@
   "interview_supervisor_cookie": "403 application/json code=forbidden",
   "none": "401 application/json code=unauthorized"
  },
+ "GET /admin/api/instrument-translations/<instrument_code>/<locale>/pdf": {
+  "bearer": "401 application/json code=unauthorized",
+  "coder_bearer": "401 application/json code=unauthorized",
+  "coder_cookie": "403 application/json code=forbidden",
+  "cookie": "403 application/json code=forbidden",
+  "data_manager_cookie": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_instrument_translation_export_pdf",
+  "interview_supervisor_bearer": "401 application/json code=unauthorized",
+  "interview_supervisor_cookie": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
  "GET /admin/api/instrument-translations/<instrument_code>/<locale>/questions": {
   "bearer": "401 application/json code=unauthorized",
   "coder_bearer": "401 application/json code=unauthorized",
@@ -1439,6 +1450,61 @@
   "interview_supervisor_cookie": "403 application/json code=forbidden",
   "none": "401 application/json code=unauthorized"
  },
+ "GET /admin/api/translator-workbench/<locale>/item": {
+  "bearer": "401 application/json code=unauthorized",
+  "coder_bearer": "401 application/json code=unauthorized",
+  "coder_cookie": "403 application/json code=forbidden",
+  "cookie": "403 application/json code=forbidden",
+  "data_manager_cookie": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_translator_workbench_item",
+  "interview_supervisor_bearer": "401 application/json code=unauthorized",
+  "interview_supervisor_cookie": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
+ "GET /admin/api/translator-workbench/<locale>/outline": {
+  "bearer": "401 application/json code=unauthorized",
+  "coder_bearer": "401 application/json code=unauthorized",
+  "coder_cookie": "403 application/json code=forbidden",
+  "cookie": "403 application/json code=forbidden",
+  "data_manager_cookie": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_translator_workbench_outline",
+  "interview_supervisor_bearer": "401 application/json code=unauthorized",
+  "interview_supervisor_cookie": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
+ "GET /admin/api/translator-workbench/<locale>/proposals/<job_id>": {
+  "bearer": "401 application/json code=unauthorized",
+  "coder_bearer": "401 application/json code=unauthorized",
+  "coder_cookie": "403 application/json code=forbidden",
+  "cookie": "403 application/json code=forbidden",
+  "data_manager_cookie": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_translator_workbench_proposals_status",
+  "interview_supervisor_bearer": "401 application/json code=unauthorized",
+  "interview_supervisor_cookie": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
+ "GET /admin/api/translator-workbench/hub": {
+  "bearer": "401 application/json code=unauthorized",
+  "coder_bearer": "401 application/json code=unauthorized",
+  "coder_cookie": "403 application/json code=forbidden",
+  "cookie": "403 application/json code=forbidden",
+  "data_manager_cookie": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_translator_workbench_hub_api",
+  "interview_supervisor_bearer": "401 application/json code=unauthorized",
+  "interview_supervisor_cookie": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
+ "GET /admin/api/translators": {
+  "bearer": "401 application/json code=unauthorized",
+  "coder_bearer": "401 application/json code=unauthorized",
+  "coder_cookie": "403 application/json code=forbidden",
+  "cookie": "403 application/json code=forbidden",
+  "data_manager_cookie": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_translators",
+  "interview_supervisor_bearer": "401 application/json code=unauthorized",
+  "interview_supervisor_cookie": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
  "GET /admin/api/ui-strings/<locale>/export": {
   "bearer": "401 application/json code=unauthorized",
   "coder_bearer": "401 application/json code=unauthorized",
@@ -1886,6 +1952,28 @@
   "cookie": "403 text/html title=DigitVA | Access Denied",
   "data_manager_cookie": "200 text/html title=Registration numbers \u2014 DigitVA",
   "endpoint": "admin.registration_numbers_page",
+  "interview_supervisor_bearer": "302 text/html -> /vaauth/valogin?next",
+  "interview_supervisor_cookie": "403 text/html title=DigitVA | Access Denied",
+  "none": "302 text/html -> /vaauth/valogin?next"
+ },
+ "GET /admin/translator-workbench": {
+  "bearer": "302 text/html -> /vaauth/valogin?next",
+  "coder_bearer": "302 text/html -> /vaauth/valogin?next",
+  "coder_cookie": "403 text/html title=DigitVA | Access Denied",
+  "cookie": "403 text/html title=DigitVA | Access Denied",
+  "data_manager_cookie": "403 text/html title=DigitVA | Access Denied",
+  "endpoint": "admin.admin_translator_workbench_hub",
+  "interview_supervisor_bearer": "302 text/html -> /vaauth/valogin?next",
+  "interview_supervisor_cookie": "403 text/html title=DigitVA | Access Denied",
+  "none": "302 text/html -> /vaauth/valogin?next"
+ },
+ "GET /admin/translator-workbench/<locale>": {
+  "bearer": "302 text/html -> /vaauth/valogin?next",
+  "coder_bearer": "302 text/html -> /vaauth/valogin?next",
+  "coder_cookie": "403 text/html title=DigitVA | Access Denied",
+  "cookie": "403 text/html title=DigitVA | Access Denied",
+  "data_manager_cookie": "403 text/html title=DigitVA | Access Denied",
+  "endpoint": "admin.admin_translator_workbench",
   "interview_supervisor_bearer": "302 text/html -> /vaauth/valogin?next",
   "interview_supervisor_cookie": "403 text/html title=DigitVA | Access Denied",
   "none": "302 text/html -> /vaauth/valogin?next"
@@ -3451,16 +3539,16 @@
   "none": "401 application/json code=unauthorized"
  },
  "GET /api/v1/me/access": {
-  "admin_bearer": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user",
-  "admin_cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user xcsrf",
-  "bearer": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user",
-  "coder_bearer": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user",
-  "coder_cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user xcsrf",
-  "cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user xcsrf",
-  "data_manager_cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user xcsrf",
+  "admin_bearer": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user",
+  "admin_cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user xcsrf",
+  "bearer": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user",
+  "coder_bearer": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user",
+  "coder_cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user xcsrf",
+  "cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user xcsrf",
+  "data_manager_cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user xcsrf",
   "endpoint": "api_v1.me_api.access",
-  "interview_supervisor_bearer": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user",
-  "interview_supervisor_cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,user xcsrf",
+  "interview_supervisor_bearer": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user",
+  "interview_supervisor_cookie": "200 application/json keys=account,admin_actions,demo_coding,is_admin,projects,roles,training,translator_locales,user xcsrf",
   "none": "401 application/json code=unauthorized"
  },
  "GET /api/v1/me/activity": {
@@ -6990,6 +7078,36 @@
   "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",
   "none": "400 application/json code=csrf_failed"
  },
+ "POST /admin/api/translator-workbench/<locale>/proposals": {
+  "bearer": "400 application/json code=csrf_failed",
+  "coder_bearer": "400 application/json code=csrf_failed",
+  "coder_cookie": "400 application/json code=csrf_failed",
+  "coder_cookie_csrf": "403 application/json code=forbidden",
+  "cookie": "400 application/json code=csrf_failed",
+  "cookie_csrf": "403 application/json code=forbidden",
+  "data_manager_cookie": "400 application/json code=csrf_failed",
+  "data_manager_cookie_csrf": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_translator_workbench_proposals_create",
+  "interview_supervisor_bearer": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",
+  "none": "400 application/json code=csrf_failed"
+ },
+ "POST /admin/api/translator-workbench/<locale>/review": {
+  "bearer": "400 application/json code=csrf_failed",
+  "coder_bearer": "400 application/json code=csrf_failed",
+  "coder_cookie": "400 application/json code=csrf_failed",
+  "coder_cookie_csrf": "403 application/json code=forbidden",
+  "cookie": "400 application/json code=csrf_failed",
+  "cookie_csrf": "403 application/json code=forbidden",
+  "data_manager_cookie": "400 application/json code=csrf_failed",
+  "data_manager_cookie_csrf": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_translator_workbench_review",
+  "interview_supervisor_bearer": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",
+  "none": "400 application/json code=csrf_failed"
+ },
  "POST /admin/api/ui-strings/<locale>/accept": {
   "bearer": "400 application/json code=csrf_failed",
   "coder_bearer": "400 application/json code=csrf_failed",
@@ -10081,6 +10199,21 @@
   "data_manager_cookie": "400 application/json code=csrf_failed",
   "data_manager_cookie_csrf": "403 application/json code=forbidden",
   "endpoint": "admin.admin_update_site",
+  "interview_supervisor_bearer": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",
+  "none": "400 application/json code=csrf_failed"
+ },
+ "PUT /admin/api/translators": {
+  "bearer": "400 application/json code=csrf_failed",
+  "coder_bearer": "400 application/json code=csrf_failed",
+  "coder_cookie": "400 application/json code=csrf_failed",
+  "coder_cookie_csrf": "403 application/json code=forbidden",
+  "cookie": "400 application/json code=csrf_failed",
+  "cookie_csrf": "403 application/json code=forbidden",
+  "data_manager_cookie": "400 application/json code=csrf_failed",
+  "data_manager_cookie_csrf": "403 application/json code=forbidden",
+  "endpoint": "admin.admin_set_translator",
   "interview_supervisor_bearer": "400 application/json code=csrf_failed",
   "interview_supervisor_cookie": "400 application/json code=csrf_failed",
   "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",

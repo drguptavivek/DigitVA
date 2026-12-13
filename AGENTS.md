@@ -23,6 +23,28 @@ from it, and read it before acting in that role:
   and deploys, on the Team Lead's order with LAND and a passing suite.
 - `documentation-updater`: `handoff.md`, `CHANGELOG.md`, docs and help pages.
 
+### Codex sessions
+
+Use `.claude/agents/<role>.md` as the source for each role's scope,
+workflow, permissions and handoff. Read the role before acting or delegating.
+For an unassigned coordination session, use `team-lead` in the main Codex
+session. If the owner assigns a role directly, stay within that role.
+
+- When delegating an authorized task, name the DigitVA role in the brief,
+  tell the subagent to read its role file, and give it the exact scope. Use
+  Codex collaboration tools for subagent messages and status. Apply the
+  role's tool limits to the equivalent Codex actions.
+- The Independent Reviewer issues LAND or BLOCK. Use the Security Auditor as
+  well for changes involving authorization, PII, credentials or external
+  services. Both are read-only. Send the integrated changes to the Full Test
+  Runner for the single backend suite before a code push.
+- The Documentation Updater owns the handoff, changelog and affected docs or
+  help. On the Team Lead's order, the GH Committer alone lands and pushes
+  approved changes, dispatches release builds and deploys. Respect any owner
+  hold in `handoff.md` and obtain the owner's explicit go in the acting
+  session before a staging write, deploy or phone APK offer. If an approval
+  is denied, report it and stop that action.
+
 Rules every role follows:
 
 - Model tiers (Claude / Codex): Opus / Sol, Sonnet / Terra, Haiku / Luna.

@@ -3,7 +3,7 @@ title: Runtime And Operations
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-10
+last_updated: 2026-12-13
 ---
 
 # Runtime And Operations
@@ -111,7 +111,18 @@ Current behavior:
     `smartva-rs` to `/usr/local/bin/smartva-rs` and `libsmartva_rust.so` to
     `/usr/local/lib/libsmartva_rust.so` (outside the dev `.:/app` bind mount, so
     the dev app, worker and beat containers built from the image all have them)
-- installs `postgresql-client`, `sox`, and `libsox-fmt-all` for audio conversion
+- installs `postgresql-client` (PostgreSQL 18 client from PGDG), `sox` and
+  `libsox-fmt-all` for audio conversion, and WeasyPrint system dependencies
+  (`libpango-1.0-0`, `libpangoft2-1.0-0`, `libharfbuzz0b`, `libharfbuzz-subset0`,
+  `libffi8`, `shared-mime-info`, `fontconfig`, `fonts-noto-core`,
+  `fonts-noto-ui-core`, `fonts-noto-mono`) for printable bilingual questionnaire
+  review PDFs (`weasyprint>=70.0` in `pyproject.toml`,
+  `app/services/instrument_translation_pdf.py`)
+- `.dockerignore` excludes the ~47 MB of 4-stage validation Markdown reports and
+  `*_machine_fixes.json` logs under `resource/linguistic_validation_2026_12_12/`
+  from server images while retaining `provenance.json` (~6 KB) and
+  `*_human_corrections.json` (~3.5 MB) so Workbench and Review PDF provenance
+  badges stay accurate
 - SmartVA installed as a uv path dependency (`vendor/smartva-analyze`)
 - marks `boot.sh` executable
 - exposes port `5000`
@@ -1307,6 +1318,29 @@ Current implication:
 - repeated permanent SMTP failures for a recipient are suppressed for a bounded
   TTL to avoid repeated bounce storms and queue churn
 
+## Rebuilding or re-syncing instrument translations on dev
+
+After rebuilding dev or when dev lacks translations staging has, load the snapshot
+files in `resource/` with `flask instrument-translations merge-rows WHO_2022_VA <files>`.
+Run it without `--apply` first and read the per-locale counts; then add `--apply`.
+Human text (imported or edited) beats machine text but is applied only with the
+explicit `--accept-human` flag and from a file whose header has `taken_from`
+(otherwise counted as `skipped_human_unconfirmed`; the dry run shows what the
+flag would apply; `scripts/merge_instrument_translations.sh` never adds it).
+`--apply` needs `--actor <email|id>`, recorded as `updated_by` of each row written.
+merge-rows is a dev re-sync tool: it writes into `approved` locales without demoting
+them (workbook and XLIFF import do demote), because snapshot human rows count as
+already reviewed text and demoting dev's approved languages would be disruptive. What
+guards human text entering from a file is the header `taken_from`, the explicit
+`--accept-human` flag and the required `--actor`. An incoming machine row against a
+stored human row with different text is counted `kept_human` (not listed); only two
+different human texts are a `kept_human_conflict`, and the first 20 are listed.
+`export-rows --taken-from <label>` (default `dev`; 1-40 letters, digits, space, dash,
+underscore) writes that header so a fresh export can be merged back with `--accept-human`.
+A stored human row is never overwritten, and a locale or item missing from dev is skipped, not created, so
+create the locales first. Re-running is safe. `export-rows` writes a snapshot of
+the current dev rows in the same format. See `cli-reference.md`.
+
 ## Infra Assumptions
 
 Current infra assumptions visible in the repo:
@@ -1338,4 +1372,6 @@ These constraints matter for any future move toward multi-project and multi-serv
 
 ## Machine translation of UI strings
 
-The Celery task `app.tasks.ui_string_tasks.machine_translate_ui_strings` calls Azure Translator (`AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION`, `AZURE_TRANSLATOR_ENDPOINT`). A Redis lock allows one run at a time and Redis keeps the last run's counts for the admin page. See `docs/policy/ui-strings.md`.
+The Celery task `app.tasks.ui_string_tasks.machine_translate_ui_strings` calls Azure Translator (`AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION`, `AZURE_TRANSLATOR_ENDPOINT`). A Redis lock allows one run at a time and Redis keeps the last run's counts for the admin page. The provider is `MACHINE_TRANSLATION_PROVIDER` (`azure`, the default; `vertex`: Google Vertex AI through `app/services/vertex_translation_service.py` with `VERTEX_PROJECT`, `VERTEX_LOCATION`, `VERTEX_TRANSLATION_MODEL` and Application Default Credentials; or `anthropic`: Anthropic Claude through `app/services/anthropic_translation_service.py` with `ANTHROPIC_API_KEY` and optional `ANTHROPIC_TRANSLATION_MODEL`); Vertex and Anthropic also receive English context for each string. The questionnaire drafting job (`instrument_translation_machine_job`) uses the same setting. The provider, model and (for Vertex) location can also be set per run, without editing `.env`: `--provider`, `--model` and `--location` on both `machine-translate` CLI commands (e.g. `--provider vertex --location global --model gemini-4-argon`, or `--provider anthropic`), or optional `provider`, `model`, `location` JSON fields on the admin `POST machine-translate` routes (admin only, validated: model `^[A-Za-z0-9._-]{1,64}$`, location `^[a-z0-9-]{1,32}$`, `model` allowed for `vertex` or `anthropic` and refused for `azure`, `location` allowed only for `vertex`). The routes pass them to the Celery task as an `overrides` dict and the job hands it to the provider functions; the app config (shared by the gunicorn worker and the Celery worker) is only read, never written, so one run's choice never reaches another; old queued calls with `model`/`location`/`provider` still work; the run's status records `model` and `location` when set. Single-item Translator Workbench proposals (`app/services/translation_proposal_service.py`, `generate_translation_proposals` worker task) also support OpenAI (`app/services/openai_translation_service.py` with `OPENAI_API_KEY` and `OPENAI_TRANSLATION_MODEL`, default `gpt-6.2-sol`, configurable via `TRANSLATION_PROPOSAL_MODELS`). See `docs/policy/ui-strings.md` and `docs/policy/translator-access.md`.
+
+Vertex credentials (decided 2026-12-12): use a dedicated service account that holds only `roles/aiplatform.user`, not the AI-analytics key. The key file goes in `private/gcp/` (mounted read-only at `/run/gcp`; set `GOOGLE_APPLICATION_CREDENTIALS=/run/gcp/<file>.json` in `.env`). On any host the folder is mode 700 and owned by the deploy user. `docker-compose.yml` mounts it only on the Celery worker and jobs worker; the internet-facing web process queues the job and never calls Vertex, so it gets no key. Development adds the mount to the app container in `docker-compose.override.yml` because the CLI runs there. `GOOGLE_APPLICATION_CREDENTIALS` is deliberately not in the compose environment lists: google-auth reads a set-but-empty value as a file path. On servers also set `GCP_CREDENTIALS_DIR` to a folder outside the checkout (mode 700, deploy user), because `minerva_app_service` bind-mounts the checkout and masks `/app/private/gcp` with a tmpfs, so a key left in the checkout's `private/gcp` never reaches the web process. Without a key (staging today) Azure stays the provider and nothing in compose fails; Compose creates an empty `private/gcp` on a host that lacks it.

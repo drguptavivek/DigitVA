@@ -235,6 +235,22 @@ class Config:
     AZURE_TRANSLATOR_CHARS_PER_MINUTE = int(
         os.environ.get("AZURE_TRANSLATOR_CHARS_PER_MINUTE", "30000")
     )
+    # Machine drafting provider: "azure" (default), "vertex" (Google Vertex AI,
+    # translates in context; Application Default Credentials, no key here), or
+    # "anthropic" (Anthropic Claude, translates in context; uses ANTHROPIC_API_KEY).
+    MACHINE_TRANSLATION_PROVIDER = os.environ.get("MACHINE_TRANSLATION_PROVIDER", "azure").strip().lower()
+    # Defaults to the GCP project and location the analytics providers already use.
+    VERTEX_PROJECT = os.environ.get("VERTEX_PROJECT") or os.environ.get("GOOGLE_CLOUD_PROJECT", "")
+    VERTEX_LOCATION = (
+        os.environ.get("VERTEX_LOCATION") or os.environ.get("GOOGLE_CLOUD_LOCATION") or "asia-south1"
+    )
+    VERTEX_TRANSLATION_MODEL = os.environ.get("VERTEX_TRANSLATION_MODEL", "gemini-3.5-flash")
+    ANTHROPIC_TRANSLATION_MODEL = os.environ.get("ANTHROPIC_TRANSLATION_MODEL", "")
+    OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+    OPENAI_TRANSLATION_MODEL = os.environ.get("OPENAI_TRANSLATION_MODEL", "gpt-6.2-sol")
+    # Optional JSON list overriding the translator workbench multi-model proposal roster
+    # (defaults in app/services/translation_proposal_service.py: Vertex Flash/Argon, Anthropic Sonnet, OpenAI GPT).
+    TRANSLATION_PROPOSAL_MODELS = os.environ.get("TRANSLATION_PROPOSAL_MODELS", "")
     HIBP_PASSWORD_BREACH_CHECK_ENABLED = os.environ.get(
         "HIBP_PASSWORD_BREACH_CHECK_ENABLED", "true"
     ).lower() in ("true", "1", "yes")
@@ -811,6 +827,14 @@ class TestConfig(Config):
     AZURE_TRANSLATOR_CHARS_PER_MINUTE = int(
         os.environ.get("AZURE_TRANSLATOR_CHARS_PER_MINUTE", "30000")
     )
+    MACHINE_TRANSLATION_PROVIDER = "azure"  # a dev env var must not switch the tests
+    VERTEX_PROJECT = ""
+    VERTEX_LOCATION = "asia-south1"
+    VERTEX_TRANSLATION_MODEL = "gemini-3.5-flash"
+    ANTHROPIC_TRANSLATION_MODEL = ""
+    OPENAI_API_KEY = ""
+    OPENAI_TRANSLATION_MODEL = "gpt-6.2-sol"
+    TRANSLATION_PROPOSAL_MODELS = ""
     HIBP_PASSWORD_BREACH_CHECK_ENABLED = False
     HIBP_PASSWORD_BREACH_CHECK_TIMEOUT_SECONDS = 1.0
     MAIL_SUPPRESS_SEND = True

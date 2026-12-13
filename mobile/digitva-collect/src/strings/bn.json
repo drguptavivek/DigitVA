@@ -2395,5 +2395,6 @@
   "queueReleasedCoding": "কোডিং কেস ছেড়ে দেওয়া হয়েছে।",
   "queueReleasedReview": "পর্যালোচনার কেস ছেড়ে দেওয়া হয়েছে। ধাপ ১ রাখা আছে; NQA ও সোশ্যাল অটোপসি মুছে গেছে।",
   "dateSelect": "তারিখ বেছে নিন",
-  "dateNotSet": "ঠিক করা নেই"
+  "dateNotSet": "ঠিক করা নেই",
+  "navTranslations": "অনুবাদ"
 }

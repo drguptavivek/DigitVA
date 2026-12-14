@@ -103,6 +103,16 @@ class MergeRowsTests(_Fixture):
         self.assertEqual(again["locales"]["hi"]["already"], 3)
         self.assertEqual(again["locales"]["hi"]["added"], 0)
 
+    def test_human_row_marks_an_identical_machine_draft_as_human(self):
+        self.assertEqual(self._stored("question", "Q1", "hint").source, SOURCE_MACHINE)
+        rows = [_row("Q1", "पुराना संकेत", field="hint", source=SOURCE_EDITED)]
+        result = merge.merge_rows(I, rows, apply=True, accept_human=True)
+        self.assertEqual(result["locales"]["hi"]["replaced_machine"], 1)
+        hint = self._stored("question", "Q1", "hint")
+        self.assertEqual((hint.text, hint.source), ("पुराना संकेत", SOURCE_EDITED))
+        again = merge.merge_rows(I, rows, apply=True, accept_human=True)
+        self.assertEqual(again["locales"]["hi"]["already"], 1)
+
     def test_machine_never_replaces_human_or_a_machine_draft(self):
         result = merge.merge_rows(I, [
             _row("Q1", "मशीन पाठ", source=SOURCE_MACHINE),

@@ -99,6 +99,8 @@ class TranslatorAccessTests(BaseTestCase):
         self.assertEqual(by_email["tr.ta@test.local"], ["ta"])
         self.assertIn("ta", listing["known_locales"])
         self.assertNotIn("en", listing["known_locales"])
+        self.assertEqual(listing["locale_names"]["ta"], "Tamil")
+        self.assertEqual(set(listing["locale_names"]), set(listing["known_locales"]))
 
         revoked = self.client.put(
             TRANSLATORS, json={"email": "tr.plain@test.local", "locales": []},

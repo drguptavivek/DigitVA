@@ -3,7 +3,7 @@ title: Translator Access
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 ---
 
 # Translator Access
@@ -25,8 +25,11 @@ else.
   `mas_ui_locale`, with no foreign key to either. A code is checked against the
   known languages when it is granted: a set-up instrument locale or a UI
   language the UI strings page lists. `en`, the reference, is never granted.
-- Only an administrator grants or revokes, from the Translators card on the
-  Instrument Translations page (`/admin/api/translators`). Revoking deletes the
+- Only an administrator grants or revokes, from the **Translators** button at
+  the top of the Instrument Translations page, which opens a dialog
+  (`/admin/api/translators`): search a user by email or name (the admin user
+  search, `/admin/api/users`) and pick languages shown by name and code, e.g.
+  "Odia (or)". Revoking deletes the
   row and takes effect on the translator's next request. Deleting the user
   account deletes its rows.
 - Every grant and revoke is written to `grants.log` with the actor id, the
@@ -68,8 +71,9 @@ else.
   approved; activate it; publish a UI language that already exists. A
   translator may change only the published flag of a UI language, and only to
   published, never its name, tag or direction.
-- Open "Translations" under More in the Collect web app (shown only to a
-  translator; it opens the Translator Workbench at `/admin/translator-workbench`).
+- Open "Translations" under More in the Collect web app (shown to a
+  translator and to an administrator; it opens the Translator Workbench at
+  `/admin/translator-workbench`).
 
 **Owner decision: a translator may approve their own language.** No separate
 administrator sign-off follows. The approval is recorded with the translator's
@@ -112,8 +116,9 @@ request gets 403. Hiding a control in the page is a convenience only.
   a user who holds a translator language, linking to `/admin/translator-workbench`
   (with access to the scoped admin panels still available from the hub). The access
   summary (`GET /api/v1/me/access`) carries `translator_locales`, a sorted list
-  of codes, empty for others. An administrator keeps the single Admin console
-  entry. The menu is a convenience; every route still checks the language.
+  of codes, empty for others. An administrator also sees **Translations**
+  (owner decision 2026-12-14), placed just before the Admin console entry they
+  keep. The menu is a convenience; every route still checks the language.
 - **E. Multi-model single-item proposal regeneration (2026-12-13).** A
   translator may trigger rate-limited proposal generation for a single question
   or UI screen (all its fields, one job per model) in an assigned language (Vertex Flash/Argon, Anthropic
@@ -124,7 +129,7 @@ request gets 403. Hiding a control in the page is a convenience only.
 ## Personal data
 
 Translators see no personal data. The translation panels hold the questionnaire
-and app text only. The Translators card, which shows user emails, is admin only.
+and app text only. The Translators dialog, which shows user emails, is admin only.
 
 ## Administrators
 

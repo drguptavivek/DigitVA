@@ -76,9 +76,10 @@ export function navEntries(bootstrap: NavBootstrap): { primary: NavEntry[]; more
     more.push({ key: "/mentor-view", labelKey: "navMentorView", route: "/mentor-view" });
   }
   if (bootstrap.access?.is_admin || roles.includes("admin")) more.push({ key: "/withdrawn-cases", labelKey: "navWithdrawnCases", route: "/withdrawn-cases" });
-  if (bootstrap.access?.is_admin || roles.includes("admin")) more.push({ key: "/admin/", labelKey: "homeAdminConsole", serverPath: "/admin/" });
-  // A translator (policy translator-access.md) opens the question-by-question Translator Workbench directly.
-  else if ((bootstrap.access?.translator_locales ?? []).length > 0) more.push({ key: "/admin/translator-workbench", labelKey: "navTranslations", serverPath: "/admin/translator-workbench" });
+  const isAdmin = bootstrap.access?.is_admin || roles.includes("admin");
+  // A translator (policy translator-access.md) or an administrator opens the Translator Workbench directly.
+  if (isAdmin || (bootstrap.access?.translator_locales ?? []).length > 0) more.push({ key: "/admin/translator-workbench", labelKey: "navTranslations", serverPath: "/admin/translator-workbench" });
+  if (isAdmin) more.push({ key: "/admin/", labelKey: "homeAdminConsole", serverPath: "/admin/" });
   return { primary, more };
 }
 

@@ -114,7 +114,10 @@ def _verdict(row, stored, reference, known_locale, accept_human=False) -> str:
         return "skipped_invalid"
     if stored is None:
         verdict = "added"
-    elif (stored.text or "").strip() == text:
+    # Same text as a stored machine draft still counts: a human has now vouched for it.
+    elif (stored.text or "").strip() == text and not (
+        _is_machine(stored.source) and row["source"] in HUMAN_SOURCES
+    ):
         return "already"
     elif _is_machine(stored.source):
         verdict = "kept_machine" if row["source"] == SOURCE_MACHINE else "replaced_machine"

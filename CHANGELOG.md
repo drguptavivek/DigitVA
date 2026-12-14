@@ -3,6 +3,17 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-14
+
+- **Translator Workbench AI proposals no longer stick at "queued":**
+  A proposal job not finished 360 s after its last status update now reads as failed, and the proposals bar shows why (not started: busy or down worker, may still run; or stopped mid-run). Before, a job the worker never ran, as on dev after a stale worker rejected the new `track` argument, polled "queued" until its status expired. Docs: `docs/current-state/translations.md`.
+- **Translators dialog:** the Translators card moved to a dialog opened by a Translators button at the top of the Instrument Translations page. The user box searches accounts by email or name (the admin user search), and languages show their names, e.g. "Odia (or)", sorted by name (`locale_names` added to `GET /admin/api/translators`). Docs: `docs/policy/translator-access.md`.
+- **Translator Workbench caution lines:** each field section now says "AI can make mistakes. Check every proposal against the English." beside Proposals and "Kindly read all text carefully before you save." beside Final submission.
+- **Translations under More for administrators (Collect web app):**
+  Administrators now see Translations (the Translator Workbench) under More, just before Admin console; translators see it as before. The server gate (`admin` or `translator`) is unchanged. Docs: `docs/policy/translator-access.md`, `docs/current-state/admin-and-setup.md`.
+- **Odia reviewer's staging edits kept as human text for every instance (`digitva-u34fj`, no migration):**
+  The 133 Odia rows an Odia-speaking reviewer edited on staging on 2026-12-13 stay the live human text there and are now committed as the snapshot `resource/instrument_translations_or_staging_human_edits_2026_12_13.json`, loaded on dev or a rebuilt database with `scripts/merge_instrument_translations.sh --apply --accept-human` (the English-pasted `language` hint is skipped). `merge-rows` now marks a stored machine draft human when a human row has the same text, so those rows no longer show as unreviewed drafts. A snapshot, not a migration: a migration would run on staging too, where these rows already are the live text. The 'Human proposals' card approach was dropped. Dev now holds all 133 as `edited`, plus 13 earlier staging human rows promoted the same way. Docs: `docs/current-state/translations.md`.
+
 ## 2026-12-13
 
 - **Translator Workbench review page re-laid out (`digitva-3f97d`, no migration):**

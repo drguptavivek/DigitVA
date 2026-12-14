@@ -3,7 +3,7 @@ title: Translations - sources, process, tools and history
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 ---
 
 # Translations: sources, process, tools and history
@@ -133,6 +133,11 @@ Admin panels & workbenches:
   Proposals are rate-limited per item (`map_translation_proposals` via the
   `generate_translation_proposals` worker task running Vertex `flash` +
   `argon`, Anthropic `sonnet`, and OpenAI `gpt` `gpt-6.2-sol` in parallel).
+  The page polls the job's status (Redis, 10 minutes). A job not finished 360
+  seconds after its last update (the task's 300 s hard limit plus a margin)
+  reads as failed and the bar shows why: a `queued` job has not started (busy
+  or down worker; it may still run, so reload before retrying), a `running`
+  one stopped. The task runs on the default worker queue, behind sync jobs.
   Issue notes (workbench chips and review PDFs) use plain labels: Meaning
   error, Formatting error, Clinical wording, Word choice, Polish, Still in
   English, Wrong script, Broken formatting, Missing placeholder, Wrong
@@ -145,7 +150,7 @@ Admin panels & workbenches:
   straight to the workbench.
 - **Instrument Translations** panel & per-question editor (coverage, filters
   for missing and machine drafts, XLIFF export/import, suggestions queue, add a
-  language, machine drafting, Translators card, printable review PDFs).
+  language, machine drafting, Translators dialog, printable review PDFs).
 - **UI Strings** panel (per-language editor, machine candidates, publish).
 
 CLI (`docker compose exec -T minerva_app_service uv run --no-sync flask ...`;
@@ -256,6 +261,7 @@ Snapshot files (`resource/instrument_translations_*.json`):
 | `..._staging_human_extension_rows_2026_12_12.json` | 676 human (imported/edited) rows of the extension forms taken from staging (hi 153, kha 121, or 120, mr 116, kn 43, bn/ml/ta 41 each) |
 | `..._staging_machine_drafts_2026_12_12.json` | 636 machine drafts of every language except Odia, from staging |
 | `..._or_machine_azure_2026_12_12.json` | Odia Azure drafts from staging (564; 225 kept after removing 339 English copies) |
+| `..._or_staging_human_edits_2026_12_13.json` | 133 Odia rows an Odia-speaking reviewer edited on staging on 2026-12-13 (labels 124, hints 8, guidance 1), loaded as live human (`edited`) text; the English-pasted `language` guidance hint is skipped as an English copy |
 | `..._dev_machine_drafts_2026_12_12.json` | 38,018 machine drafts made on dev across 30 locales (`gt12_eng=0`): Afrikaans (`af`) 1,633, Assamese (`as`) 1,633, Bhojpuri (`bho`) 1,633, Bangla (`bn`) 643, Cebuano (`ceb`) 1,633, Spanish (`es`) 690, Filipino (`fil`) 1,633, French (`fr`) 690, Gujarati (`gu`) 1,633, Hindi (`hi`) 528, Indonesian (`id`) 1,633, Kannada (`kn`) 641, Konkani (`kok`) 1,633, Lao (`lo`) 1,633, Maithili (`mai`) 1,633, Malayalam (`ml`) 643, Marathi (`mr`) 568, Malay (`ms`) 1,633, Burmese (`my`) 1,633, Nepali (`ne`) 1,633, Odia (`or`) 577, Punjabi (`pa`) 1,633, Portuguese (`pt`) 686, Sinhala (`si`) 1,633, Swahili (`sw`) 682, Tamil (`ta`) 643, Telugu (`te`) 1,633, Thai (`th`) 1,633, Vietnamese (`vi`) 1,633, Zulu (`zu`) 1,633 |
 
 Merge rules (`app/services/instrument_translation_merge.py`):
@@ -264,6 +270,9 @@ Merge rules (`app/services/instrument_translation_merge.py`):
   an incoming machine draft against stored human text is simply "kept human".
 - A machine draft only fills a missing row or replaces a blank one; it never
   replaces other machine text.
+- An incoming human row whose text equals a stored machine draft marks that
+  row human (`replaced_machine`, source and `updated_by` change, text does
+  not): a human has vouched for it, so it is no longer an unreviewed draft.
 - Skipped and counted: locale missing on dev, item not in the reference form,
   empty text, English copy, mixed script, placeholders or tags that do not
   match.

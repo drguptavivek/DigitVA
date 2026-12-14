@@ -275,6 +275,13 @@
     gap: .6rem;
   }
   .twb-sec-props .twb-prop-card { margin-bottom: 0; }
+  .twb-ai-caution {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: .78rem;
+    color: #8a5a00;
+  }
   .twb-sub-label {
     display: flex;
     justify-content: space-between;
@@ -798,7 +805,8 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
     // Proposals (validated fix, AI models, raw drafts), one column each
     var propLabel = document.createElement('div');
     propLabel.className = 'twb-sub-label';
-    propLabel.textContent = 'Proposals';
+    propLabel.innerHTML = '<span>Proposals</span>'
+      + '<span class="twb-ai-caution">AI can make mistakes. Check every proposal against the English.</span>';
     wrap.appendChild(propLabel);
     var col2 = document.createElement('div');
     col2.className = 'twb-sec-props';
@@ -808,7 +816,8 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
     // Final / corrected text
     var col3 = document.createElement('div');
     col3.className = 'twb-sec-final';
-    col3.innerHTML = '<div class="twb-sub-label">Final submission</div>';
+    col3.innerHTML = '<div class="twb-sub-label"><span>Final submission</span>'
+      + '<span class="twb-ai-caution">Kindly read all text carefully before you save.</span></div>';
 
     var ctrlTop = document.createElement('div');
     ctrlTop.className = 'd-flex justify-content-between align-items-center gap-1 mb-1';
@@ -1149,7 +1158,8 @@ import { parseRichText } from "{{ url_for('static', filename='vendor/who-va-2022
       if (m.status === 'done') return '<span class="badge text-bg-success me-1">✓ ' + esc(m.label) + ' (' + (m.saved || 0) + ')</span>';
       return '<span class="badge text-bg-danger me-1" title="' + esc(m.error || '') + '">✕ ' + esc(m.label) + '</span>';
     }).join('');
-    bar.innerHTML = '<span class="text-muted me-2">AI Proposals (' + esc(job.state) + '):</span>' + badges;
+    bar.innerHTML = '<span class="text-muted me-2">AI Proposals (' + esc(job.state) + '):</span>' + badges
+      + (job.state === 'failed' && job.error ? '<span class="text-danger ms-1">' + esc(job.error) + '</span>' : '');
   }
 
   function triggerProposalRegeneration() {

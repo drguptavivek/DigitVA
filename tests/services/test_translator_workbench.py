@@ -188,6 +188,27 @@ class TranslatorWorkbenchServiceTests(BaseTestCase):
         proposal_texts = [p["text"] for p in lbl["proposals"]]
         self.assertNotIn("ரகசிய பரிந்துரை", proposal_texts)
 
+    def test_job_that_stops_updating_reads_as_failed(self):
+        job_id = "stalejob0001"
+        state = {"job_id": job_id, "locale_code": "ta", "state": "queued",
+                 "models": {"flash": {"label": "Flash", "status": "pending"},
+                            "gpt": {"label": "GPT", "status": "done", "saved": 2}}}
+        with mock.patch.object(prop_svc, "_redis_client", return_value=None):
+            prop_svc.write_job_state(job_id, state)
+            self.assertEqual(prop_svc.read_job_state(job_id)["state"], "queued")
+            later = prop_svc._LOCAL_JOB_CACHE[job_id]["updated_at"] + prop_svc._JOB_STALE_SECONDS + 1
+            with mock.patch.object(prop_svc.time, "time", return_value=later):
+                stale = prop_svc.read_job_state(job_id)
+                prop_svc.write_job_state(job_id, {**state, "state": "done"})
+                done = prop_svc.read_job_state(job_id)
+        self.assertEqual(stale["state"], "failed")
+        self.assertTrue(stale["error"])
+        self.assertIn("not started", stale["error"])
+        self.assertEqual(stale["models"]["flash"]["status"], "error")
+        self.assertEqual(stale["models"]["gpt"]["status"], "done")
+        self.assertEqual(done["state"], "done")
+        prop_svc._LOCAL_JOB_CACHE.pop(job_id, None)
+
     def test_deduplicate_proposals_merges_consensus_models(self):
         cands = [
             {"model_key": "audit", "label": "PROPOSED", "kind": "audit", "text": "குறைவு"},

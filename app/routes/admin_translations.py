@@ -39,6 +39,7 @@ from app.services.authz.translators import (
     TranslatorGrantError,
     can_translate,
     known_locale_codes,
+    known_locale_names,
     list_translators,
     set_translator_locales,
     translator_locales,
@@ -671,6 +672,7 @@ def admin_translators():
         return _json_error("page and page_size must be whole numbers.", 400)
     data = list_translators(page, page_size)
     data["known_locales"] = sorted(known_locale_codes())
+    data["locale_names"] = known_locale_names(data["known_locales"])
     return jsonify(data)
 
 

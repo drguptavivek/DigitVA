@@ -25,10 +25,56 @@
       <span class="text-muted small ms-2">{{ instrument_code }}</span>
       <span class="badge bg-danger ms-2 d-none" data-pending-badge aria-label="pending suggestions"></span>
     </h5>
-    <a class="btn btn-sm btn-primary" href="/admin/translator-workbench?instrument_code={{ instrument_code | urlencode }}">
-      <i class="fa-solid fa-pen-ruler me-1"></i>Open Translator Workbench
-    </a>
+    <div class="d-flex gap-2">
+      {% if is_admin %}
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#itr-translators">
+        <i class="fa-solid fa-user-pen me-1"></i>Translators
+      </button>
+      {% endif %}
+      <a class="btn btn-sm btn-primary" href="/admin/translator-workbench?instrument_code={{ instrument_code | urlencode }}">
+        <i class="fa-solid fa-pen-ruler me-1"></i>Open Translator Workbench
+      </a>
+    </div>
   </div>
+
+  {# Translators (owner 2026-12-12, docs/policy/translator-access.md); a modal from the header button (2026-12-14) #}
+  {% if is_admin %}
+  <div class="modal fade" id="itr-translators" tabindex="-1" aria-labelledby="itr-translators-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="itr-translators-title">Translators</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-3">
+            A translator may edit, accept, export as XLIFF and JSON (and
+            questionnaire PDFs), approve and activate their languages, here and on
+            the UI Strings page, and nothing else. One list serves both pages.
+            Saving replaces the user's languages; saving none removes them all.
+          </p>
+          <div class="row g-2 align-items-start">
+            <div class="col-sm-5">
+              <label class="form-label small mb-1" for="itr-tr-email">User (search by email or name)</label>
+              <input type="text" class="form-control form-control-sm" id="itr-tr-email" maxlength="254"
+                     placeholder="Type 2 or more letters…" autocomplete="off">
+              <div id="itr-tr-results" class="list-group mt-1 d-none" style="max-height:180px;overflow-y:auto;"></div>
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small mb-1" for="itr-tr-locales">Languages (Ctrl or Cmd to pick several)</label>
+              <select multiple class="form-select form-select-sm" id="itr-tr-locales" size="8"></select>
+            </div>
+            <div class="col-sm-3 pt-sm-4">
+              <button class="btn btn-sm btn-primary" id="itr-tr-save">Save languages</button>
+            </div>
+          </div>
+          <div id="itr-tr-status" class="small mt-2" role="status"></div>
+          <div id="itr-tr-list" class="small mt-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   <div class="alert alert-light border small py-2">
     A language is served to the browser form once an administrator or its
@@ -151,32 +197,6 @@
     </div>
   </div>
 
-  {# Translators (owner 2026-12-12, docs/policy/translator-access.md) #}
-  <div class="card mb-4" id="itr-translators">
-    <div class="card-body">
-      <h6 class="card-title mb-2">Translators</h6>
-      <p class="small text-muted mb-3">
-        A translator may edit, accept, export as XLIFF and JSON (and
-        questionnaire PDFs), approve and activate their languages, here and on
-        the UI Strings page, and nothing else. One list serves both pages.
-        Saving replaces the user's languages; saving none removes them all.
-      </p>
-      <div class="row g-2 align-items-end">
-        <div class="col-sm-4">
-          <label class="form-label small mb-1" for="itr-tr-email">User email</label>
-          <input type="email" class="form-control form-control-sm" id="itr-tr-email" maxlength="254">
-        </div>
-        <div class="col-sm-4">
-          <label class="form-label small mb-1" for="itr-tr-locales">Languages (Ctrl or Cmd to pick several)</label>
-          <select multiple class="form-select form-select-sm" id="itr-tr-locales" size="4"></select>
-        </div>
-        <div class="col-sm-4">
-          <button class="btn btn-sm btn-primary" id="itr-tr-save">Save languages</button>
-        </div>
-      </div>
-      <div id="itr-tr-list" class="small mt-3"></div>
-    </div>
-  </div>
   {% endif %}
 
 </div>
@@ -647,6 +667,12 @@
   // ── translators (admin only; docs/policy/translator-access.md) ────────────
 
   var _trPage = 1;
+  var _trNames = {};
+
+  function langLabel(code) {
+    var name = _trNames[code];
+    return name && name !== code ? name + ' (' + code + ')' : code;
+  }
 
   function loadTranslators(page) {
     _trPage = page || _trPage;
@@ -659,13 +685,16 @@
   function renderTranslators(d) {
     var select = document.getElementById('itr-tr-locales');
     var chosen = Array.prototype.map.call(select.selectedOptions, function (o) { return o.value; });
-    select.innerHTML = (d.known_locales || []).map(function (code) {
+    _trNames = d.locale_names || {};
+    select.innerHTML = (d.known_locales || []).slice().sort(function (a, b) {
+      return langLabel(a).localeCompare(langLabel(b));
+    }).map(function (code) {
       return '<option value="' + esc(code) + '"' + (chosen.indexOf(code) > -1 ? ' selected' : '')
-        + '>' + esc(code) + '</option>';
+        + '>' + esc(langLabel(code)) + '</option>';
     }).join('');
     var rows = (d.translators || []).map(function (t) {
       return '<tr><td>' + esc(t.email) + '</td><td>' + esc(t.name) + '</td>'
-        + '<td>' + t.locales.map(esc).join(', ') + '</td>'
+        + '<td>' + t.locales.map(function (c) { return esc(langLabel(c)); }).join(', ') + '</td>'
         + '<td class="text-end">'
         + '<button class="btn btn-sm py-0 px-2 btn-outline-primary itr-tr-edit" data-email="' + esc(t.email)
         + '" data-locales="' + esc(t.locales.join(',')) + '">Edit</button> '
@@ -687,18 +716,68 @@
       : '<span class="text-muted">No translator yet.</span>';
   }
 
+  // Shown inside the Translators modal: the page alert sits behind it.
+  function trStatus(kind, text) {
+    var el = document.getElementById('itr-tr-status');
+    el.className = 'small mt-2' + (kind ? ' text-' + kind : '');
+    el.textContent = text || '';
+  }
+
   function saveTranslator(email, locales) {
-    alertBox();
+    trStatus();
     apiJson('/admin/api/translators', 'PUT', { email: email, locales: locales }).then(function (res) {
-      if (!res.ok) { alertBox('danger', res.data.error || 'The languages were not saved.'); return; }
-      alertBox('success', res.data.locales.length
-        ? 'Saved: ' + res.data.email + ' translates ' + res.data.locales.join(', ') + '.'
+      if (!res.ok) { trStatus('danger', res.data.error || 'The languages were not saved.'); return; }
+      trStatus('success', res.data.locales.length
+        ? 'Saved: ' + res.data.email + ' translates ' + res.data.locales.map(langLabel).join(', ') + '.'
         : 'Removed every language from ' + res.data.email + '.');
       loadTranslators();
-    }).catch(function () { alertBox('danger', 'Network error.'); });
+    }).catch(function () { trStatus('danger', 'Network error.'); });
+  }
+
+  var _trSearchTimer = null;
+
+  function hideUserResults() {
+    var list = document.getElementById('itr-tr-results');
+    list.classList.add('d-none');
+    list.innerHTML = '';
+  }
+
+  // The same admin user search as the Access Grants panel (/admin/api/users).
+  function searchUsers(q) {
+    apiJson('/admin/api/users?query=' + encodeURIComponent(q)).then(function (res) {
+      var input = document.getElementById('itr-tr-email');
+      if (input.value.trim() !== q) return;  // a newer search is on its way
+      var list = document.getElementById('itr-tr-results');
+      if (!res.ok) {
+        hideUserResults();
+        trStatus('danger', (res.data && res.data.error) || 'User search failed.');
+        return;
+      }
+      var users = (res.data && res.data.users) || [];
+      list.innerHTML = users.length
+        ? users.map(function (u) {
+            return '<button type="button" class="list-group-item list-group-item-action py-1 small itr-tr-pick"'
+              + ' data-email="' + esc(u.email) + '">' + esc(u.email)
+              + ' <span class="text-muted">— ' + esc(u.name || '') + '</span></button>';
+          }).join('')
+        : '<div class="list-group-item disabled small text-muted">No users found.</div>';
+      list.classList.remove('d-none');
+    }).catch(function () { hideUserResults(); trStatus('danger', 'User search failed.'); });
   }
 
   if (IS_ADMIN) {
+    document.getElementById('itr-tr-email').addEventListener('input', function () {
+      clearTimeout(_trSearchTimer);
+      var q = this.value.trim();
+      if (q.length < 2) { hideUserResults(); return; }
+      _trSearchTimer = setTimeout(function () { searchUsers(q); }, 300);
+    });
+    document.getElementById('itr-tr-results').addEventListener('click', function (evt) {
+      var pick = evt.target.closest('.itr-tr-pick');
+      if (!pick) return;
+      document.getElementById('itr-tr-email').value = pick.getAttribute('data-email');
+      hideUserResults();
+    });
     document.getElementById('itr-tr-save').addEventListener('click', function () {
       var select = document.getElementById('itr-tr-locales');
       saveTranslator(
@@ -712,15 +791,15 @@
         loadTranslators(Number(target.getAttribute('data-page')));
       } else if (target.classList.contains('itr-tr-edit')) {
         document.getElementById('itr-tr-email').value = target.getAttribute('data-email');
+        hideUserResults();
         var codes = target.getAttribute('data-locales').split(',');
         Array.prototype.forEach.call(document.getElementById('itr-tr-locales').options, function (o) {
           o.selected = codes.indexOf(o.value) > -1;
         });
       } else if (target.classList.contains('itr-tr-remove')) {
         var email = target.getAttribute('data-email');
-        window.confirmDialog('Remove every language from ' + email + '?').then(function (ok) {
-          if (ok) saveTranslator(email, []);
-        });
+        // A native confirm: a second Bootstrap modal over this one breaks its focus trap.
+        if (window.confirm('Remove every language from ' + email + '?')) saveTranslator(email, []);
       }
     });
   }

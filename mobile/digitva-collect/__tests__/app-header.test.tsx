@@ -192,7 +192,7 @@ test("bottom bar: the owner's labels and order, icons hidden from assistive tech
   expect(bar()!.querySelector("a[href='/app/statistics']")).toBeNull();
   act(() => moreButton().click());
   const labels = Array.from(host.querySelectorAll("[role='menuitem']")).map((el) => el.textContent);
-  expect(labels).toEqual(["Statistics", "Organization", "Users", "Settings", "Mentoring Institution", "Mentor view", "Withdrawn cases", "Admin console", "Sign out"]);
+  expect(labels).toEqual(["Statistics", "Organization", "Users", "Settings", "Mentoring Institution", "Mentor view", "Withdrawn cases", "Translations", "Admin console", "Sign out"]);
   expect(host.querySelector("[role='menuitem'][href='/vaindex']")).toBeNull();
   expect(host.querySelector("[role='menuitem'][href='/app/organization']")).not.toBeNull();
   expect(host.querySelector("[role='menuitem'][href='/admin/']")).not.toBeNull();

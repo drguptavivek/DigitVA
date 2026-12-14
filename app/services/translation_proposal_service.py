@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 
@@ -91,6 +92,10 @@ _PROVIDER_MODULES = {
 
 _JOB_KEY_PREFIX = "translation_proposals:job:"
 _JOB_TTL_SECONDS = 600
+# A job not finished this long after its last update is reported as failed: the task's hard
+# time_limit (300 s) plus a margin. A "running" job has died; a "queued" one never started (a busy
+# or down worker, stale worker code, a lost message) and may still run later.
+_JOB_STALE_SECONDS = 360
 _LOCAL_JOB_CACHE: dict[str, dict] = {}
 
 
@@ -222,6 +227,7 @@ def _redis_client():
 
 
 def write_job_state(job_id: str, state: dict) -> None:
+    state = {**state, "updated_at": time.time()}
     _LOCAL_JOB_CACHE[job_id] = state
     if len(_LOCAL_JOB_CACHE) > 200:
         oldest = next(iter(_LOCAL_JOB_CACHE))
@@ -240,13 +246,32 @@ def write_job_state(job_id: str, state: dict) -> None:
             pass
 
 
+def _expire_stale_job(state: dict | None) -> dict | None:
+    """Report a job that stopped updating before it finished as failed, so the page stops waiting."""
+    if not state or state.get("state") in ("done", "failed"):
+        return state
+    if time.time() - state.get("updated_at", time.time()) <= _JOB_STALE_SECONDS:
+        return state
+    models = {
+        key: ({**m, "status": "error", "error": "Did not run."} if m.get("status") == "pending" else m)
+        for key, m in (state.get("models") or {}).items()
+    }
+    error = (
+        "The job has not started: the server may be busy or its worker down. Proposals may still"
+        " appear later; reload the item before trying again."
+        if state.get("state") == "queued"
+        else "The job stopped before it finished. Try again."
+    )
+    return {**state, "state": "failed", "error": error, "models": models}
+
+
 def read_job_state(job_id: str) -> dict | None:
     client = _redis_client()
     if client is not None:
         try:
             raw = client.get(_JOB_KEY_PREFIX + job_id)
             if raw:
-                return json.loads(raw)
+                return _expire_stale_job(json.loads(raw))
         except Exception:  # noqa: BLE001
             log.debug("redis read_job_state failed for %s", job_id, exc_info=True)
         finally:
@@ -254,7 +279,7 @@ def read_job_state(job_id: str) -> dict | None:
                 client.close()
             except Exception:  # noqa: BLE001
                 pass
-    return _LOCAL_JOB_CACHE.get(job_id)
+    return _expire_stale_job(_LOCAL_JOB_CACHE.get(job_id))
 
 
 def _extract_instrument_fields(instrument_code: str, locale_code: str, item_key: str) -> tuple[list[dict], str]:

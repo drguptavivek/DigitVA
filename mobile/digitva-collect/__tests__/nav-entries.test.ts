@@ -31,8 +31,8 @@ const BEFORE: Array<[string, Fixture, string[]]> = [
   ["mentor member", { mentor: { member: true } }, ["/mentoring", "/mentor-view"]],
   ["mentor institute admin", { mentor: { admin_of: ["I1"] } }, ["/mentoring", "/mentor-view"]],
   ["mentoring capability", { caps: { mentoring: true } }, ["/mentoring", "/mentor-view"]],
-  ["platform admin", { is_admin: true }, ["/admin/", "/withdrawn-cases", "/users", "/statistics", "/mentor-view"]],
-  ["admin role", { roles: ["admin"] }, ["/admin/", "/withdrawn-cases", "/users", "/statistics", "/mentor-view"]],
+  ["platform admin", { is_admin: true }, ["/admin/", "/admin/translator-workbench", "/withdrawn-cases", "/users", "/statistics", "/mentor-view"]],
+  ["admin role", { roles: ["admin"] }, ["/admin/", "/admin/translator-workbench", "/withdrawn-cases", "/users", "/statistics", "/mentor-view"]],
   ["project PI", { roles: ["project_pi"] }, ["/users", "/statistics"]],
   ["no role", {}, []],
 ];
@@ -74,7 +74,7 @@ test("order: the owner's primary items, then More in the owner's order", () => {
   });
   const { primary, more } = navEntries(all);
   expect(primary.map((entry) => entry.labelKey)).toEqual(["home", "navDeaths", "navVaInterview", "navVaCode", "navVaReview", "navStatistics"]);
-  expect(more.map((entry) => entry.labelKey)).toEqual(["navOrg", "navUsers", "navSettings", "navMentoring", "navMentorView", "navWithdrawnCases", "homeAdminConsole"]);
+  expect(more.map((entry) => entry.labelKey)).toEqual(["navOrg", "navUsers", "navSettings", "navMentoring", "navMentorView", "navWithdrawnCases", "navTranslations", "homeAdminConsole"]);
 });
 
 test("Deaths opens the deaths list for a user who interviews or reports deaths", () => {
@@ -92,7 +92,7 @@ test("Deaths opens the deaths list for a user who interviews or reports deaths",
   expect(more.map((entry) => entry.route)).not.toContain("/supervision");
 });
 
-test("Translations shows under More for a translator, once, and never for others", () => {
+test("Translations shows under More for a translator or an administrator, once, and never for others", () => {
   const withLocales = (fixture: Fixture, locales: string[]) => {
     const value = boot(fixture) as unknown as { access: Record<string, unknown> };
     value.access.translator_locales = locales;
@@ -103,8 +103,11 @@ test("Translations shows under More for a translator, once, and never for others
   expect(withLocales({}, []).some((entry) => entry.key === "/admin/translator-workbench" || entry.key === "/admin/")).toBe(false);
   expect(reachable({ roles: ["coder"] })).not.toContain("/admin/");
   expect(reachable({ roles: ["coder"] })).not.toContain("/admin/translator-workbench");
-  // An administrator keeps the one Admin console entry.
-  const admin = withLocales({ is_admin: true }, ["ta"]).filter((entry) => entry.key === "/admin/");
-  expect(admin).toHaveLength(1);
-  expect(admin[0].labelKey).toBe("homeAdminConsole");
+  // An administrator sees Translations, then the one Admin console entry, with or without translator grants.
+  for (const locales of [["ta"], []]) {
+    const keys = withLocales({ is_admin: true }, locales).map((entry) => entry.key);
+    expect(keys.filter((key) => key === "/admin/translator-workbench")).toHaveLength(1);
+    expect(keys.filter((key) => key === "/admin/")).toHaveLength(1);
+    expect(keys.indexOf("/admin/translator-workbench")).toBeLessThan(keys.indexOf("/admin/"));
+  }
 });

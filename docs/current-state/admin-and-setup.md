@@ -3,7 +3,7 @@ title: Admin And Setup Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 ---
 
 # Admin And Setup Model
@@ -570,7 +570,8 @@ export, printable review PDFs (`GET /admin/api/instrument-translations/<instrume
 WeasyPrint `published` and `review` versions, omitting pending district-staff
 suggestions for translators), and the **Translator Workbench** stay open to them
 for their assigned languages. The Collect web app shows them **Translations**
-under More (`navEntries`, driven by `translator_locales` in `GET /me/access`),
+under More (`navEntries`, driven by `translator_locales` in `GET /me/access`;
+administrators, by `is_admin` or the admin role, see it too, just before Admin console),
 which opens `/admin/translator-workbench` directly (where each card links to the
 4-track workbench (per-field section cards, `docs/current-state/translations.md`) `/admin/translator-workbench/<locale>`, backed by
 `map_translation_reviews` and `map_translation_proposals`, rate-limited `30/hour`

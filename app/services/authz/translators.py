@@ -79,6 +79,24 @@ def known_locale_codes() -> set[str]:
     return (instrument | set(reviewable_locales())) - {BASE_LOCALE}
 
 
+def known_locale_names(codes) -> dict[str, str]:
+    """A display name per code: the instrument language name, else the UI
+    language's native name, else the code itself."""
+    from app.models.mas_ui_locale import MasUiLocale
+
+    names = dict(
+        db.session.execute(sa.select(MasUiLocale.locale_code, MasUiLocale.native_name)).all()
+    )
+    names.update(
+        (code, name)
+        for code, name in db.session.execute(
+            sa.select(MasInstrumentLocales.locale_code, MasInstrumentLocales.language_name)
+        ).all()
+        if name
+    )
+    return {code: names.get(code) or code for code in codes}
+
+
 def set_translator_locales(actor, email, codes, *, request_ip=None) -> dict:
     """Make *codes* the full language list of the user with *email*.
 

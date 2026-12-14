@@ -14,25 +14,31 @@ the classifier refuses go to the owner in the Committer's session.
 
 ## Staging & Demo state
 
-Staging runs `009b29b91` (deployed 2026-12-11, owner go): MIS export
-(`digitva-anqvm`, migration `f3b8d2a6c1e9`), longer expiries (`digitva-he0on`),
-SmartVA young-age guard (`digitva-5pcu5`), web `expo-web-v2026.12.10.3`.
-Phones are offered Collect and Collect Plus `0.3.37` (not device-checked;
-rollback: rename the two files in `private/android-hosted` to `.off`). Server
-rollback: `deploy-server.sh 06ae57702`. Release files:
+Staging runs `ba7161122` (deployed 2026-12-14, owner go; from `19d02fb01`):
+web `expo-web-v2026.12.14.1`, migrations at head `d7a4c2e9f1b8`, Translator
+Workbench and translator role live, 133 Odia edits intact (`digitva-u34fj`).
+Server rollback: `sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh
+19d02fb01d560bc0b100ed6d99fdcba09dc7a2d0`. Phones are offered Collect and
+Collect Plus `0.3.37` (not device-checked; rollback: rename the two files in
+`private/android-hosted` to `.off`). Release files:
 `docs/current-state/android-release-builds.md`. Release order: APKs and web
 export, pin, then the server image (dispatch when `HEAD == origin/main`).
-Export MIS, signed-in pages and devices are unchecked. Watch `demo.log` size.
+Signed-in staging pages and Export MIS are unchecked. Watch `demo.log` size.
 Demo runs `eeb8e4815` (`0.3.33`); the `0.3.33` Play AAB has expired.
+Dev holds all 133 Odia edits plus 13 earlier staging human rows (local backup
+in `private/`).
 
 ## Owner decisions waiting
 
+- **Workbench proposal queue:** give proposal generation its own Celery queue
+  (it waits behind ODK sync and long machine-translation runs).
+- **EBS snapshots:** prune the 2026-12-11 pre-deploy (`009b29b91`) set.
 - **Age repair** (`digitva-rgr0u`): recompute for the 12 children with stored
   days `0` (`rdo6` pattern); whether coders re-check those final CODs. Plan:
   `.tasks/staging-age-repair-2026-12.md`; targets:
   `private/age_repair_targets_2026-12-12.csv` (24 cases).
 - **Linguist staging steps**: draft upload, remove Odia English copies
-  (`uquj7`); review the `3,168` queued human fixes
+  (`uquj7`; the 133 Odia edits are now the human text); review the `3,168` queued human fixes
   (`resource/linguistic_validation_2026_12_12/*_human_corrections.json`);
   queue or hold the remaining 11 non-SEAR locales (`es, pt, fr, vi, lo, sw, ms,
   fil, ceb, zu, af`); clinician/native review (`digitva-4vvhi`) across all
@@ -56,24 +62,26 @@ Demo runs `eeb8e4815` (`0.3.33`); the `0.3.33` Play AAB has expired.
 
 ## Ranked next steps
 
-1. Dispatch CI `expo-web` export (needed for staging translators to see the
-   `/admin/translator-workbench` nav entry), pin it, then build server image on
-   `main`.
-2. Staging deploy on owner's go (migrations `c4e8a1f2b7d3` and `d7a4c2e9f1b8`;
-   Vertex off without the key).
-3. Age-repair dry run (`digitva-rgr0u`), per-case report; apply only on owner's go.
-4. Drop `minerva_test_x2qo`, `minerva_test_agerepair`, `minerva_test_pdf`;
+1. `digitva-jadff` (owner-approved, next up): form guidance that names only ODK
+   should also name DigitVA.
+2. Odia reviewer: confirm seven likely entry slips on staging (`time_unit`
+   months, language guidance in English, `SOCIAL_GROUP` general, `legal_war`
+   neither, `RESIDENCE_TYPE` urban, `injury_place` 7,
+   `doris_autopsy_requested`) under `digitva-uquj7` / `digitva-4vvhi`.
+3. Signed-in staging page check (workbench, Translations under More, Export MIS).
+4. Age-repair dry run (`digitva-rgr0u`), per-case report; apply only on owner's go.
+5. Drop `minerva_test_x2qo`, `minerva_test_agerepair`, `minerva_test_pdf`;
    remove the `x2qo` worktree (`.claude/worktrees/agent-a9591e64cb07ed2b0`).
-5. Staging operations, each its own go
+6. Staging operations, each its own go
    (`docs/kb/staging-s3-operations-runbook.md`): archive sweep `ns2y`;
    `flask smartva scrub-runs --apply` then `--s3 --apply`; `cwff` `audit.csv`
    re-fetch; `01sf` count submissions skipped by `ctj9`.
-6. Device-check `0.3.37`: install over `0.3.35` with drafts, lock and resume
+7. Device-check `0.3.37`: install over `0.3.35` with drafts, lock and resume
    (`xokm`), `6sty` heap, `9cll.5` offline coding journey.
-7. Bugs: hidden-answer DM SmartVA-input export decides after the PII filter (P2);
+8. Bugs: hidden-answer DM SmartVA-input export decides after the PII filter (P2);
    flaky tests `x4wyz` (engine vitest UI under parallel runs) and
    `test_odk_sync_memory_bounds` (P3).
-8. P1 not started: `9cll.18`, `9cll.22`, `7amd.27`, `ddfx`, `1b50`, `bx43`,
+9. P1 not started: `9cll.18`, `9cll.22`, `7amd.27`, `ddfx`, `1b50`, `bx43`,
    `65fr`, `209f`, `77v5`; `f41g.1`–`.4` ("dont fix for now"); `povs`, `9qer`,
    `q3iu`; waiting on owner's build order: `8wct`, `vg9c`, `hwxy`
    (`docs/policy/data-manager-project-setup-exports-and-2fa.md`); refactor epic

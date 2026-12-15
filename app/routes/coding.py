@@ -93,7 +93,7 @@ def dashboard():
         va_pick_ready_forms_count = len(pick_ready_rows)
         has_random_mode = bool(random_form_ids)
         has_pick_mode = bool(pick_form_ids)
-        from app.models import VaSites, VaResearchProjects  # noqa: PLC0415
+        from app.models import VaSites, VaProjectMaster, VaResearchProjects  # noqa: PLC0415
         today = datetime.utcnow().date()
         today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
         _tc_rows = db.session.execute(
@@ -114,7 +114,10 @@ def dashboard():
         eligibility_rows = db.session.execute(
             sa.select(
                 VaResearchProjects.project_id,
-                VaResearchProjects.project_nickname,
+                # Admin edits va_project_master; va_research_projects is a stale copy.
+                sa.func.coalesce(
+                    VaProjectMaster.project_nickname, VaResearchProjects.project_nickname
+                ).label("project_nickname"),
                 VaSites.site_name,
                 VaSites.site_abbr,
                 VaForms.form_id,
@@ -126,6 +129,7 @@ def dashboard():
             )
             .join(VaSites, VaSites.site_id == VaForms.site_id)
             .join(VaResearchProjects, VaResearchProjects.project_id == VaForms.project_id)
+            .outerjoin(VaProjectMaster, VaProjectMaster.project_id == VaForms.project_id)
             .join(VaProjectSites, sa.and_(
                 VaProjectSites.project_id == VaForms.project_id,
                 VaProjectSites.site_id == VaForms.site_id,

@@ -680,9 +680,12 @@ def get_coder_project_options(accessible_form_ids: Sequence[str]) -> list[dict[s
     rows = db.session.execute(
         sa.select(
             VaForms.project_id,
-            VaResearchProjects.project_name,
+            # Admin edits va_project_master; va_research_projects is a copy
+            # made once at first form sync and never renamed.
+            sa.func.coalesce(VaProjectMaster.project_name, VaResearchProjects.project_name),
         )
         .select_from(VaForms)
+        .outerjoin(VaProjectMaster, VaProjectMaster.project_id == VaForms.project_id)
         .outerjoin(VaResearchProjects, VaResearchProjects.project_id == VaForms.project_id)
         .where(VaForms.form_id.in_(accessible_form_ids))
         .distinct()

@@ -3,7 +3,7 @@ title: Current Data Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 ---
 
 # Current Data Model
@@ -48,7 +48,12 @@ This is currently implemented as a single-project-first schema.
 
 Purpose:
 
-- stores app project metadata
+- legacy copy of `va_project_master`, kept because `va_forms.project_id`
+  points here
+- `va_project_master` is the source of truth; every ORM update of a master
+  row copies code, name, nickname and status here
+  (`app/services/legacy_project_service.py`), and first form sync creates the
+  row through the same service. Read names from `va_project_master`.
 
 Key fields:
 

@@ -12,6 +12,7 @@ from app.models import (
     VaAllocations,
     VaFinalAssessments,
     VaForms,
+    VaProjectMaster,
     VaProjectSites,
     VaResearchProjects,
     VaReviewerFinalAssessments,
@@ -105,13 +106,18 @@ def get_project_options(user) -> list[dict[str, str]]:
         VaSubmissions.va_narration_language.in_(user.vacode_language),
         not_confirmed_duplicate_condition(VaSubmissions.va_sid),
     )
+    # Admin edits va_project_master; va_research_projects is a stale copy.
+    project_name = sa.func.coalesce(
+        VaProjectMaster.project_name, VaResearchProjects.project_name
+    )
     rows = db.session.execute(
-        sa.select(VaForms.project_id, VaResearchProjects.project_name)
+        sa.select(VaForms.project_id, project_name)
         .select_from(VaForms)
         .join(VaProjectSites, _active_project_site())
+        .outerjoin(VaProjectMaster, VaProjectMaster.project_id == VaForms.project_id)
         .outerjoin(VaResearchProjects, VaResearchProjects.project_id == VaForms.project_id)
         .where(has_work, *training_scope.conditions(VaForms.project_id))
-        .group_by(VaForms.project_id, VaResearchProjects.project_name)
+        .group_by(VaForms.project_id, project_name)
         .order_by(VaForms.project_id)
     ).all()
     return [

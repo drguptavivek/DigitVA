@@ -256,3 +256,11 @@ class VaProjectMaster(db.Model):
 
     def __repr__(self) -> str:
         return f"VA Project Master -> {self.project_id} ({self.project_status})"
+
+
+@sa.event.listens_for(VaProjectMaster, "after_update")
+def _mirror_to_legacy_project(_mapper, connection, target):
+    """Every ORM edit of a project reaches its va_research_projects copy."""
+    from app.services.legacy_project_service import sync_legacy_project
+
+    sync_legacy_project(connection, target)

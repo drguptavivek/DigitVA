@@ -3,6 +3,11 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-15
+
+- **Project renames now reach the coding and reviewer menus (`digitva-wnpu9`, migration `e3b9d1a7c5f2`):**
+  Admin edits `va_project_master`, but the coding and reviewer project menus read `va_research_projects`, which first form sync copied once and nothing ever updated. Staging HP0001 showed as "Hamirpur Himachal" after being renamed "Hamirpur Himachal PRS". The menus and the coding-page nickname now read `va_project_master`. `app/services/legacy_project_service.py` copies code, name, nickname and status on every ORM update of a project (an `after_update` hook) and creates the row at first form sync. The migration copies the current values into rows that differ (no-op downgrade: the old values were stale copies). Docs: `docs/current-state/data-model.md`.
+
 ## 2026-12-14
 
 - Staging deploy of `ba7161122` from `19d02fb01` (owner go, `scripts/deploy-staging.sh`): `DEPLOY_STAGING_OK`, verified backup and EBS pre-deploy snapshots, migrations at `d7a4c2e9f1b8` (no new migration), `/health` 200, 0 error lines in app, worker, beat and jobs logs, all 14 hosted APKs (0.3.25 to 0.3.37, Collect and Collect Plus) match their hashes, the 133 Odia edited rows intact. Web export `expo-web-v2026.12.14.1` (run 49204307656, `sha256:4576d47abe8b0916bcaeb89ae25c145a56e6be2edaf714e498922847097561e2`) pinned in `ba7161122`; server image run 49205161679, `ghcr.io/drguptavivek/digitva-app:ba71611225f616c0d21160357f247fc3215cc060`, `sha256:6d08b9899a1b953acdb20e529952a564b7ffcc1bc0bc41384edf4f3d3b0e3618`. Rollback: `sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh 19d02fb01d560bc0b100ed6d99fdcba09dc7a2d0`. Not checked: signed-in staging pages. Dev backup of the Odia rows before the merge is local only.

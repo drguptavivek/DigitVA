@@ -3,6 +3,7 @@ import re
 import sqlalchemy as sa
 
 from app import db
+from app.services.legacy_project_service import sync_legacy_project
 from app.services.project_country_service import project_country
 from app.models import (
     MapProjectSiteOdk,
@@ -379,20 +380,11 @@ def _next_form_id(project_id: str, site_id: str, form_ids_in_use: set[str]) -> s
 
 
 def _ensure_legacy_project_site_rows(project_id: str, site_id: str) -> None:
-    project = db.session.get(VaResearchProjects, project_id)
-    if project is None:
+    if db.session.get(VaResearchProjects, project_id) is None:
         project_master = db.session.get(VaProjectMaster, project_id)
         if project_master is None:
             raise ValueError(f"Project {project_id} is missing from va_project_master")
-        db.session.add(
-            VaResearchProjects(
-                project_id=project_master.project_id,
-                project_code=project_master.project_code,
-                project_name=project_master.project_name,
-                project_nickname=project_master.project_nickname,
-                project_status=project_master.project_status,
-            )
-        )
+        sync_legacy_project(db.session.connection(), project_master, create=True)
 
     site = db.session.get(VaSites, site_id)
     if site is None:

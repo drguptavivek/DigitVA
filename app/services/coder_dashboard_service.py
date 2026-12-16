@@ -409,20 +409,24 @@ def get_coder_history_page(
     the card's pill: ``not_codeable`` the coder's Not Codeable rows,
     ``coded`` / ``recoded`` their finals by ``recoded_condition`` (the coder's
     own finals, as ``add_card_keys`` with ``coder_id``). ``recodeable`` keeps
-    only the finals ``recodeable_sids_select`` offers (no reviews, no demo rows).
+    only the rows ``recodeable_sids_select`` offers (the coder's own finals and
+    Not Codeable reviews; no demo rows).
     """
     user_id = user.user_id
     narrow = [*place, *filters.conditions]
     states = filters.states
     want_finals = not states or bool(states & {"coded", "recoded"})
-    want_reviews = (not states or "not_codeable" in states) and not filters.recodeable
+    want_reviews = not states or "not_codeable" in states
     final_condition = coded_state_condition(states, user_id)
     final_extra = [final_condition] if final_condition is not None else []
+    review_extra = []
     if filters.recodeable:
         # Same rule as the row flag and the Recode button; demo rows never match.
-        final_extra.append(VaSubmissions.va_sid.in_(
+        recodeable_sids = VaSubmissions.va_sid.in_(
             recodeable_sids_select(user, accessible_form_ids).correlate(None)
-        ))
+        )
+        final_extra.append(recodeable_sids)
+        review_extra.append(recodeable_sids)
 
     demo_stmt = _demo_history_stmt(user_id, project_id, va_user_timezone_name(user), [*narrow, *final_extra])
     if not want_finals or filters.recodeable:
@@ -460,7 +464,8 @@ def get_coder_history_page(
             parts.append(final_sel.where(*final_extra).add_columns(
                 VaFinalAssessments.va_finassess_id.label("row_id"), *extra))
         if want_reviews:
-            parts.append(review_sel.add_columns(VaCoderReview.va_creview_id.label("row_id"), *extra))
+            parts.append(review_sel.where(*review_extra).add_columns(
+                VaCoderReview.va_creview_id.label("row_id"), *extra))
         union = (sa.union_all(*parts) if len(parts) > 1 else parts[0]).subquery()
         real_total = db.session.scalar(sa.select(sa.func.count()).select_from(union))
         if filters.sort:
@@ -499,14 +504,17 @@ def get_coder_history_page(
     return rows[:limit], len(rows) > limit, demo_total + real_total
 
 
+_RECODE_UNTIL_STATUSES = ("VA Coding Completed", "Not Codeable")
+
+
 def set_recode_until(rows: list[dict], user_id) -> None:
     """Set ``recode_until`` on *user_id*'s history rows: when their recode window ends.
 
     The user's first final or review of the case in the current coding round
     (``first_coding_times``) plus
     its project's ``recode_window_minutes``, as tz-aware UTC ISO, so a recode
-    never moves it; None on not-codeable and tester rows, which are never
-    recoded. Set whether or not the row is still ``recodeable`` so a client can
+    never moves it; on final and Not Codeable rows (both recodeable,
+    digitva-p0qar), None on tester rows. Set whether or not the row is still ``recodeable`` so a client can
     say the window has closed. One query for the rows' projects and one for
     the window starts; done outside the cached history so a changed window
     shows at once.
@@ -517,7 +525,7 @@ def set_recode_until(rows: list[dict], user_id) -> None:
     starts = first_coding_times(
         (row["va_sid"], user_id)
         for row in rows
-        if not row.get("is_tester") and row.get("va_code_status") == "VA Coding Completed"
+        if not row.get("is_tester") and row.get("va_code_status") in _RECODE_UNTIL_STATUSES
     )
     for row in rows:
         row["recode_until"] = None
@@ -525,7 +533,7 @@ def set_recode_until(rows: list[dict], user_id) -> None:
         if (
             window is None
             or row.get("is_tester")
-            or row.get("va_code_status") != "VA Coding Completed"
+            or row.get("va_code_status") not in _RECODE_UNTIL_STATUSES
             or not row.get("va_coding_date")
         ):
             continue
@@ -581,7 +589,9 @@ def recodeable_sids_select(user, accessible_form_ids: Sequence[str]):
     """The SELECT of ``va_sid`` that *user* may recode right now.
 
     The one rule behind a row's ``recodeable`` flag, the Recode button and the
-    history's "Recodeable only" filter (``get_coder_recodeable_sids`` and
+    history's "Recodeable only" filter: the user's own final COD of a
+    coder-finalized case, or their own Not Codeable of a case still in
+    ``not_codeable_by_coder``, inside the project's recode window (``get_coder_recodeable_sids`` and
     ``get_coder_history_page`` both build on it), so they cannot disagree.
     """
     from app.services.authz import Action, scope_filter
@@ -624,9 +634,19 @@ def recodeable_sids_select(user, accessible_form_ids: Sequence[str]):
             # offered. See docs/policy/odk-retired-submissions.md.
             submission_is_in_odk(),
             not_confirmed_duplicate_condition(VaSubmissions.va_sid),
-            VaSubmissionWorkflow.workflow_state == WORKFLOW_CODER_FINALIZED,
-            VaFinalAssessments.va_finassess_id.is_not(None),
-            VaCoderReview.va_creview_id.is_(None),
+            sa.or_(
+                sa.and_(
+                    VaSubmissionWorkflow.workflow_state == WORKFLOW_CODER_FINALIZED,
+                    VaFinalAssessments.va_finassess_id.is_not(None),
+                    VaCoderReview.va_creview_id.is_(None),
+                ),
+                # The coder's own Not Codeable is recodeable too (digitva-p0qar).
+                sa.and_(
+                    VaSubmissionWorkflow.workflow_state == WORKFLOW_NOT_CODEABLE_BY_CODER,
+                    VaCoderReview.va_creview_id.is_not(None),
+                    VaCoderReview.is_tester.is_(False),
+                ),
+            ),
             window_open,
         )
     )

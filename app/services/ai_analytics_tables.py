@@ -396,7 +396,7 @@ def coder_select(user) -> sa.Select:
     Finals: each in-scope case's latest active coder final (the COD snapshot
     MV), counted in the month it was saved; a recode counts once. Not-codeable
     marks: every ``va_coder_review`` row on an in-scope case, active or later
-    lifted, in the month it was made. Tester work is left out. Elapsed time
+    lifted, counted once per case at the coder's first mark, in that month. Tester work is left out. Elapsed time
     runs from the coder's latest coding allocation of the case made at or
     before the final (training allocations excluded) to the final's save: it
     is elapsed time, not time on screen. DORIS counts read only ``status``,
@@ -491,6 +491,7 @@ def coder_select(user) -> sa.Select:
         .group_by(coder_id, _core.c.project_id, month)
     )
     marks_month = _month(VaCoderReview.va_creview_createdat)
+    earlier = sa.orm.aliased(VaCoderReview, name="earlier_mark")
     no_time = ("median_alloc_to_final_min", "alloc_to_final_min_sum")
     filler = [
         (sa.cast(sa.null(), sa.Float) if c.name in no_time else sa.literal(0)).label(c.name)
@@ -505,7 +506,18 @@ def coder_select(user) -> sa.Select:
             sa.func.count().label("not_codeable"),
         )
         .select_from(_with_clock(_core.join(VaCoderReview, VaCoderReview.va_sid == _core.c.va_sid)))
-        .where(in_scope, VaCoderReview.is_tester.is_(False))
+        .where(
+            in_scope,
+            VaCoderReview.is_tester.is_(False),
+            # One form counts once per coder, at their first mark: a re-mark
+            # during a recode is not another form (owner 2026-12-16, digitva-p0qar).
+            ~sa.exists().where(
+                earlier.va_sid == VaCoderReview.va_sid,
+                earlier.va_creview_by == VaCoderReview.va_creview_by,
+                earlier.is_tester.is_(False),
+                earlier.va_creview_createdat < VaCoderReview.va_creview_createdat,
+            ),
+        )
         .group_by(VaCoderReview.va_creview_by, _core.c.project_id, marks_month)
     )
     work = finals.union_all(marks).subquery("work")

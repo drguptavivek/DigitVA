@@ -430,7 +430,7 @@ def renderpartial(va_sid, va_partial):
                                 ),
                             )
                         )
-                    else:
+                    elif not odk_sync_result.skipped:
                         db.session.add(
                             VaSubmissionsAuditlog(
                                 va_sid=va_sid,
@@ -444,11 +444,12 @@ def renderpartial(va_sid, va_partial):
                     success_message = "Submission marked Not Codeable by data manager."
                     if odk_sync_result.success:
                         success_message += " ODK Central was flagged for revision."
-                    else:
+                    elif not odk_sync_result.skipped:
+                        # A fixed message: Central's error text can carry URLs;
+                        # the log keeps the error class.
                         flash(
                             "Submission was saved locally, but ODK Central "
-                            "could not be updated automatically. "
-                            f"{odk_sync_result.error_message}",
+                            "could not be updated automatically.",
                             "warning",
                         )
                     flash(success_message, "success")
@@ -1170,10 +1171,12 @@ def renderpartial(va_sid, va_partial):
             warning_message = None
             if saved.odk_synced:
                 success_message += " ODK Central was flagged for revision."
-            else:
+            elif not saved.odk_synced and saved.odk_error is not None:
+                # A fixed message: Central's error text can carry URLs;
+                # the log keeps the error class.
                 warning_message = (
                     "Not Codeable was saved locally, but ODK Central could not be "
-                    f"updated automatically. {saved.odk_error}"
+                    "updated automatically."
                 )
             flash(success_message, "success")
             if warning_message:

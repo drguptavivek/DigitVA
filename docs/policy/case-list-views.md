@@ -3,7 +3,7 @@ title: Case List Views Policy
 doc_type: policy
 status: proposed
 owner: Vivek Gupta
-last_updated: 2026-12-01
+last_updated: 2026-12-16
 ---
 
 # Case List Views Policy
@@ -505,7 +505,7 @@ Language, Interviewed between, Interviewer.
 | --- | --- | --- |
 | `sort` | `interviewed_asc`, `interviewed_desc`, `age_asc`, `age_desc` | interview date (`va_submission_date`), or age by `va_deceased_age_normalized_days` (unknown age last); ties by `va_sid`. Absent, each list keeps its own order (as built: no list was in interview order; Available is project, site, interview date, case id; My coded cases is demo rows, then newest coding; Reviewed by me newest review) |
 | `state` | repeatable; per list, below | the card's own state pill words |
-| `recodeable` | `1` (My coded cases only; 400 elsewhere) | "Recodeable only": a server filter that uses the same rule as the Recode button and the row's `recodeable` flag (`recodeable_sids_select`). It ANDs with `state`, and drops Not codeable and demo rows. Absent: no filter |
+| `recodeable` | `1` (My coded cases only; 400 elsewhere) | "Recodeable only": a server filter that uses the same rule as the Recode button and the row's `recodeable` flag (`recodeable_sids_select`). It ANDs with `state`, keeps the caller's own Not codeable rows still inside the recode window (owner 2026-12-16, `digitva-p0qar`; [Coding Workflow State Machine](coding-workflow-state-machine.md), "Coder recodes their own Not Codeable"), and drops other Not codeable rows and demo rows. Absent: no filter |
 | `sex` | `female`, `male` | `va_deceased_gender` |
 | `age_group` | repeatable: `neonate` (under 28 days), `child` (28 days to 11 years), `adult` (12 years and over) | from the normalized age; unknown age matches none |
 | `language` | up to 50 repeated language codes | narration language, intersected with the caller's coding languages; one outside them matches nothing. “Any language” removes this filter and shows the languages already allowed by the list's own rules |

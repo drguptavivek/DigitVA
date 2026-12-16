@@ -10,6 +10,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import (
+    VaCoderReview,
     VaCodingEpisode,
     VaFinalAssessments,
     VaFinalCodAuthority,
@@ -220,6 +221,47 @@ def upsert_reviewer_final_cod_authority(
         else datetime.now(timezone.utc)
     )
     return authority
+
+
+def get_active_coder_not_codeable(va_sid: str, user_id=None) -> VaCoderReview | None:
+    """The operative coder Not Codeable of *va_sid* (active, not tester output).
+
+    With *user_id*, only that coder's. It stays active through a recode of it
+    until a final COD or a new Not Codeable supersedes it (digitva-p0qar).
+    """
+    stmt = sa.select(VaCoderReview).where(
+        VaCoderReview.va_sid == va_sid,
+        VaCoderReview.va_creview_status == VaStatuses.active,
+        VaCoderReview.is_tester.is_(False),
+    )
+    if user_id is not None:
+        stmt = stmt.where(VaCoderReview.va_creview_by == user_id)
+    return db.session.scalars(stmt.order_by(VaCoderReview.va_creview_createdat.desc())).first()
+
+
+def supersede_coder_not_codeable(va_sid: str, *, by_user_id, audit_action: str) -> None:
+    """Deactivate *by_user_id*'s active Not Codeable reviews of *va_sid*, one
+    audit row each: only the coder's own outcome is replaced by their recode."""
+    reviews = db.session.scalars(
+        sa.select(VaCoderReview).where(
+            VaCoderReview.va_sid == va_sid,
+            VaCoderReview.va_creview_by == by_user_id,
+            VaCoderReview.va_creview_status == VaStatuses.active,
+            VaCoderReview.is_tester.is_(False),
+        )
+    ).all()
+    for review in reviews:
+        review.va_creview_status = VaStatuses.deactive
+        db.session.add(
+            VaSubmissionsAuditlog(
+                va_sid=va_sid,
+                va_audit_byrole="vacoder",
+                va_audit_by=by_user_id,
+                va_audit_operation="u",
+                va_audit_action=audit_action,
+                va_audit_entityid=review.va_creview_id,
+            )
+        )
 
 
 def get_active_recode_episode(va_sid: str) -> VaCodingEpisode | None:

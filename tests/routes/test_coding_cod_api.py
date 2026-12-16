@@ -43,7 +43,7 @@ from tests.routes import test_device_api as device_tests
 
 _COD = "I24-Other acute ischaemic heart diseases"
 _DEV = device_tests.DeviceApiTests.__dict__
-_ODK_OK = SimpleNamespace(success=True, review_state="hasIssues", error_message=None)
+_ODK_OK = SimpleNamespace(success=True, review_state="hasIssues", error_message=None, skipped=False)
 _CODER_EMAIL = "base.coder@test.local"
 _CODER_PASSWORD = "BaseCoder123"
 BASE = "/api/v1/coding"

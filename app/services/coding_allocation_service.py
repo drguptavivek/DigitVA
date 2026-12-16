@@ -54,6 +54,7 @@ from app.services.workflow.transitions import (
     mark_tester_coding_returned,
     reset_demo_state,
     reset_incomplete_first_pass,
+    reset_incomplete_not_codeable_recode,
     reset_incomplete_recode,
     reset_incomplete_reviewer_session,
     system_actor,
@@ -215,7 +216,9 @@ def _release_coding_allocation(record: VaAllocations, *, cause: str, reason: str
     First pass: unfinished drafts and first-pass analyses are deactivated and
     the submission returns to ``ready_for_coding``. Recode: the episode is
     abandoned and the submission returns to ``coder_finalized`` with its
-    authoritative final COD intact (docs/policy/coding-allocation-timeouts.md).
+    authoritative final COD intact (docs/policy/coding-allocation-timeouts.md),
+    or, for a recode of the coder's own Not Codeable, to
+    ``not_codeable_by_coder`` with that review intact (digitva-p0qar).
     *cause* words the artifact audit rows ("reverted due to <cause>"). *actor*
     is who released it (the allocation's coder, for a coder release); the
     timeout release is the system's. Returns False if another request already
@@ -241,13 +244,19 @@ def _release_coding_allocation(record: VaAllocations, *, cause: str, reason: str
         _deactivate_first_pass_analysis_artifacts(record, cause, actor)
         reset_incomplete_first_pass(record.va_sid, reason=reason, actor=actor)
     else:
+        # Read before abandoning: an episode with no base final recodes the
+        # coder's own Not Codeable, which stays operative (digitva-p0qar).
+        recodes_not_codeable = recode_episode.base_final_assessment_id is None
         abandon_active_recode_episode(
             record.va_sid,
             by_role=actor.audit_role,
             by_user_id=actor.user_id,
             audit_action=f"recode episode abandoned due to {cause}",
         )
-        reset_incomplete_recode(record.va_sid, reason=reason, actor=actor)
+        if recodes_not_codeable:
+            reset_incomplete_not_codeable_recode(record.va_sid, reason=reason, actor=actor)
+        else:
+            reset_incomplete_recode(record.va_sid, reason=reason, actor=actor)
     db.session.add(
         VaSubmissionsAuditlog(
             va_sid=record.va_sid,

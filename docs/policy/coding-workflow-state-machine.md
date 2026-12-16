@@ -3,7 +3,7 @@ title: Coding Workflow State Machine Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-12-16
 ---
 
 # Coding Workflow State Machine Policy
@@ -493,10 +493,16 @@ Desired target state machine:
                      +---------------------------+
                      |   not_codeable_by_coder   |
                      +-------------+-------------+
+                                   |
+                                   | same coder recodes it inside the
+                                   | recode window ("Recode case")
+                                   v
+                           coding_in_progress
 
     Notes:
     - local save + ODK hasIssues sync
-    - coder not-codeable is itself the resting exclusion state
+    - coder not-codeable is the resting exclusion state; only its own coder
+      may recode it, and only inside the project's recode window
 
 
   Allocation timeout / abandonment:
@@ -806,7 +812,8 @@ Coder finalization must:
 `coding_in_progress`, `partial_coding_saved`, or `coder_step1_saved` ->
 `not_codeable_by_coder`
 
-This is a terminal coder outcome.
+This is the coder's resting outcome. Only that coder may recode it, inside the
+project's recode window ("Coder recodes their own Not Codeable", below).
 
 It requires:
 
@@ -817,6 +824,81 @@ It requires:
 
 Any case in `not_codeable_by_coder` must be excluded from the automatic coder
 allocation pool.
+
+### A recode that ends in Not Codeable
+
+Owner decision 2026-12-16 (`digitva-p0qar`): when a coder's recode of their
+own final COD ends in Not Codeable, the Not Codeable is the case's current
+outcome. In the same transaction as the mark, the coder's active final COD is
+deactivated as superseded (the same audit row a replacing final writes,
+`superseded authoritative final cod`; never deleted), the final-COD authority
+is cleared (no authoritative final), and the recode episode is closed. Every
+reader that takes the active or authoritative final (exports, dashboards,
+reviewer eligibility, the Central approve step) then reports none for the
+case. The coder may recode the Not Codeable again inside the same window.
+
+### Coder recodes their own Not Codeable
+
+Owner decision 2026-12-16 (`digitva-p0qar`).
+
+`not_codeable_by_coder` -> `coding_in_progress` (`recode_started`)
+
+A coder may recode their own Not Codeable exactly as they recode their own
+final COD: from Coding queue > My coded cases, with the same "Recode case"
+button and request (`POST /api/v1/coding/recode/<sid>`). There is no separate
+undo. It is allowed only when, checked under the submission lock:
+
+- the case is in `not_codeable_by_coder`;
+- the caller holds the active, non-tester `va_coder_review` on it (a data
+  manager's Not Codeable, another coder's, and a coding_tester's report are
+  never recoded this way);
+- the caller is inside the project's recode window ("Recode Window", below),
+  measured by the same rule as for a final COD: from the caller's first final
+  COD or Not Codeable in the current coding round (for a first-pass Not
+  Codeable, the time of the mark). Recoding never extends the window;
+- the caller still holds coder access to the form and the case is in their
+  coding scope, is not retired and is not a confirmed duplicate, and they hold
+  no other active coding allocation.
+
+As with any recode, the existing outcome stays operative until it is
+replaced. The recode records `recode_started` from `not_codeable_by_coder`
+and starts a recode episode with no base final and a recode allocation (not
+counted toward the daily allocation limit), with audit rows as for a final
+COD recode; the Not Codeable review stays active and nothing is sent to ODK
+Central. The recode ends in one of the coder's two outcomes:
+
+- **a final COD:** the Not Codeable review is deactivated as superseded (audit
+  row), the case moves to `coder_finalized`, and the `hasIssues` flag in
+  Central is cleared ([Not Codeable ODK Central Sync](not-codeable-odk-central-sync.md),
+  "A coded case clears `hasIssues`");
+- **Not Codeable again:** the earlier review is deactivated as superseded and
+  the new one is active, and the case returns to `not_codeable_by_coder`;
+  Central is flagged again as for any mark.
+
+If the recode allocation is released or times out first, the episode is
+abandoned and the case returns to `not_codeable_by_coder` with its Not
+Codeable intact (transition `incomplete_not_codeable_recode_reset`), as an abandoned recode of a final returns to
+`coder_finalized`. The coder may recode again inside the window, any number
+of times.
+
+Unchanged:
+
+- offline Collect Plus recodes only final CODs: a held offline coding is
+  applied as a recode only from `coder_finalized`, so a Not Codeable is
+  recoded online (web or Collect with a connection). An offline final still
+  clears the Central `hasIssues` flag after it is applied;
+- the coding_tester path: a tester's report never excludes the case, so there
+  is nothing to recode;
+- a Not Codeable whose payload later changed in ODK has already been
+  deactivated by sync and the case is back at `smartva_pending`; it is not
+  recodeable (wrong state);
+- `not_codeable_by_data_manager` has no coder recode.
+
+The rule is the same for every form source. Only the ODK Central steps differ:
+they apply to submissions synced from ODK; DigitVA Collect and web intake
+submissions make no Central call
+([Not Codeable ODK Central Sync](not-codeable-odk-central-sync.md), "Forms
+not synced from ODK").
 
 ### Not coded / partial coded reversion
 
@@ -1085,7 +1167,8 @@ backward compatibility.
 
 ## Recode Window
 
-Only coder-finalized cases may be recoded.
+Only coder-finalized cases, and a coder's own Not Codeable ("Coder recodes
+their own Not Codeable"), may be recoded.
 
 The recode window is a per-project setting,
 `va_project_master.recode_window_minutes` (owner decision 2026-10-20): 1 to
@@ -1107,7 +1190,8 @@ window is the same everywhere it applies:
   hours");
 - which of a coder's cases are offered for recode, and the deadline shown to
   the coder (`recode_until` on `GET /api/v1/coding/history` rows, final codings
-  only; the app shows it in the user's local time, or "Recode window closed");
+  and the coder's own Not Codeable rows; the app shows it in the user's local
+  time, or "Recode window closed");
 - the sweep that moves `coder_finalized` to `reviewer_eligible`.
 
 Changing the setting applies at once to cases still inside or past the new

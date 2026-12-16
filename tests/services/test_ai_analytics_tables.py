@@ -171,7 +171,8 @@ class AiAnalyticsTablesTests(AiAnalyticsFixtures, BaseTestCase):
              "causing_condition_unknown": 1, "doris_overridden": 1},
         )
         self.assertEqual((b["doris_checked"], b["doris_rejections"]), (0, 0))
-        # The lifted not-codeable mark still counts, in the month it was made.
+        # The lifted not-codeable mark still counts, in the month it was made,
+        # and a re-mark of the same case is not a second one (digitva-p0qar).
         self.assertEqual((a["not_codeable"], b["not_codeable"]), (1, 0))
 
     def test_coders_are_scoped_to_their_work_on_the_callers_cases(self):

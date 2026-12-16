@@ -1772,8 +1772,10 @@ describe("queue counts, pager, tiles and cards (owner 2026-11-27)", () => {
       { ...coderRow, va_sid: "h1", va_coding_date: "2026-10-02T12:00:00+00:00", va_code_status: "VA Coding Completed", recodeable: true, first_coded_at: "2026-10-02T12:00:00+00:00", last_coded_at: "2026-10-02T12:00:00+00:00", recoded: false },
       { ...coderRow, va_sid: "h2", va_coding_date: "2026-10-05T12:00:00+00:00", va_code_status: "VA Coding Completed", recodeable: false, first_coded_at: "2026-10-02T12:00:00+00:00", last_coded_at: "2026-10-05T12:00:00+00:00", recoded: true },
       { ...coderRow, va_sid: "h3", va_coding_date: "2026-10-06T12:00:00+00:00", va_code_status: "Not Codeable", recodeable: false },
+      // The coder's own Not codeable inside the recode window (digitva-p0qar).
+      { ...coderRow, va_sid: "h4", va_coding_date: "2026-10-07T12:00:00+00:00", va_code_status: "Not Codeable", recodeable: true },
     ];
-    const api = makeApi({ getCodingHistory: jest.fn().mockResolvedValue({ history, count: 3, limit: 50, offset: 0, has_more: false }) });
+    const api = makeApi({ getCodingHistory: jest.fn().mockResolvedValue({ history, count: 4, limit: 50, offset: 0, has_more: false }) });
     const { renderer } = await render("coding", api);
     await press(renderer, "History");
     await settle();
@@ -1785,6 +1787,9 @@ describe("queue counts, pager, tiles and cards (owner 2026-11-27)", () => {
     const labels = (index: number) => cardOf(renderer, index).findAll((n) => n.props.accessibilityRole === "button" && typeof n.props.accessibilityLabel === "string").map((n) => n.props.accessibilityLabel);
     expect(new Set(labels(0))).toEqual(new Set(["View case", "Recode case", "Copy details of CODER-MASKED-1"]));
     expect(new Set(labels(1))).toEqual(new Set(["View case", "Copy details of CODER-MASKED-1"]));
+    expect(new Set(labels(2))).toEqual(new Set(["View case", "Copy details of CODER-MASKED-1"]));
+    expect(testIdText(cardOf(renderer, 3), "queue-case-action-h4")).toEqual(["Not codeable"]);
+    expect(new Set(labels(3))).toEqual(new Set(["View case", "Recode case", "Copy details of CODER-MASKED-1"]));
     const text = JSON.stringify(renderer.toJSON());
     expect(text).toContain("52 y");
     expect(text).not.toContain("Form:");

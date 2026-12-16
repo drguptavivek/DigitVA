@@ -3,7 +3,7 @@ title: State Machines
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-20
+last_updated: 2026-12-16
 ---
 
 # State Machines
@@ -62,18 +62,25 @@ Side exits not drawn, to keep the diagram readable:
   records still active (`infer_workflow_state_after_coding_release`):
   `ready_for_coding` once the timeout cleanup has deactivated Step 1. A recode
   allocation timeout (`incomplete_recode_reset`) returns the case to
-  `coder_finalized` instead.
-- `recode_started` is also allowed from `ready_for_coding` and needs an active
-  recode episode. `recode_finalized` and the offline-import applier use the
+  `coder_finalized` instead; an abandoned recode of the coder's own Not
+  Codeable (episode with no base final) returns it to `not_codeable_by_coder`
+  with the review intact (`incomplete_not_codeable_recode_reset`,
+  `digitva-p0qar`).
+- `recode_started` is also allowed from `ready_for_coding` and, for the
+  coder's own Not Codeable inside the recode window, from
+  `not_codeable_by_coder` (`digitva-p0qar`); it needs an active recode
+  episode. `recode_finalized` and the offline-import applier use the
   same `coder_finalized` target as a normal final.
 - Tester and demo: a `coding_tester` finishing a real case returns it to
   `ready_for_coding` (`tester_coding_returned`, from `coding_in_progress` or
   `coder_step1_saved`). `demo_started` is `ready_for_coding` to
   `coding_in_progress`; `demo_reset` (retention cleanup) re-infers the state.
 - `not_codeable_by_data_manager` may be re-applied to itself by a DM
-  (idempotent). `not_codeable_by_coder`, `not_codeable_by_data_manager` and
-  `consent_refused` have no outgoing transition except payload re-sync (and
-  `demo_reset` for `not_codeable_by_coder`).
+  (idempotent). `not_codeable_by_data_manager` and `consent_refused` have no
+  outgoing transition except payload re-sync; `not_codeable_by_coder` also has
+  `recode_started` (its own coder, inside the window) and `demo_reset`. A
+  final COD ending that recode supersedes the review; a recode of a final that
+  ends in Not Codeable retires the final and clears the authority.
 - Offline coding import (section 7) enters this machine through a normal coder
   allocation and `coder_finalized` or `recode_finalized`.
 

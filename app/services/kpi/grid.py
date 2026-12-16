@@ -26,6 +26,7 @@ from app.services.odk_retirement_service import IN_ODK_BIND
 from app.services.workflow.definition import (
     EVENT_CONSENT_REFUSED_SQL,
     EVENT_NOT_CODEABLE_SQL,
+    event_not_codeable_sql,
     PENDING_STATES,
 )
 
@@ -87,11 +88,20 @@ def compute_c01(scope: DmScope, period: int = 8, by: str | None = None) -> dict:
     total_now = next(n for d, n in created if d is None)
     new_by_day = {d: n for d, n in created if d is not None}
 
+    # A form counts once, on the day of its first Not Codeable mark: a re-mark
+    # (after a recode of the coder's own Not Codeable) is not a second form
+    # (owner 2026-12-16, digitva-p0qar). Index: ix_va_submission_workflow_events_sid_created.
+    _FIRST_NOT_CODEABLE_SQL = (
+        f"{EVENT_NOT_CODEABLE_SQL} AND NOT EXISTS ("
+        "SELECT 1 FROM va_submission_workflow_events e0"
+        " WHERE e0.va_sid = e.va_sid AND e0.event_created_at < e.event_created_at"
+        f" AND {event_not_codeable_sql('e0')})"
+    )
     events = db.session.execute(
         sa.text(f"""
             SELECT {clock_day_sql("e.event_created_at")} AS d,
                    COUNT(*) FILTER (WHERE {_FINALIZE_SQL} AND {NOT_DEMO_OUTPUT_SQL}) AS coded,
-                   COUNT(*) FILTER (WHERE {EVENT_NOT_CODEABLE_SQL}) AS not_codeable,
+                   COUNT(*) FILTER (WHERE {_FIRST_NOT_CODEABLE_SQL}) AS not_codeable,
                    COUNT(*) FILTER (WHERE {EVENT_CONSENT_REFUSED_SQL}) AS consent_refused
             FROM va_submission_workflow_events e
             JOIN va_submissions s ON s.va_sid = e.va_sid

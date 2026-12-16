@@ -707,7 +707,11 @@ def apply_held(held: VaBundlePendingCoding) -> str:
         db.session.rollback()
         return _finish(client_id, va_sid, coding_sha256, "rejected",
                        getattr(exc, "code", None) or "wrong_state", release_actor=actor)
-    return _finish(client_id, va_sid, coding_sha256, "applied", None)
+    status = _finish(client_id, va_sid, coding_sha256, "applied", None)
+    if status == "applied":
+        # After the commit, as for an online final (digitva-p0qar).
+        coder_cod.clear_odk_has_issues_after_final(actor, va_sid, project)
+    return status
 
 
 def _stems(expression: str) -> list[str]:

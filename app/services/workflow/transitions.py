@@ -499,6 +499,8 @@ def mark_recode_started(
         allowed_from=(
             wd.WORKFLOW_CODER_FINALIZED,
             wd.WORKFLOW_READY_FOR_CODING,
+            # The coder's own Not Codeable (digitva-p0qar).
+            wd.WORKFLOW_NOT_CODEABLE_BY_CODER,
         ),
         allowed_actor_kinds=CODING_ACTOR_KINDS,
         reason=reason,
@@ -723,6 +725,29 @@ def reset_incomplete_first_pass(
             wd.WORKFLOW_CODING_IN_PROGRESS,
             wd.WORKFLOW_CODER_STEP1_SAVED,
             wd.WORKFLOW_READY_FOR_CODING,  # allocation deactivated before reset; state already correct
+        ),
+        allowed_actor_kinds=RELEASE_ACTOR_KINDS,
+        reason=reason,
+        actor=actor or system_actor(),
+    )
+
+
+def reset_incomplete_not_codeable_recode(
+    va_sid: str,
+    *,
+    actor: WorkflowActor | None = None,
+    reason: str = "allocation_timeout_release",
+) -> TransitionResult:
+    """An abandoned recode of the coder's own Not Codeable returns to it (digitva-p0qar)."""
+    return _apply_transition(
+        va_sid,
+        transition_id=wd.TRANSITION_INCOMPLETE_NOT_CODEABLE_RECODE_RESET,
+        target_state=wd.WORKFLOW_NOT_CODEABLE_BY_CODER,
+        allowed_from=(
+            None,
+            wd.WORKFLOW_CODING_IN_PROGRESS,
+            wd.WORKFLOW_CODER_STEP1_SAVED,
+            wd.WORKFLOW_READY_FOR_CODING,
         ),
         allowed_actor_kinds=RELEASE_ACTOR_KINDS,
         reason=reason,

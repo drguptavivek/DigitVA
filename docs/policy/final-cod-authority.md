@@ -3,7 +3,7 @@ title: Final COD Authority Policy
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-23
+last_updated: 2026-12-16
 ---
 
 # Final COD Authority Policy
@@ -69,7 +69,8 @@ The authoritative record should identify:
 ## Reviewer Final COD
 
 Reviewer is not an accept/reject QA overlay. Reviewer is an optional secondary
-coding path that opens only after the coder's 24-hour recode window closes.
+coding path that opens only after the coder's recode window closes (the
+project's `recode_window_minutes`, 24 hours by default).
 
 If reviewer workflow later records a reviewer final COD, that reviewer final
 COD becomes authoritative.
@@ -143,6 +144,16 @@ This applies to:
 
 - coder Not Codeable
 - data-manager Not Codeable
+
+A coder may recode their own Not Codeable inside the project's recode window
+(owner 2026-12-16, `digitva-p0qar`; [Coding Workflow State Machine](coding-workflow-state-machine.md),
+"Coder recodes their own Not Codeable"). As in any recode, the Not Codeable
+stays the operative outcome until a final COD or a new Not Codeable replaces
+it; the replaced review stays in history, deactivated as superseded.
+
+A recode of a final COD that ends in Not Codeable makes the Not Codeable the
+current outcome (owner 2026-12-16): the final is deactivated as superseded,
+audited, and the authority cleared, so no reader reports the old final.
 
 ## Reporting Rule
 

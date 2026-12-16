@@ -738,7 +738,12 @@ _AUDIT_STAGE_CONFIG = {
     "submission flagged not codeable by data manager": ("Data Triage", "danger"),
     "data manager not codeable updated": ("Data Triage", "warning"),
     "odk review state set to hasIssues": ("ODK Central", "info"),
+    "odk review state set to approved": ("ODK Central", "info"),
     "odk review state update failed": ("ODK Central", "warning"),
+    "not codeable superseded by final cod": ("Not Codeable", "secondary"),
+    "not codeable superseded by new not codeable": ("Not Codeable", "secondary"),
+    "recode episode completed by not codeable": ("Not Codeable", "secondary"),
+    "stale recode episode closed before not codeable recode": ("Not Codeable", "secondary"),
     "allocated form released from coder": ("Allocation Released", "secondary"),
     "va_allocation_released_due_to_timeout": ("Timeout Release", "secondary"),
 }
@@ -766,7 +771,12 @@ _AUDIT_ACTION_DISPLAY = {
     "narrative quality assessment updated": "Narrative QA updated",
     # ODK actions
     "odk review state set to hasIssues": "ODK revision flag applied",
+    "odk review state set to approved": "ODK revision flag cleared",
     "odk review state update failed": "ODK revision flag failed",
+    "not codeable superseded by final cod": "Not codeable replaced by a final COD",
+    "not codeable superseded by new not codeable": "Not codeable replaced by a new one",
+    "recode episode completed by not codeable": "Recode ended in Not codeable",
+    "stale recode episode closed before not codeable recode": "Stale recode episode closed",
     # Sync actions
     "va_submission_creation_during_datasync": "Submission created (sync)",
     "va_submission_updation_during_datasync": "Submission updated (sync)",
@@ -882,6 +892,31 @@ _AUDIT_ACTION_EXPLANATIONS = {
         "label": "ODK Revision Flag Applied",
         "category": "ODK Integration",
         "explanation": "The submission has been flagged in ODK Central as having issues. This notifies data collectors that the submission needs attention or correction.",
+    },
+    "odk review state set to approved": {
+        "label": "ODK Revision Flag Cleared",
+        "category": "ODK Integration",
+        "explanation": "A coder saved a final COD for a submission flagged in ODK Central, so it was set to approved with a 'Coded in DigitVA on' comment.",
+    },
+    "not codeable superseded by final cod": {
+        "label": "Not Codeable Replaced By Final COD",
+        "category": "Cause of Death",
+        "explanation": "The coder recoded their own Not Codeable and saved a final COD; the Not Codeable is kept in history, deactivated.",
+    },
+    "recode episode completed by not codeable": {
+        "label": "Recode Ended In Not Codeable",
+        "category": "Cause of Death",
+        "explanation": "The coder's recode ended in a new Not Codeable instead of a final COD; the recode episode was closed.",
+    },
+    "stale recode episode closed before not codeable recode": {
+        "label": "Stale Recode Episode Closed",
+        "category": "Cause of Death",
+        "explanation": "An older open recode episode was closed so the coder's recode of their own Not Codeable starts a fresh one.",
+    },
+    "not codeable superseded by new not codeable": {
+        "label": "Not Codeable Replaced",
+        "category": "Cause of Death",
+        "explanation": "The coder recoded their own Not Codeable and marked it Not Codeable again; the earlier one is kept in history, deactivated.",
     },
     "odk review state update failed": {
         "label": "ODK Revision Flag Failed",

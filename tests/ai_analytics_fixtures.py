@@ -290,4 +290,11 @@ class AiAnalyticsFixtures:
             va_creview_status=VaStatuses.deactive,
             va_creview_createdat=FINAL_AT, va_creview_updatedat=FINAL_AT,
         ))
+        # A re-mark of the same case during a recode: still one form (digitva-p0qar).
+        db.session.add(VaCoderReview(
+            va_sid=SID_A, va_creview_by=cls.coder_a.user_id, va_creview_reason="test",
+            va_creview_status=VaStatuses.deactive,
+            va_creview_createdat=FINAL_AT + timedelta(minutes=30),
+            va_creview_updatedat=FINAL_AT + timedelta(minutes=30),
+        ))
         db.session.flush()

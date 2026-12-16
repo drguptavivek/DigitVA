@@ -3,7 +3,7 @@ title: Data Manager KPI Framework
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-26
+last_updated: 2026-12-16
 ---
 
 # Data Manager KPI Framework
@@ -90,6 +90,7 @@ Every KPI uses these definitions; none is redefined per KPI.
 | **Time to code** | Each finalize event paired with the latest start before it, `coding_started` or `recode_started`. |
 | **Inflow / outflow** | Cases crossing the pending boundary: inflow enters the pending set, outflow leaves it. Replaces the former event list (`sync_new_payload_routed`, `smartva_completed`). |
 | **Coder availability** | Coders who can code at least one case in the DM's subtree, with `lower(trim())` language matching; a coder with no languages covers any language. See C-21 and [Access Control Model](access-control-model.md). |
+| **Not Codeable (output)** | Counted per form, never per mark: a form marked Not Codeable again (after a recode of the coder's own Not Codeable, or of a final that ends in Not Codeable) is still one (owner 2026-12-16, `digitva-p0qar`). The daily grid counts each form on the day of its first mark; the per-coder AI table (`ai_coder`, key `coder_not_codeable`) counts each form once per coder, in the month of that coder's first mark. |
 | **Demo** | One shared predicate drops demo events from output and rate KPIs. Demo projects stay in scope. See "Demo exclusion" below. |
 
 ### Aggregates are retired as a read source (owner decision 2026-10-27, `digitva-0hul`)
@@ -599,7 +600,7 @@ A 7-column table, last 8 rows (today + 7 prior days), slicable by project and si
 | **Coded** | COUNT of non-demo `va_submission_workflow_events` where `transition_id IN ('coder_finalized', 'recode_finalized')` and the viewer-timezone date of `event_created_at` = row_date (owner decision 2026-10-27, `digitva-0hul`) | — | CODED | `va_submission_workflow_events` |
 | **Pending Coding** | COUNT of the 6 pending states as of end of that day, rebuilt from events (owner decision 2026-10-27, `digitva-0hul`) | — | CODING-POOL | `va_submission_workflow` |
 | **Not analysable** (was Consent Refused) | COUNT of events where `transition_id` resulting in `current_state = 'consent_refused'` and `DATE(event_created_at) = row_date` | — | ALL-SYNCED | `va_submission_workflow_events` |
-| **Not Codeable** | COUNT of events where `transition_id IN ('coder_not_codeable', 'data_manager_not_codeable')` and `DATE(event_created_at) = row_date` | — | ALL-SYNCED | `va_submission_workflow_events` |
+| **Not Codeable** | COUNT of forms whose first event with `transition_id IN ('coder_not_codeable', 'data_manager_not_codeable')` falls on row_date: a form is counted once, on the day of its first mark, however often it is marked again (a coder's re-mark during a recode of their own Not Codeable included; owner 2026-12-16, `digitva-p0qar`) | — | ALL-SYNCED | `va_submission_workflow_events` |
 
 #### Merged definitions
 

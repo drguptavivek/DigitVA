@@ -624,6 +624,21 @@ class StandalonePushTests(BaseTestCase):
         self.assertEqual(earlier.va_finassess_status, VaStatuses.deactive)
         self.assertEqual(get_submission_workflow_state(va_sid), "coder_finalized")
 
+    def test_an_applied_offline_final_clears_odk_has_issues_after_its_commit(self):
+        """Every coder final writer clears Central's flag (digitva-p0qar)."""
+        client_uuid, headers = self._device(self.coder)
+        _text, answers_sha = self._answers_json()
+        first, _draft = self._push(headers, client_uuid, coding=False,
+                                   offline_coding=self._coding(client_uuid, answers_sha))
+        va_sid = first.get_json()["va_sid"]
+        with mock.patch(
+            "app.services.coder_cod_service.clear_odk_has_issues_after_final"
+        ) as clear:
+            self.assertEqual(self._apply(va_sid)["applied"], 1)
+        clear.assert_called_once()
+        self.assertEqual(clear.call_args.args[1], va_sid)
+        self.assertIsNotNone(self._final(va_sid))
+
     def test_a_failed_recode_apply_leaves_the_earlier_final_authoritative(self):
         client_uuid, headers = self._device(self.coder)
         _text, answers_sha = self._answers_json()

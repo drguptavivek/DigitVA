@@ -159,6 +159,8 @@ TRANSITION_REVIEWER_CODING_STARTED = "reviewer_coding_started"
 TRANSITION_REVIEWER_FINALIZED = "reviewer_finalized"
 TRANSITION_INCOMPLETE_FIRST_PASS_RESET = "incomplete_first_pass_reset"
 TRANSITION_INCOMPLETE_RECODE_RESET = "incomplete_recode_reset"
+#: An abandoned recode of a coder's own Not Codeable returns to it (digitva-p0qar).
+TRANSITION_INCOMPLETE_NOT_CODEABLE_RECODE_RESET = "incomplete_not_codeable_recode_reset"
 TRANSITION_INCOMPLETE_REVIEWER_RESET = "incomplete_reviewer_reset"
 TRANSITION_DEMO_RESET = "demo_reset"
 
@@ -166,9 +168,15 @@ TRANSITION_DEMO_RESET = "demo_reset"
 #: per-day "Not analysable" / "Not Codeable" counts (dm_kpi_grid.compute_c01);
 #: docs/policy/kpis.md, C-01.
 EVENT_CONSENT_REFUSED_SQL = f"e.current_state = '{WORKFLOW_CONSENT_REFUSED}'"
-EVENT_NOT_CODEABLE_SQL = (
-    f"e.transition_id IN ('{TRANSITION_CODER_NOT_CODEABLE}', '{TRANSITION_DM_NOT_CODEABLE}')"
-)
+def event_not_codeable_sql(alias: str = "e") -> str:
+    """SQL predicate: the event *alias* marks a case Not Codeable (coder or DM)."""
+    return (
+        f"{alias}.transition_id IN "
+        f"('{TRANSITION_CODER_NOT_CODEABLE}', '{TRANSITION_DM_NOT_CODEABLE}')"
+    )
+
+
+EVENT_NOT_CODEABLE_SQL = event_not_codeable_sql()
 TRANSITION_DEMO_STARTED = "demo_started"
 #: Drops events of demo/training sessions: a submission with any demo_started
 #: event is demo. Append to a WHERE over ``va_submission_workflow_events e``.
@@ -302,6 +310,11 @@ TRANSITIONS = {
         transition_id=TRANSITION_INCOMPLETE_RECODE_RESET,
         label="Incomplete Recode Reset",
         target_state=WORKFLOW_CODER_FINALIZED,
+    ),
+    TRANSITION_INCOMPLETE_NOT_CODEABLE_RECODE_RESET: TransitionDefinition(
+        transition_id=TRANSITION_INCOMPLETE_NOT_CODEABLE_RECODE_RESET,
+        label="Incomplete Not Codeable Recode Reset",
+        target_state=WORKFLOW_NOT_CODEABLE_BY_CODER,
     ),
     TRANSITION_INCOMPLETE_REVIEWER_RESET: TransitionDefinition(
         transition_id=TRANSITION_INCOMPLETE_REVIEWER_RESET,

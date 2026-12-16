@@ -3,7 +3,7 @@ title: Coding Allocation Timeout Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-10-28
+last_updated: 2026-12-16
 ---
 
 # Coding Allocation Timeout Policy
@@ -57,6 +57,11 @@ When a recode coding allocation becomes stale:
   window
 - return canonical workflow state to `coder_finalized`
 - write an audit log entry for the release
+
+A recode of the coder's own Not Codeable (`digitva-p0qar`) is released the
+same way, except that it preserves that Not Codeable review (active) and
+returns the case to `not_codeable_by_coder` (transition
+`incomplete_not_codeable_recode_reset`).
 
 ## Required behavior — reviewer session
 

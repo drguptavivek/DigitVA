@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import sqlalchemy as sa
 from flask import current_app
@@ -49,9 +50,11 @@ from app.services.demo_project_service import (
 )
 from app.services.doris_prefill import doris_prefill_record
 from app.services.final_cod_authority_service import (
+    EPISODE_STATUS_COMPLETED,
     complete_recode_episode,
     get_active_recode_episode,
     get_authoritative_final_assessment,
+    supersede_coder_not_codeable,
     upsert_final_cod_authority,
 )
 from app.services.final_cod_core import (
@@ -68,7 +71,11 @@ from app.services.icd_coding_value import (
     record_final_cod_flags,
     validate_coding_value_for_submission,
 )
-from app.services.odk_review_service import sync_not_codeable_review_state
+from app.services.odk_review_service import (
+    clear_has_issues_after_coding,
+    sync_not_codeable_review_state,
+)
+from app.services.project_clock import project_day
 from app.services.payload_bound_coding_artifact_service import (
     get_current_payload_narrative_assessment,
     get_current_payload_social_autopsy_analysis,
@@ -978,6 +985,12 @@ def submit_coder_final_cod(
                 va_audit_entityid=allocation.va_allocation_id,
             )
         )
+        # A final replaces the coder's own Not Codeable it recodes (digitva-p0qar).
+        supersede_coder_not_codeable(
+            va_sid,
+            by_user_id=user.user_id,
+            audit_action="not codeable superseded by final cod",
+        )
         db.session.flush()
         upsert_final_cod_authority(
             va_sid,
@@ -1017,6 +1030,7 @@ def submit_coder_final_cod(
         ) from exc
     db.session.commit()
     bust_coder_dashboard_cache(user.user_id)
+    clear_odk_has_issues_after_final(user, va_sid, project, actiontype=actiontype)
     # The conclusive COD is stored: attach the picked code to the search the
     # browser says produced it (digitva-zpe.3). Runs after the save
     # committed; a telemetry failure cannot unsave the COD.
@@ -1027,6 +1041,96 @@ def submit_coder_final_cod(
         role=coding_search_telemetry_service.role_label(user),
     )
     return CoderFinalResult(assessment=new_final, tester=False)
+
+
+def clear_odk_has_issues_after_final(user, va_sid: str, project, *, actiontype: str | None = None) -> None:
+    """After a committed coder final COD: clear a Central ``hasIssues`` flag, best effort.
+
+    Every coder final writer calls it after its commit (this module and the
+    offline Collect Plus import). Demo sessions never touch Central; no
+    Central call unless the submission is ODK-synced and flagged; a failure
+    is audited and logged, never raised
+    (docs/policy/not-codeable-odk-central-sync.md). *actiontype* None is
+    derived here, inside the guard.
+    """
+    try:
+        if actiontype is None:
+            actiontype = derive_actiontype(va_sid)
+        if actiontype == DEMO_ACTIONTYPE or is_demo_training_submission(va_sid):
+            return
+        coded_on = project_day(project.timezone if project else None).today.isoformat()
+        result = clear_has_issues_after_coding(va_sid, coded_on)
+        if result.skipped:
+            return
+        db.session.add(
+            VaSubmissionsAuditlog(
+                va_sid=va_sid,
+                va_audit_byrole="vacoder",
+                va_audit_by=user.user_id,
+                va_audit_operation="u",
+                va_audit_action=(
+                    f"odk review state set to {result.review_state}"
+                    if result.success
+                    else "odk review state update failed"
+                ),
+            )
+        )
+        db.session.commit()
+    except Exception as exc:
+        # The final COD is already committed; never turn it into an error.
+        # Error class only: pyodk messages can carry URLs.
+        db.session.rollback()
+        log.warning("ODK hasIssues clear failed after final COD | va_sid=%s | error=%s",
+                    va_sid, type(exc).__name__)
+        try:
+            db.session.add(VaSubmissionsAuditlog(
+                va_sid=va_sid, va_audit_byrole="vacoder", va_audit_by=user.user_id,
+                va_audit_operation="u", va_audit_action="odk review state update failed",
+            ))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+
+
+def _supersede_finals_by_not_codeable(user, va_sid: str, base_final_assessment_id) -> None:
+    """Deactivate *va_sid*'s active finals when a recode ends in Not Codeable.
+
+    The same set and audit labels a replacing final uses (the active finals
+    of the active payload version; "superseded authoritative final cod" for
+    the episode's base final, else "deactivated superseded final cod"); the
+    authority is cleared, so no reader reports the old final. Does not commit.
+    """
+    payload = get_active_payload_version(va_sid)
+    finals = db.session.scalars(
+        sa.select(VaFinalAssessments).where(
+            VaFinalAssessments.va_sid == va_sid,
+            VaFinalAssessments.payload_version_id == payload.payload_version_id,
+            VaFinalAssessments.va_finassess_status == VaStatuses.active,
+        )
+    ).all() if payload is not None else []
+    for final in finals:
+        final.va_finassess_status = VaStatuses.deactive
+        db.session.add(
+            VaSubmissionsAuditlog(
+                va_sid=va_sid,
+                va_audit_byrole="vacoder",
+                va_audit_by=user.user_id,
+                va_audit_operation="d",
+                va_audit_action=(
+                    "superseded authoritative final cod"
+                    if final.va_finassess_id == base_final_assessment_id
+                    else "deactivated superseded final cod"
+                ),
+                va_audit_entityid=final.va_finassess_id,
+            )
+        )
+    upsert_final_cod_authority(
+        va_sid,
+        None,
+        reason="recode_ended_not_codeable",
+        source_role="vacoder",
+        updated_by=user.user_id,
+    )
 
 
 def submit_coder_not_codeable(
@@ -1116,6 +1220,32 @@ def submit_coder_not_codeable(
                 va_audit_entityid=allocation.va_allocation_id,
             )
         )
+        # A recode that ends in Not Codeable makes it the current outcome
+        # (owner 2026-12-16, digitva-p0qar): it replaces the coder's earlier
+        # Not Codeable, or the final COD being recoded (deactivated as a
+        # replacing final would, authority cleared), and closes the recode.
+        supersede_coder_not_codeable(
+            va_sid,
+            by_user_id=user.user_id,
+            audit_action="not codeable superseded by new not codeable",
+        )
+        episode = get_active_recode_episode(va_sid)
+        if episode is not None:
+            if episode.base_final_assessment_id is not None:
+                _supersede_finals_by_not_codeable(
+                    user, va_sid, episode.base_final_assessment_id)
+            episode.episode_status = EPISODE_STATUS_COMPLETED
+            episode.completed_at = datetime.now(timezone.utc)
+            db.session.add(
+                VaSubmissionsAuditlog(
+                    va_sid=va_sid,
+                    va_audit_byrole="vacoder",
+                    va_audit_by=user.user_id,
+                    va_audit_operation="u",
+                    va_audit_action="recode episode completed by not codeable",
+                    va_audit_entityid=episode.episode_id,
+                )
+            )
         db.session.add(new_review)
         mark_coder_not_codeable(
             va_sid, reason="coder_marked_not_codeable", actor=coder_actor(user.user_id)
@@ -1128,19 +1258,20 @@ def submit_coder_not_codeable(
             code="wrong_state",
         ) from exc
     odk_sync_result = sync_not_codeable_review_state(va_sid, reason, other_reason)
-    db.session.add(
-        VaSubmissionsAuditlog(
-            va_sid=va_sid,
-            va_audit_byrole="vacoder",
-            va_audit_by=user.user_id,
-            va_audit_operation="u",
-            va_audit_action=(
-                f"odk review state set to {odk_sync_result.review_state}"
-                if odk_sync_result.success
-                else "odk review state update failed"
-            ),
+    if not odk_sync_result.skipped:
+        db.session.add(
+            VaSubmissionsAuditlog(
+                va_sid=va_sid,
+                va_audit_byrole="vacoder",
+                va_audit_by=user.user_id,
+                va_audit_operation="u",
+                va_audit_action=(
+                    f"odk review state set to {odk_sync_result.review_state}"
+                    if odk_sync_result.success
+                    else "odk review state update failed"
+                ),
+            )
         )
-    )
     db.session.commit()
     bust_coder_dashboard_cache(user.user_id)
     return CoderNotCodeableResult(

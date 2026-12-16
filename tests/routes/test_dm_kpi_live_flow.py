@@ -183,6 +183,28 @@ class DmKpiLiveFlowTests(BaseTestCase):
         self.assertEqual(trend[d0.isoformat()]["pending"], 1)
         self.assertEqual(trend[today.isoformat()]["pending"], 1)
 
+    def test_a_form_marked_not_codeable_twice_counts_once_on_its_first_day(self):
+        """A re-mark during a recode of the coder's own Not Codeable is the same
+        form (owner 2026-12-16, digitva-p0qar)."""
+        today = datetime.now(IST).date()
+        d0 = today - timedelta(days=3)
+        d1 = d0 + timedelta(days=1)
+        self._case("not_codeable_by_coder", created_at=_ist(d0, 8), events=[
+            ("coding_started", "ready_for_coding", "coding_in_progress", _ist(d0, 9)),
+            ("coder_not_codeable", "coding_in_progress", "not_codeable_by_coder", _ist(d0, 10)),
+            ("recode_started", "not_codeable_by_coder", "coding_in_progress", _ist(d1, 9)),
+            ("coder_not_codeable", "coding_in_progress", "not_codeable_by_coder", _ist(d1, 10)),
+        ])
+        # Another form, marked once on d1: still counted.
+        self._case("not_codeable_by_coder", created_at=_ist(d1, 8), events=[
+            ("coder_not_codeable", "coding_in_progress", "not_codeable_by_coder", _ist(d1, 11)),
+        ])
+
+        rows = self._by_date(compute_c01(self._scope(), 8)["data"])
+        self.assertEqual(rows[d0.isoformat()]["not_codeable"], 1)
+        self.assertEqual(rows[d1.isoformat()]["not_codeable"], 1)
+        self.assertEqual(sum(r["not_codeable"] for r in rows.values()), 2)
+
     def test_an_event_at_2345_utc_is_the_next_day_in_ist(self):
         today = datetime.now(IST).date()
         utc_day = today - timedelta(days=3)

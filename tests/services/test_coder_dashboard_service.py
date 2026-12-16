@@ -652,7 +652,8 @@ class TestCoderDashboardService(BaseTestCase):
         set_recode_until(rows, self.dashboard_user.user_id)
         self.assertEqual(
             [row["recode_until"] for row in rows],
-            ["2026-10-23T10:00:00+00:00", None, None, None],
+            # A Not Codeable row is recodeable too (digitva-p0qar): it has a deadline.
+            ["2026-10-23T10:00:00+00:00", "2026-10-23T10:00:00+00:00", None, None],
         )
 
         self._set_recode_window(60)

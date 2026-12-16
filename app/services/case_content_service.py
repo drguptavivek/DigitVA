@@ -488,6 +488,8 @@ def get_case_artifacts(
 ) -> CaseArtifacts:
     """The saved artifacts a workspace partial reads, scoped to *user_id*.
 
+    ``vaerrexists`` is None for coding while a recode episode is open (a
+    recode of the coder's own Not Codeable shows the COD form).
     ``vainiexists`` is the caller's own for coding (a previous coder's active
     Step 1 must not send this coder to Step 2) and unscoped for review and
     view contexts. NQA and Social Autopsy are read only for the partial that
@@ -514,6 +516,11 @@ def get_case_artifacts(
             & (VaCoderReview.va_sid == va_sid)
         )
     )
+    if out.vaerrexists and va_action == "vacode" and get_active_recode_episode(va_sid):
+        # The coder is recoding their own Not Codeable (digitva-p0qar): it
+        # stays operative until replaced, but the coding panel must offer
+        # the COD form, not "done".
+        out.vaerrexists = None
     ini_filter = [
         VaInitialAssessments.va_iniassess_status == VaStatuses.active,
         VaInitialAssessments.va_sid == va_sid,

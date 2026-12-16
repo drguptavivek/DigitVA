@@ -1,6 +1,7 @@
 """Helpers for writing submission review state back to ODK Central."""
 
 from dataclasses import dataclass
+import logging
 import re
 
 from app import db
@@ -8,8 +9,25 @@ from app.models import VaForms, VaSubmissions
 from app.services.odk_connection_guard_service import guarded_odk_call
 from app.utils import va_odk_clientsetup
 
+log = logging.getLogger(__name__)
+
+#: A coder's request never waits out the Central pacing queue: a busy slot is
+#: an audited failure (OdkRequestSlotBusyError), never a blocked save.
+REQUEST_PATH_MAX_WAIT_SECONDS = 5
+
+
+def _odk_failure(action: str, va_sid: str, exc: Exception) -> "OdkReviewSyncResult":
+    """A failed Central write: logged by error class only (pyodk messages can
+    carry URLs), returned for the caller's audit row."""
+    log.warning("ODK review write failed | action=%s | va_sid=%s | error=%s",
+                action, va_sid, type(exc).__name__)
+    return OdkReviewSyncResult(success=False, error_message=str(exc))
+
 
 ODK_REVIEW_STATE_HAS_ISSUES = "hasIssues"
+#: Central cannot return a submission to "received"; a coded case is cleared
+#: to "approved" (owner 2026-12-16, docs/policy/not-codeable-odk-central-sync.md).
+ODK_REVIEW_STATE_APPROVED = "approved"
 _UUID_INSTANCE_ID_PATTERN = re.compile(
     r"^(uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"
 )
@@ -43,6 +61,13 @@ class OdkReviewSyncResult:
     review_state: str | None = None
     comment: str | None = None
     error_message: str | None = None
+    #: Nothing to do in ODK Central: a DigitVA Collect or web intake form.
+    skipped: bool = False
+
+
+def _is_odk_form(va_form) -> bool:
+    """Only forms synced from ODK Central have a Central submission."""
+    return (va_form.form_source or "odk") == "odk"
 
 
 def resolve_odk_instance_id(local_sid: str) -> str:
@@ -121,6 +146,7 @@ def mark_submission_needs_revision(
             comment=comment,
         ),
         client=client,
+        max_wait_seconds=REQUEST_PATH_MAX_WAIT_SECONDS,
     )
     submission.va_odk_reviewstate = ODK_REVIEW_STATE_HAS_ISSUES
     return ODK_REVIEW_STATE_HAS_ISSUES, comment
@@ -137,7 +163,12 @@ def sync_not_codeable_review_state(
 
     Local workflow completion must not depend on ODK Central availability, so
     this helper captures failures for audit/logging without raising them.
+    A form not synced from ODK is skipped (``skipped``), with no Central call.
     """
+    submission = db.session.get(VaSubmissions, va_sid)
+    va_form = db.session.get(VaForms, submission.va_form_id) if submission else None
+    if va_form is not None and not _is_odk_form(va_form):
+        return OdkReviewSyncResult(success=False, skipped=True)
     try:
         review_state, comment = mark_submission_needs_revision(
             va_sid,
@@ -146,7 +177,7 @@ def sync_not_codeable_review_state(
             actor_role=actor_role,
         )
     except Exception as exc:  # pragma: no cover - exercised by tests via wrapper
-        return OdkReviewSyncResult(success=False, error_message=str(exc))
+        return _odk_failure("flag_not_codeable", va_sid, exc)
     return OdkReviewSyncResult(
         success=True,
         review_state=review_state,
@@ -186,12 +217,55 @@ def post_dm_rejection_comment(va_sid: str) -> OdkReviewSyncResult:
                 comment=comment,
             ),
             client=client,
+            max_wait_seconds=REQUEST_PATH_MAX_WAIT_SECONDS,
         )
     except Exception as exc:
-        return OdkReviewSyncResult(success=False, error_message=str(exc))
+        return _odk_failure("dm_rejection_comment", va_sid, exc)
 
     return OdkReviewSyncResult(
         success=True,
         review_state=ODK_REVIEW_STATE_HAS_ISSUES,
         comment=comment,
+    )
+
+
+def clear_has_issues_after_coding(va_sid: str, coded_on: str) -> OdkReviewSyncResult:
+    """Clear the Central ``hasIssues`` flag once a coder has saved a final COD.
+
+    Only for ODK-synced submissions whose cached review state is
+    ``hasIssues``; anything else is ``skipped`` with no Central call. Sets
+    ``approved`` with the comment "Coded in DigitVA on <coded_on>" and the
+    local review-state cache. The next sync does not take this for an
+    upstream change: it compares answers only, review state, comments and
+    ``updatedAt`` are excluded (``VOLATILE_PAYLOAD_KEYS``, digitva-9xn9.2).
+    Never raises; the caller audits the result. Does not commit.
+    Policy: docs/policy/not-codeable-odk-central-sync.md.
+    """
+    try:
+        submission = db.session.get(VaSubmissions, va_sid)
+        va_form = db.session.get(VaForms, submission.va_form_id) if submission else None
+        if (
+            va_form is None
+            or not _is_odk_form(va_form)
+            or submission.va_odk_reviewstate != ODK_REVIEW_STATE_HAS_ISSUES
+        ):
+            return OdkReviewSyncResult(success=False, skipped=True)
+        comment = f"Coded in DigitVA on {coded_on}."
+        client = va_odk_clientsetup(project_id=va_form.project_id)
+        guarded_odk_call(
+            lambda: client.submissions.review(
+                instance_id=resolve_odk_instance_id(va_sid),
+                review_state=ODK_REVIEW_STATE_APPROVED,
+                form_id=va_form.odk_form_id,
+                project_id=int(va_form.odk_project_id),
+                comment=comment,
+            ),
+            client=client,
+            max_wait_seconds=REQUEST_PATH_MAX_WAIT_SECONDS,
+        )
+    except Exception as exc:
+        return _odk_failure("clear_has_issues", va_sid, exc)
+    submission.va_odk_reviewstate = ODK_REVIEW_STATE_APPROVED
+    return OdkReviewSyncResult(
+        success=True, review_state=ODK_REVIEW_STATE_APPROVED, comment=comment
     )

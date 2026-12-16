@@ -432,6 +432,55 @@ class VaCaseApiTests(BaseTestCase):
         self.assertIsNone(body["assessments"]["initial"])
         self.assertIsNone(body["assessments"]["initial_prefill"])
 
+    def _recoding_own_not_codeable(self):
+        """A coder recoding their own Not Codeable (digitva-p0qar): the review
+        stays active, a recode episode with no base final is open."""
+        sid = self._coding_case()
+        db.session.add(VaCoderReview(
+            va_sid=sid, va_creview_by=self.base_coder_user.user_id, va_creview_reason="no_info",
+        ))
+        start_recode_episode(sid, self.base_coder_user.user_id)
+        db.session.commit()
+        return sid
+
+    def test_recoding_own_not_codeable_offers_the_final_when_unmasked(self):
+        self._mode(masked=False)
+        body = self._workspace(self._recoding_own_not_codeable())
+        self.assertEqual(body["step"], "final")
+
+    def test_recoding_own_not_codeable_offers_step_one_when_masked(self):
+        self._mode(masked=True)
+        body = self._workspace(self._recoding_own_not_codeable())
+        self.assertEqual(body["step"], "initial")
+
+    def test_web_coding_panel_loads_the_cod_form_while_recoding_own_not_codeable(self):
+        from pathlib import Path
+        from jinja2 import Environment, FileSystemLoader
+        self._mode(masked=True)
+        sid = self._recoding_own_not_codeable()
+        artifacts = case_content.get_case_artifacts(
+            va_sid=sid, va_partial="va_cod_assessment", va_action="vacode",
+            va_actiontype="varesumecoding", project=None, user_id=self.base_coder_user.user_id,
+        )
+        self.assertIsNone(artifacts.vaerrexists)
+        # Outside a recode the Not Codeable still counts as done.
+        done = self._coding_case()
+        db.session.add(VaCoderReview(
+            va_sid=done, va_creview_by=self.base_coder_user.user_id, va_creview_reason="no_info"))
+        db.session.commit()
+        self.assertIsNotNone(case_content.get_case_artifacts(
+            va_sid=done, va_partial="va_cod_assessment", va_action="vacode",
+            va_actiontype="varesumecoding", project=None, user_id=self.base_coder_user.user_id,
+        ).vaerrexists)
+
+        env = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[2] / "app" / "templates")))
+        rendered = env.get_template("va_formcategory_partials/_va_cod_assessment_panel.html").render(
+            va_action="vacode", va_actiontype="varesumecoding", va_sid=sid,
+            vaerrexists=artifacts.vaerrexists, vainiexists=artifacts.vainiexists,
+            url_for=lambda endpoint, **kw: f"/{kw.get('va_partial')}", csrf_token=lambda: "t",
+        )
+        self.assertIn('hx-get="/vainitialasses"', rendered)
+
     def test_a_not_codeable_review_without_a_step_one_is_done(self):
         self._mode(masked=True)
         sid = self._coding_case()

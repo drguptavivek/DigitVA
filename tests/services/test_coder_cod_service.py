@@ -59,7 +59,7 @@ _COD = "I24-Other acute ischaemic heart diseases"
 _CERT = {"ICDVersion": "ICD11", "Part1": [{"Conditions": [{"Text": "TB", "Code": "1B10.Z"}]}]}
 _DORIS = {"status": "completed", "result": {"code": "1B10.Z"}}
 _CODEDIT = {"status": "completed", "result": {"issueIds": ""}}
-_ODK_OK = SimpleNamespace(success=True, review_state="hasIssues", error_message=None)
+_ODK_OK = SimpleNamespace(success=True, review_state="hasIssues", error_message=None, skipped=False)
 _KB2C_WARNING = "Plausibility between the age and UCOD (KB2C) should be checked."
 
 
@@ -541,7 +541,7 @@ class TestCoderCodService(BaseTestCase):
 
     def test_not_codeable_reports_an_odk_failure_without_failing(self):
         sid = self._case()
-        failed = SimpleNamespace(success=False, review_state=None, error_message="ODK down")
+        failed = SimpleNamespace(success=False, review_state=None, error_message="ODK down", skipped=False)
         with mock.patch(
             "app.services.coder_cod_service.sync_not_codeable_review_state", return_value=failed
         ):

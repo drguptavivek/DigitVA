@@ -60,6 +60,8 @@ from app.services.duplicate_exclusion import (
     not_confirmed_duplicate_condition,
 )
 from app.services.final_cod_authority_service import (
+    abandon_active_recode_episode,
+    get_active_coder_not_codeable,
     get_active_recode_episode,
     get_authoritative_final_assessment,
     start_recode_episode,
@@ -77,6 +79,7 @@ from app.services.workflow.definition import (
     WORKFLOW_CODER_FINALIZED,
     WORKFLOW_CODER_STEP1_SAVED,
     WORKFLOW_CODING_IN_PROGRESS,
+    WORKFLOW_NOT_CODEABLE_BY_CODER,
     WORKFLOW_READY_FOR_CODING,
     WORKFLOW_REVIEWER_ELIGIBLE,
     WORKFLOW_SMARTVA_PENDING,
@@ -1293,7 +1296,8 @@ def release_own_coding_allocation(user) -> str:
 def start_recode_allocation(user, va_sid: str) -> AllocationResult:
     """Start a recode episode and create an allocation.
 
-    Only the coder whose final COD is authoritative may recode, any number of
+    Only the coder whose final COD is authoritative, or whose own Not Codeable
+    is operative (digitva-p0qar), may recode, any number of
     times within the project's recode window from their first final
     (``recode_limit_error``, ``app/services/recode_window.py``), while
     they still hold coder access to the form and the
@@ -1313,6 +1317,7 @@ def start_recode_allocation(user, va_sid: str) -> AllocationResult:
             current_state = get_submission_workflow_state(va_sid)
             if current_state in (
                 WORKFLOW_CODER_FINALIZED,
+                WORKFLOW_NOT_CODEABLE_BY_CODER,
                 WORKFLOW_READY_FOR_CODING,
             ):
                 mark_recode_started(
@@ -1332,22 +1337,39 @@ def start_recode_allocation(user, va_sid: str) -> AllocationResult:
         raise _excluded_error(va_sid)
 
     current_state = get_submission_workflow_state(va_sid)
-    if current_state != WORKFLOW_CODER_FINALIZED:
+    if current_state == WORKFLOW_NOT_CODEABLE_BY_CODER:
+        # The coder's own Not Codeable is recoded like a final (digitva-p0qar):
+        # it stays operative until a final COD or a new Not Codeable replaces it.
+        if get_active_coder_not_codeable(va_sid, user.user_id) is None:
+            raise AllocationError("You can only re-code VA forms you initially coded.")
+        authoritative_final = None
+    elif current_state != WORKFLOW_CODER_FINALIZED:
         if (
             current_state == WORKFLOW_READY_FOR_CODING
             and is_demo_training_submission(va_sid)
         ):
             raise AllocationError(_demo_recode_reset_message(), 409)
         raise AllocationError("Only coder-finalized submissions can be reopened for recode.")
-
-    authoritative_final = get_authoritative_final_assessment(va_sid)
-    if not authoritative_final:
-        raise AllocationError("Only coder-finalized submissions can be reopened for recode.")
-    if authoritative_final.va_finassess_by != user.user_id:
-        raise AllocationError("You can only re-code VA forms you initially coded.")
+    else:
+        authoritative_final = get_authoritative_final_assessment(va_sid)
+        if not authoritative_final:
+            raise AllocationError("Only coder-finalized submissions can be reopened for recode.")
+        if authoritative_final.va_finassess_by != user.user_id:
+            raise AllocationError("You can only re-code VA forms you initially coded.")
     limit_error = recode_limit_error(user, va_sid)
     if limit_error:
         raise AllocationError(limit_error)
+    if authoritative_final is None:
+        # A recode of the coder's own Not Codeable opens a fresh episode with
+        # no base final; older data may still hold an open episode on the
+        # case (a recode of a final that ended in Not Codeable before
+        # digitva-p0qar), which would reset to coder_finalized if abandoned.
+        abandon_active_recode_episode(
+            va_sid,
+            by_role="vacoder",
+            by_user_id=user.user_id,
+            audit_action="stale recode episode closed before not codeable recode",
+        )
 
     gen_uuid = uuid.uuid4()
     try:

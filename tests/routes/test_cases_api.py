@@ -396,7 +396,8 @@ class CaseListTests(BaseTestCase):
     def test_no_informant_data_in_any_row(self):
         for who in (self.ian, self.dana, self.sam):
             for row in self._ids(who).values():
-                for key in row:
+                # The phone alias (digitva-awv5d) labels the case, not the informant.
+                for key in set(row) - {"phone_alias"}:
                     self.assertNotIn("informant", key)
                     self.assertNotIn("phone", key)
                     self.assertNotIn("address", key)
@@ -1310,8 +1311,9 @@ class CaseListTests(BaseTestCase):
         self.assertEqual(self.client.get(f"{API}?unregistered=maybe").status_code, 400)
 
     def test_first_page_statement_count_with_unregistered_is_pinned(self):
-        """The flag adds exactly one statement to a first page holding register
-        rows (the second count; 13 with ``test_first_page_statement_count_is_pinned``'s
+        """The flag adds exactly two statements to a first page holding register
+        rows (the second count, and the case numbers of the submissions without
+        a case, digitva-awv5d; 14 with ``test_first_page_statement_count_is_pinned``'s
         12), none per row, and none to a cursor page."""
         self._unregistered(unit=self.sca)
         self._login(str(self.admin.user_id))
@@ -1324,8 +1326,8 @@ class CaseListTests(BaseTestCase):
             return run
 
         plain = self._statements(request("?preset=deaths&limit=50"))
-        self.assertEqual(self._statements(request("?preset=deaths&unregistered=1&limit=50")), plain + 1)
-        self.assertLessEqual(self._statements(request("?preset=deaths&unregistered=1")), 13)
+        self.assertEqual(self._statements(request("?preset=deaths&unregistered=1&limit=50")), plain + 2)
+        self.assertLessEqual(self._statements(request("?preset=deaths&unregistered=1")), 14)
         # A page of unregistered rows only reads no registration numbers.
         self.assertLessEqual(self._statements(request("?preset=deaths&unregistered=1&limit=1")), plain + 1)
         cursor = self._get(self.admin, "?preset=deaths&unregistered=1&limit=1")["next_cursor"]

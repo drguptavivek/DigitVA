@@ -214,7 +214,9 @@ class CodeNowApiTests(SelfCodingFixture, BaseTestCase):
         self._own_case("csc-own")
         response = self._post(self.submitter, "csc-own")
         self.assertEqual(response.status_code, 201, response.get_json())
-        self.assertEqual(response.get_json(), {"va_sid": "csc-own", "actiontype": "vapickcoding"})
+        # case_number, interview_seq, phone_alias: additive (digitva-awv5d), null until numbered.
+        self.assertEqual(response.get_json(), {"va_sid": "csc-own", "actiontype": "vapickcoding",
+                                               "case_number": None, "interview_seq": None, "phone_alias": None})
         self.assertEqual(self._post(self.submitter, "csc-own").status_code, 200)
 
     def test_errors_carry_a_code_and_not_ready_the_state(self):

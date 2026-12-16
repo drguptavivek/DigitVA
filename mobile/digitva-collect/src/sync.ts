@@ -36,7 +36,8 @@ import { clockOffsetField } from "./phoneClock";
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import { createWhoVa2022Instrument } from "@drguptavivek/who-2022-va";
 import { ApiError, INTAKE_API, isSmartVaTarget, parseAccessSummary, type AccessSummary, type SmartVaTarget } from "./api";
-import { authedRawRequest, authedRequest, loadAccounts, rememberTrainingProject, sendQueuedProfileDeletions, SessionRevokedError, SignInRequiredError } from "./auth";
+import { formatCaseNumber } from "./caseNumbers";
+import { authedRawRequest, authedRequest, loadAccounts, rememberDeviceCode, rememberTrainingProject, sendQueuedProfileDeletions, SessionRevokedError, SignInRequiredError } from "./auth";
 import { withTrainingCollection } from "./training";
 import { identifierFieldErrors, type IdentifierType } from "./identifiers";
 import {
@@ -119,6 +120,7 @@ export interface SyncResult {
   sent: number;
   failed: number;
   remaining: number;
+  /** Superseded and server-kept interviews by their shown number (`POD001-000697/2`), for the notices only. */
   supersededUniqueIds: string[];
   serverKeptUploads?: { uniqueId: string; locked: boolean }[];
   canCodeNowUniqueIds?: string[];
@@ -249,6 +251,19 @@ function acknowledgedCase(body: unknown): { deathId: string; state: string } {
 }
 
 /** Validate an upload's case envelope, allowing nullable fields only for an unbound direct interview. */
+/** The acknowledged interview's shown number from an upload ack, reading `interview_seq` and `phone_alias` only when well-formed. */
+function acknowledgedNumber(body: unknown, uniqueId: string): string {
+  const ack = body as { interview_seq?: unknown; case?: { interview_seq?: unknown; phone_alias?: unknown } };
+  const seq = [ack.interview_seq, ack.case?.interview_seq].find((value) => Number.isInteger(value));
+  const alias = typeof ack.case?.phone_alias === "string" ? ack.case.phone_alias : null;
+  return formatCaseNumber(uniqueId, { interviewSeq: seq as number | undefined, phoneAlias: alias });
+}
+
+/** `{ phone_case_seq }` for a stored counter, else nothing (older rows and standalone sandboxes have none). */
+function phoneCaseSeqField(seq: number | null | undefined): { phone_case_seq?: number } {
+  return typeof seq === "number" && Number.isInteger(seq) && seq >= 1 ? { phone_case_seq: seq } : {};
+}
+
 function acknowledgedUploadCase(body: unknown, expectedDeathId: string | null): void {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid_case_ack");
   const acknowledged = (body as { case?: unknown }).case;
@@ -481,7 +496,7 @@ export async function uploadQueuedWork(
         const profile = refusalAnswers(registrationFields);
         const { body } = await authedRequest<{ client_draft_id?: unknown }>(userId, `${INTAKE_API}/refusals`, {
           method: "POST", projectId: reg.project_id, body: { client_draft_id: reg.client_death_id, project_id: reg.project_id, site_id: reg.site_id,
-            ...(reg.org_unit_id ? { org_unit_id: reg.org_unit_id } : {}), ...profile, consent: consent.envelope },
+            ...(reg.org_unit_id ? { org_unit_id: reg.org_unit_id } : {}), ...profile, consent: consent.envelope, ...phoneCaseSeqField(reg.phone_case_seq) },
         });
         if (body?.client_draft_id !== reg.client_death_id) throw new Error("invalid_refusal_receipt");
         await runInTransaction(db, async (tx) => {
@@ -512,7 +527,8 @@ export async function uploadQueuedWork(
           site_id: reg.site_id,
           ...(reg.org_unit_id ? { org_unit_id: reg.org_unit_id } : {}),
           ...fields,
-          ...(consent ? { consent: consent.envelope } : {})
+          ...(consent ? { consent: consent.envelope } : {}),
+          ...phoneCaseSeqField(reg.phone_case_seq)
         }
       });
       if (!isCaseDetail(body?.case) || body.case.project_id !== reg.project_id) throw new Error("invalid_case_detail");
@@ -687,6 +703,8 @@ export async function uploadQueuedWork(
           site_id: target.site_id,
           ...(target.org_unit_id ? { org_unit_id: target.org_unit_id } : {}),
           ...(item.death_id ? { death_id: item.death_id } : {}),
+          // A case started on this phone (no server case, no registration) sends the counter it took; a resend the same.
+          ...(!standalone && !item.death_id && !item.client_death_id ? phoneCaseSeqField(item.phone_case_seq) : {}),
           draft: { ...sentDraft, deviceClockAt: localDateTimeWithOffset(), ...clockOffsetField() },
           answers_json: answersJson,
           answers_sha256: answersHash,
@@ -780,11 +798,13 @@ export async function uploadQueuedWork(
       }
       if (body.superseded || body.kept === "server") {
         if (typeof body.case?.unique_id !== "string" || !body.case.unique_id.trim()) throw new Error("invalid_case_ack");
+        // The notice names the interview as every screen does (`POD001-000697/2 [K4821-003]`); the extra fields are optional.
+        const shown = acknowledgedNumber(responseBody, body.case.unique_id);
         if (body.superseded) {
-          supersededUniqueIds.push(body.case.unique_id);
-          onSuperseded?.(body.case.unique_id);
+          supersededUniqueIds.push(shown);
+          onSuperseded?.(shown);
         } else {
-          const notice = { uniqueId: body.case.unique_id, locked: body.locked };
+          const notice = { uniqueId: shown, locked: body.locked };
           serverKeptUploads.push(notice);
           onServerKept?.(notice);
         }
@@ -921,7 +941,7 @@ export async function syncInterviewer(
   const definitionRefresh = await refreshAuthorizedProjectDefinitions(userId, db, referenceData);
 
   const remaining = await countDrafts(db);
-  await authedRequest(userId, `${INTAKE_API}/outstanding`, {
+  const outstanding = await authedRequest<{ device_code?: unknown } | undefined>(userId, `${INTAKE_API}/outstanding`, {
     method: "POST",
     body: {
       count: remaining,
@@ -930,6 +950,8 @@ export async function syncInterviewer(
       client_death_ids: (await listRegistrations(db)).map((reg) => reg.client_death_id)
     }
   });
+  // The enrolment's phone code (docs/policy/case-numbers.md): a phone enrolled before codes learns it here. Never fails the sync.
+  await rememberDeviceCode(userId, outstanding.body?.device_code).catch(() => undefined);
   await refreshCases(userId, db, referenceData);
   return {
     sent,

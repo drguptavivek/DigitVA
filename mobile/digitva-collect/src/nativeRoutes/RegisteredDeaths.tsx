@@ -221,13 +221,13 @@ export default function RegisteredDeaths({
       {visibleDeaths.map((death) => {
         const area = death.unit_name ?? death.org_unit_name ?? undefined;
         const badge = deathStateBadge(death.status ?? death.state ?? "");
-        const caseId = caseNumberLabel(death.unique_id);
+        const caseId = caseNumberLabel(death.unique_id, death);
         const yearOnly = (death as { date_of_death_year_only?: unknown }).date_of_death_year_only === true;
         return (
           <CaseCard
             key={death.death_id}
             idBelowTitle
-            title={death.deceased_name ?? death.unique_id}
+            title={death.deceased_name ?? caseId}
             caseId={caseId}
             ageYears={death.age_years}
             sex={death.deceased_sex}
@@ -236,7 +236,7 @@ export default function RegisteredDeaths({
             latitude={death.latitude}
             longitude={death.longitude}
             badges={[badge]}
-            copyText={caseSupportText({ caseId: death.unique_id, projectId: death.project_id, unit: area, ageYears: death.age_years, sex: death.deceased_sex, status: badge.label })}
+            copyText={caseSupportText({ caseId, projectId: death.project_id, unit: area, ageYears: death.age_years, sex: death.deceased_sex, status: badge.label })}
             copyLabel={t("queueCopyDetails", { case: caseId })}
             onCall={rowPhone(death) || death.has_informant_phone || death.has_informant_phone_2 ? () => void callDeath(death) : undefined}
             callBusy={callingId === death.death_id}

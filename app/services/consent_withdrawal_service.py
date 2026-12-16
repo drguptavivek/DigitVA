@@ -19,6 +19,7 @@ import sqlalchemy as sa
 from app import db
 from app.models import VaConsentWithdrawal, VaDeathRegister, VaProjectMaster, VaUsers
 from app.models.va_consent import WITHDRAWAL_CHANNELS
+from app.services import case_number_lookup
 from app.services import case_transition_service as case_svc
 from app.services import training_scope
 from app.services.authz import supervision
@@ -205,11 +206,14 @@ def list_withdrawals(*, project_id: str | None = None, include_undone: bool = Fa
         query = query.where(sa.tuple_(VaConsentWithdrawal.recorded_at, VaConsentWithdrawal.withdrawal_id)
                             < sa.tuple_(when, last_id))
     found = db.session.execute(query).all()
+    # Additive (docs/policy/case-numbers.md): case_number, interview_seq, phone_alias.
+    case_fields = case_number_lookup.death_case_fields(w.death_id for w, *_ in found[:limit])
     rows = [
         {
             "withdrawal_id": str(w.withdrawal_id),
             "death_id": str(w.death_id),
             "unique_id": unique_id,
+            **case_fields[w.death_id],
             "project_id": pid,
             "project_name": project_name,
             "requested_on": w.requested_on.isoformat(),

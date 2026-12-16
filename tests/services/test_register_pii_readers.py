@@ -4,6 +4,7 @@ Each reader is run on a plaintext row and again on the same row after
 ``seal_register_pii`` (plaintext columns NULL); the outputs must match. Fixtures
 (project WIT01, interviewer) come from the web intake service tests.
 """
+import itertools
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from unittest import mock
@@ -27,10 +28,15 @@ PII = {
 }
 
 
+_ROW_NUMBERS = itertools.count(1)
+
 class RegisterReadersTests(intake_tests.WebIntakeServiceTests):
-    def _row(self, n: int = 1, **over) -> VaDeathRegister:
+    def _row(self, n: int | None = None, **over) -> VaDeathRegister:
         values = {
-            "project_id": self.PROJECT_ID, "site_id": self.SITE_ID, "death_number": 700 + n,
+            "project_id": self.PROJECT_ID, "site_id": self.SITE_ID,
+            # Each row its own per-project number (unique (project_id, death_number));
+            # a default row takes a negative one no sequence ever draws.
+            "death_number": 700 + n if n is not None else -next(_ROW_NUMBERS),
             "unique_id": f"RRD-{uuid.uuid4().hex[:10]}", "deceased_sex": "female", "age_years": 62,
             "date_of_death": date.today() - timedelta(days=3), "status": "registered", "source": "register",
             "registered_by": self.interviewer.user_id, **PII, "captured_at": datetime.now(UTC),
@@ -125,7 +131,7 @@ class RegisterReadersTests(intake_tests.WebIntakeServiceTests):
         def drafts_for(count):
             drafts = []
             for n in range(count):
-                death = self._row(n + 1)
+                death = self._row()
                 accessor.seal_register_pii(death)
                 drafts.append(intake_svc.start_draft(
                     self.interviewer, project_id=self.PROJECT_ID, site_id=self.SITE_ID, death_id=death.death_id))
@@ -195,7 +201,7 @@ class RegisterReadersTests(intake_tests.WebIntakeServiceTests):
     def test_worklist_page_opens_once_a_row_for_any_page_size(self):
         def page(count):
             for n in range(count):
-                accessor.seal_register_pii(self._row(100 + n, registered_by=self.interviewer.user_id))
+                accessor.seal_register_pii(self._row(registered_by=self.interviewer.user_id))
             # The duplicate check opens names of its own (test_register_duplicates).
             with mock.patch.object(intake_svc.register_duplicate_service, "possible_duplicate_rows", return_value=[]), \
                     mock.patch.object(pc, "open_record", wraps=pc.open_record) as spy:

@@ -567,7 +567,9 @@ class ReviewingApiPhase3bTests(BaseTestCase):
              "va_data_collector", "va_deceased_age", "va_deceased_gender", "va_narration_language",
              # The queue card's keys: additive (queue_card_service, 2026-11-27).
              "unit_name", "site_name", "project_nickname", "va_deceased_age_normalized_days",
-             "date_of_death", "first_coded_at", "last_coded_at", "recoded"},
+             "date_of_death", "first_coded_at", "last_coded_at", "recoded",
+             # Additive (digitva-awv5d): the case number.
+             "case_number", "interview_seq", "phone_alias"},
         )
         self.assertEqual(row["va_narration_language"], "English")
         self.assertEqual(row["project_id"], self.BASE_PROJECT_ID)

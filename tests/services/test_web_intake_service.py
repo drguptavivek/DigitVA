@@ -245,8 +245,8 @@ class WebIntakeServiceTests(BaseTestCase):
         first = self._register_death()
         second = self._register_death(deceased_name="Ram Kumar", deceased_sex="male")
 
-        self.assertTrue(first.unique_id.startswith(f"{self.SITE_ID}-"))
-        self.assertEqual(first.unique_id, f"{self.SITE_ID}-{first.death_number:06d}")
+        self.assertRegex(first.unique_id, rf"^{self.PROJECT_ID}-[0-9]{{6,}}$")
+        self.assertEqual(first.unique_id, f"{self.PROJECT_ID}-{first.death_number:06d}")
         self.assertNotEqual(first.unique_id, second.unique_id)
         self.assertGreater(second.death_number, first.death_number)
         self.assertEqual(first.status, "registered")
@@ -437,7 +437,7 @@ class WebIntakeServiceTests(BaseTestCase):
         self.assertEqual((case.source, case.status), ("direct", "draft_identity"))
         self.assertEqual(case.unique_id, draft.unique_id)
         self.assertEqual(draft.status, "draft")
-        self.assertTrue(draft.unique_id.startswith(f"{self.SITE_ID}-"))
+        self.assertRegex(draft.unique_id, rf"^{self.PROJECT_ID}-[0-9]{{6,}}$")
 
         # A second draft reuses the same web form row.
         again = intake_svc.start_draft(

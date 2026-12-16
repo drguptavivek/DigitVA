@@ -366,5 +366,6 @@
       timezone: {{ (current_user.timezone or '')|tojson }}
     };
   </script>
+  <script src="{{ url_for('static', filename='js/case_number.js') }}?v={{ config.STATIC_ASSET_VERSION|urlencode }}"></script>
   <script src="{{ url_for('static', filename='js/va_code_dashboard.js') }}?v={{ config.STATIC_ASSET_VERSION|urlencode }}"></script>
 {% endblock %}

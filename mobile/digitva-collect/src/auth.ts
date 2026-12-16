@@ -64,6 +64,16 @@ export interface Device {
   server: string;
   project_id: string;
   project_name: string;
+  /** The phone code of this enrolment (`K4821`, docs/policy/case-numbers.md); absent until the server sends one. */
+  device_code?: string;
+}
+
+/**
+ * A phone code as the server sends it (today one letter and 4 digits; the server owns the format, so any short
+ * letters-and-digits token is kept), or undefined for anything else: a missing field means "not yet".
+ */
+export function parseDeviceCode(value: unknown): string | undefined {
+  return typeof value === "string" && /^[A-Za-z0-9]{1,8}$/.test(value.trim()) ? value.trim() : undefined;
 }
 
 /** Display name only: the home screen never shows anything else about an account. */
@@ -485,6 +495,8 @@ interface EnrolReply {
   device_id: string;
   device_secret: string;
   project: { project_id: string; name: string };
+  /** The enrolment's phone code (additive; absent from older servers). */
+  device_code?: unknown;
   /** Password and sign-in QR replies: every eligible home (newer servers only). */
   projects?: unknown;
 }
@@ -523,6 +535,8 @@ async function storeEnrolment(slot: Slot, server: string, body: EnrolReply): Pro
     project_id: body.project.project_id,
     project_name: body.project.name,
   };
+  const deviceCode = parseDeviceCode(body.device_code);
+  if (deviceCode) device.device_code = deviceCode;
   await SecureStore.setItemAsync(slotKey(slot, DEVICE_SECRET_KEY), body.device_secret, OPTIONS);
   await writeJson(slotKey(slot, DEVICE_KEY), device);
   await setActiveSlot(slot);
@@ -788,6 +802,21 @@ export function takePickedHomeProject(userId: string): string | undefined {
   const projectId = pickedHomeProjects.get(userId);
   pickedHomeProjects.delete(userId);
   return projectId;
+}
+
+/**
+ * Keep the phone code a sync reply carried (`POST /intake/outstanding`) on the enrolment `userId` is using, when it
+ * differs from the stored one. Anything unusable, or a slot switched meanwhile, changes nothing.
+ */
+export async function rememberDeviceCode(userId: string, value: unknown): Promise<void> {
+  const code = parseDeviceCode(value);
+  if (!code) return;
+  await serializeAccountStorage(async () => {
+    const { slot, device } = await deviceFor(userId);
+    if (device.device_code === code) return;
+    await writeJson(slotKey(slot, DEVICE_KEY), { ...device, device_code: code });
+    for (const listener of accountListeners) listener();
+  });
 }
 
 /** POST /auth/devices/current/project: make the picked project this phone's home on the server, then hand it to the worklist. */

@@ -1694,20 +1694,32 @@ describe("queue counts, pager, tiles and cards (owner 2026-11-27)", () => {
     const card = cardOf(coding.renderer);
     expect(texts(card)).toEqual([
       "Esha Testcase", "English", "Interviewed",
-      "Case 000020", "· PHC Rampur", "· Nick One",
+      "PHC01-000020", "· PHC Rampur", "· Nick One",
       "Died: 30-Sep-2026", "· Interviewed: 01-Oct-2026",
       "12 d", "Female", "Interviewer: S. Devi",
       "Code case",
     ]);
     // The copy icon is on every card, Available included (owner 2026-11-27), for sending the case to support.
-    expect(button(card, "Copy details of Case 000020")).toBeDefined();
+    expect(button(card, "Copy details of PHC01-000020")).toBeDefined();
+    await unmount(coding.renderer);
+  });
+
+  test("the title is the server's case number with /n and the phone alias when sent (docs/policy/case-numbers.md)", async () => {
+    const coding = await render("coding", makeApi({
+      getCodingAvailable: jest.fn().mockResolvedValue({ forms: [
+        { ...cardRow, va_sid: "s-new", va_uniqueid_masked: "DH01-000697_055434341", case_number: "POD001-000697", interview_seq: 2, phone_alias: "K4821-003" },
+        { ...cardRow, va_sid: "s-first", va_uniqueid_masked: "DH01-000698_055434342", case_number: "POD001-000698", interview_seq: 1, phone_alias: null },
+      ], count: 2, limit: 50, offset: 0, has_more: false }),
+    }));
+    expect(texts(cardOf(coding.renderer, 0))[0]).toBe("POD001-000697/2 [K4821-003]");
+    expect(texts(cardOf(coding.renderer, 1))[0]).toBe("POD001-000698");
     await unmount(coding.renderer);
   });
 
   test("an unnamed card: the id is the title and the place line has no id; a picked project drops the nickname", async () => {
     const api = makeApi({ getCodingAvailable: jest.fn().mockResolvedValue({ forms: [cardRow], count: 1, limit: 50, offset: 0, has_more: false }) });
     const { renderer } = await render("coding", api);
-    expect(texts(cardOf(renderer)).slice(0, 5)).toEqual(["Case 000020", "English", "Interviewed", "PHC Rampur", "· Nick One"]);
+    expect(texts(cardOf(renderer)).slice(0, 5)).toEqual(["PHC01-000020", "English", "Interviewed", "PHC Rampur", "· Nick One"]);
     await pickProject(renderer, "Project One");
     await settle();
     expect(testIdText(cardOf(renderer), `queue-case-place-${cardRow.va_sid}`)).toEqual(["PHC Rampur"]);

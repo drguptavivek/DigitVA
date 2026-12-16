@@ -160,6 +160,9 @@ _CONSENT_ENVELOPE_ONLY = ("record_type", "project_id", "actor_user_id", "acting_
 _CONSENT_BODY = frozenset(consent_service.CONSENT_KEYS - {"client_id", "recorded_at"}) | {"death_ref"}
 _TYPE_KEYS = {
     "death_registration": frozenset({"site_id", "org_unit_id", "identifiers", "consent_client_id",
+                                     # Accepted and ignored (owner 2026-12-16): station-entered cases
+                                     # get no phone alias (case-numbers.md).
+                                     "phone_device_code", "phone_case_seq",
                                      *intake.REGISTER_FIELDS}),
     "consent": _CONSENT_BODY,
     "death_correction": frozenset({"death_ref", "reason", "if_updated_at", "base_client_id", "changes"}),

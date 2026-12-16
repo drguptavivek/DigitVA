@@ -1457,7 +1457,8 @@ class DeviceApiTests(BaseTestCase):
         body = late.get_json()
         self.assertTrue(body["superseded"])
         self.assertIsNone(body["va_sid"])
-        self.assertEqual(body["case"], {"death_id": death_id, "unique_id": won["case"]["unique_id"], "status": "submitted"})
+        self.assertEqual(body["case"], {"death_id": death_id, "unique_id": won["case"]["unique_id"], "status": "submitted",
+                                        "phone_alias": None})
         self.assertEqual(db.session.scalar(sa.select(sa.func.count()).select_from(VaSubmissions)), submissions_before)
         copy = db.session.scalar(sa.select(VaWebIntakeDraft).where(
             VaWebIntakeDraft.user_id == self.interviewer.user_id, VaWebIntakeDraft.death_id == uuid.UUID(death_id)))
@@ -1719,7 +1720,7 @@ class DeviceApiTests(BaseTestCase):
         response = self.client.post(f"{INTAKE}/outstanding", json={
             "count": 0, "unique_ids": [], "client_draft_ids": [], "client_death_ids": [pending.upper()],
         }, headers=self._bearer(tokens))
-        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.status_code, 200)
         row = db.session.scalar(sa.select(AuthDeviceSession).where(
             AuthDeviceSession.user_id == self.interviewer.user_id))
         self.assertEqual(row.outstanding_client_death_ids, [pending])
@@ -2570,7 +2571,7 @@ class DeviceApiTests(BaseTestCase):
         _device, tokens = self._session()
         response = self.client.post(f"{INTAKE}/outstanding", json={"count": 2, "unique_ids": ["DV01-2", "DV01-1"]},
                                     headers=self._bearer(tokens))
-        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.status_code, 200)
         row = db.session.scalar(sa.select(AuthDeviceSession).where(
             AuthDeviceSession.user_id == self.interviewer.user_id))
         self.assertEqual((row.outstanding_count, row.outstanding_unique_ids), (2, ["DV01-1", "DV01-2"]))
@@ -2589,7 +2590,7 @@ class DeviceApiTests(BaseTestCase):
         response = self.client.post(f"{INTAKE}/outstanding", json={
             "count": 2, "unique_ids": [], "client_draft_ids": [str(b).upper(), str(a)],
         }, headers=self._bearer(tokens))
-        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.status_code, 200)
         row = db.session.scalar(sa.select(AuthDeviceSession).where(
             AuthDeviceSession.user_id == self.interviewer.user_id))
         self.assertEqual(row.outstanding_client_draft_ids, sorted([str(a), str(b)]))
@@ -2778,3 +2779,345 @@ class DeviceApiTests(BaseTestCase):
         db.session.expire_all()
         self.assertEqual(len(self._live(device, self.interviewer)), 1)
         self.assertEqual(self._deletion_events(self.interviewer), [])
+
+    # ── case numbers (docs/policy/case-numbers.md, digitva-awv5d) ──────────
+
+    def _case_number_shape(self, value, project_id=None):
+        self.assertRegex(value, rf"^{project_id or self.PROJECT_ID}-[0-9]{{6,}}$")
+
+    def test_case_number_enrolment_and_outstanding_carry_the_device_code(self):
+        device = self._enrol()
+        self.assertRegex(device["device_code"], r"^[A-HJKMNP-RT-Z][0-9]{4}$")
+        row = db.session.get(AuthDevice, uuid.UUID(device["device_id"]))
+        self.assertEqual(row.device_code, device["device_code"])
+        other = self._enrol()
+        self.assertNotEqual(other["device_code"], device["device_code"])
+        _device, tokens = self._session(device)
+        reply = self.client.post(f"{INTAKE}/outstanding", json={"count": 0}, headers=self._bearer(tokens))
+        self.assertEqual((reply.status_code, reply.get_json()), (200, {"device_code": device["device_code"]}))
+
+    def test_case_number_offline_registration_resend_keeps_number_and_alias(self):
+        device, tokens = self._session()
+        client_death_id = uuid.uuid4()
+        # The phone claims another code; only its counter is used.
+        created = self._register(tokens, client_death_id, phone_case_seq=3, device_code="Z9999")
+        self.assertEqual(created.status_code, 201, created.get_json())
+        case = created.get_json()["case"]
+        self._case_number_shape(case["unique_id"])
+        self.assertEqual(case["phone_alias"], f"{device['device_code']}-003")
+        death = db.session.get(VaDeathRegister, uuid.UUID(case["death_id"]))
+        self.assertEqual(death.unique_id, f"{self.PROJECT_ID}-{death.death_number:06d}")
+
+        # The reply was lost; the phone sends the same registration again.
+        again = self._register(tokens, client_death_id, phone_case_seq=3)
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual((again.get_json()["case"]["unique_id"], again.get_json()["case"]["phone_alias"]),
+                         (case["unique_id"], case["phone_alias"]))
+        self.assertEqual(db.session.scalar(sa.select(sa.func.count()).select_from(VaDeathRegister).where(
+            VaDeathRegister.client_death_id == client_death_id)), 1)
+        listed = {c["death_id"]: c for c in self._cases(tokens).get_json()["cases"]}
+        self.assertEqual(listed[case["death_id"]]["phone_alias"], case["phone_alias"])
+
+    def test_case_number_taken_phone_alias_keeps_the_case_without_it(self):
+        device, tokens = self._session()
+        first = self._register(tokens, phone_case_seq=7)
+        self.assertEqual(first.get_json()["case"]["phone_alias"], f"{device['device_code']}-007")
+        # A phone that repeats its counter: the case is stored, without an alias.
+        second = self._register(tokens, phone_case_seq=7)
+        self.assertEqual(second.status_code, 201, second.get_json())
+        self.assertIsNone(second.get_json()["case"]["phone_alias"])
+        self._case_number_shape(second.get_json()["case"]["unique_id"])
+        # Without a counter, no alias either.
+        self.assertIsNone(self._register(tokens).get_json()["case"]["phone_alias"])
+
+    def test_case_number_refusal_resend_keeps_number_and_alias(self):
+        device, tokens = self._session()
+        body = {"project_id": self.PROJECT_ID, "site_id": self.SITE_ID, "client_draft_id": str(uuid.uuid4()),
+                "refusal_age_group": "65_plus", "refusal_sex": "female", "who_consent": "no",
+                "phone_case_seq": 21}
+        first = self.client.post(f"{INTAKE}/refusals", json=body, headers=self._bearer(tokens))
+        self.assertEqual(first.status_code, 201, first.get_json())
+
+        def case():
+            db.session.expire_all()
+            draft = db.session.scalar(sa.select(VaWebIntakeDraft).where(
+                VaWebIntakeDraft.client_draft_id == uuid.UUID(body["client_draft_id"])))
+            death = db.session.get(VaDeathRegister, draft.death_id)
+            return death.death_id, death.unique_id, death.phone_alias
+
+        created = case()
+        self._case_number_shape(created[1])
+        self.assertEqual(created[2], f"{device['device_code']}-021")
+        # The reply was lost; the phone sends the same refusal again.
+        again = self.client.post(f"{INTAKE}/refusals", json=body, headers=self._bearer(tokens))
+        self.assertEqual(again.status_code, 200, again.get_json())
+        self.assertEqual(case(), created)
+        self.assertEqual(db.session.scalar(sa.select(sa.func.count()).select_from(VaWebIntakeDraft).where(
+            VaWebIntakeDraft.client_draft_id == uuid.UUID(body["client_draft_id"]))), 1)
+
+    def test_case_number_direct_upload_numbers_case_and_interview_once(self):
+        device, tokens = self._session()
+        client_draft_id = uuid.uuid4()
+        first = self._upload(tokens, client_draft_id, phone_case_seq=12)
+        self.assertEqual(first.status_code, 201, first.get_json())
+        body = first.get_json()
+        self._case_number_shape(body["case"]["unique_id"])
+        self.assertEqual(body["case"]["phone_alias"], f"{device['device_code']}-012")
+        self.assertEqual(body["interview_seq"], 1)
+        submission = db.session.get(VaSubmissions, body["va_sid"])
+        self.assertEqual((submission.case_number, submission.interview_seq), (body["case"]["unique_id"], 1))
+
+        again = self._upload(tokens, client_draft_id, phone_case_seq=99)
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual((again.get_json()["case"]["unique_id"], again.get_json()["case"]["phone_alias"],
+                          again.get_json()["interview_seq"]),
+                         (body["case"]["unique_id"], body["case"]["phone_alias"], 1))
+        detail = self._detail(tokens, body["case"]["death_id"]).get_json()["case"]
+        self.assertEqual((detail["phone_alias"], detail["interview_seq"]), (body["case"]["phone_alias"], 1))
+        # The draft carries them too (Collect's case strip reads the draft).
+        draft = intake_svc.find_device_upload(self.interviewer, client_draft_id)
+        expected = {"case_number": body["case"]["unique_id"], "interview_seq": 1,
+                    "phone_alias": body["case"]["phone_alias"]}
+        for serialized in (intake_svc.serialize_draft(draft), intake_svc.serialize_drafts([draft])[0]):
+            self.assertEqual({k: serialized[k] for k in expected}, expected)
+
+    def test_case_number_interview_seq_follows_order_of_receipt(self):
+        from app.services import case_number_service
+
+        _device, tokens = self._session()
+        sids = [self._upload(tokens).get_json()["va_sid"] for _ in range(2)]
+        subs = [db.session.get(VaSubmissions, sid) for sid in sids]
+        self.assertTrue(all(s.case_number for s in subs))
+        for s in subs:
+            s.case_number = s.interview_seq = None
+        db.session.flush()
+        for s in subs:
+            case_number_service.number_submission(s, self.PROJECT_ID, "DEV01-999999")
+        self.assertEqual([(s.case_number, s.interview_seq) for s in subs],
+                         [("DEV01-999999", 1), ("DEV01-999999", 2)])
+        # Numbered already: a revision keeps its number.
+        case_number_service.number_submission(subs[0], self.PROJECT_ID, "DEV01-000001")
+        self.assertEqual((subs[0].case_number, subs[0].interview_seq), ("DEV01-999999", 1))
+
+    def test_case_number_interview_seq_retries_when_another_interview_takes_the_place(self):
+        from app.services import case_number_service
+
+        _device, tokens = self._session()
+        sids = [self._upload(tokens).get_json()["va_sid"] for _ in range(2)]
+        subs = [db.session.get(VaSubmissions, sid) for sid in sids]
+        for s in subs:
+            s.case_number = s.interview_seq = None
+        db.session.flush()
+        case_number_service.number_submission(subs[0], self.PROJECT_ID, "DEV01-999998")
+        self.assertEqual((subs[0].case_number, subs[0].interview_seq), ("DEV01-999998", 1))
+        # A concurrent writer took /1 after this one read the place: the first
+        # read is stale, the unique constraint refuses it and the retry reads again.
+        real_scalar = db.session.scalar
+        reads = []
+
+        def stale_then_real(*args, **kwargs):
+            reads.append(1)
+            return 1 if len(reads) == 1 else real_scalar(*args, **kwargs)
+
+        with mock.patch.object(db.session, "scalar", side_effect=stale_then_real):
+            case_number_service.number_submission(subs[1], self.PROJECT_ID, "DEV01-999998")
+        self.assertEqual(len(reads), 2)
+        db.session.expire_all()
+        self.assertEqual([(db.session.get(VaSubmissions, sid).case_number, db.session.get(VaSubmissions, sid).interview_seq)
+                          for sid in sids], [("DEV01-999998", 1), ("DEV01-999998", 2)])
+
+    def test_case_number_sequences_are_per_project(self):
+        from app.services import case_number_service
+
+        a1, a2 = case_number_service.allocate(self.PROJECT_ID), case_number_service.allocate(self.PROJECT_ID)
+        b1 = case_number_service.allocate(self.OTHER_PROJECT_ID)
+        self.assertEqual(a2[0], a1[0] + 1)
+        self._case_number_shape(a1[1])
+        self._case_number_shape(b1[1], self.OTHER_PROJECT_ID)
+        self.assertEqual(case_number_service.format_case_number("P", 1234567), "P-1234567")
+
+    def test_case_number_sequence_behind_its_data_heals_itself(self):
+        """A partial restore left the sequence below numbers in use (a register
+        row and an interview without one): allocate skips them and moves it up."""
+        from app.models.map_case_number_aliases import case_number_sequence
+        from app.services import case_number_service
+
+        _device, tokens = self._session()
+        death = db.session.get(VaDeathRegister, uuid.UUID(self._register(tokens).get_json()["case"]["death_id"]))
+        sub = db.session.get(VaSubmissions, self._upload(tokens).get_json()["va_sid"])
+        sub.case_number, sub.interview_seq = f"{self.PROJECT_ID}-{death.death_number + 50:06d}", 1
+        db.session.commit()
+        name = case_number_sequence(db.session.connection(), self.PROJECT_ID)
+        db.session.execute(sa.text("SELECT setval(CAST(:n AS regclass), :v)"),
+                           {"n": name, "v": death.death_number - 1})
+        number, label = case_number_service.allocate(self.PROJECT_ID)
+        self.assertGreater(number, death.death_number + 50)
+        self.assertEqual(label, f"{self.PROJECT_ID}-{number:06d}")
+        self.assertFalse(db.session.scalar(sa.select(sa.exists().where(VaSubmissions.case_number == label))))
+        self.assertGreaterEqual(db.session.scalar(sa.text(f"SELECT last_value FROM {name}")), number)
+        self.assertEqual(case_number_service.allocate(self.PROJECT_ID)[0], number + 1)
+
+    def test_case_number_allocate_gives_up_with_a_clear_error(self):
+        from app.services import case_number_service
+
+        # Every draw is taken and raising does not help: bounded, then a clear error.
+        connection = mock.Mock()
+        connection.execute.return_value.scalar_one.side_effect = [1, True] * case_number_service._SEQ_TRIES
+        with mock.patch.object(case_number_service, "ensure_case_number_sequence", return_value='"s"'), \
+                mock.patch.object(case_number_service, "raise_sequence_above_max") as raised:
+            with self.assertRaisesRegex(RuntimeError, "unused case number"):
+                case_number_service.allocate(self.PROJECT_ID, connection)
+        self.assertEqual(raised.call_count, case_number_service._SEQ_TRIES)
+
+    def test_case_number_backfill_dry_run_apply_and_rerun(self):
+        from app.models import MapCaseNumberAlias
+        from app.services import case_number_service
+
+        old_case = self._web_case()
+        old_case.unique_id = f"U1-{old_case.death_number:06d}"
+        draft = intake_svc.start_draft(self.interviewer, project_id=self.PROJECT_ID, site_id=self.SITE_ID,
+                                       death_id=old_case.death_id)
+        draft.unique_id = old_case.unique_id
+        _device, tokens = self._session()
+        linked_sid = self._upload(tokens).get_json()["va_sid"]
+        earlier_sid = self._upload(tokens).get_json()["va_sid"]
+        lone_sid = self._upload(tokens).get_json()["va_sid"]
+        lone = db.session.get(VaSubmissions, lone_sid)
+        masked = lone.va_uniqueid_masked
+        payload_id = lone.active_payload_version_id
+        payload_before = dict(db.session.get(VaSubmissionPayloadVersion, payload_id).payload_data)
+        # Two interviews of the old case from before the numbers, received in
+        # the other order: /1 and /2 follow submission time.
+        for sid, when in ((linked_sid, datetime(2026, 1, 2)), (earlier_sid, datetime(2026, 1, 1))):
+            sub = db.session.get(VaSubmissions, sid)
+            sub.case_number = sub.interview_seq = None
+            sub.va_submission_date = when
+            db.session.execute(sa.update(VaWebIntakeDraft).where(VaWebIntakeDraft.va_sid == sid)
+                               .values(death_id=old_case.death_id))
+        # A submission with no case at all (an older ODK interview).
+        db.session.execute(sa.update(VaWebIntakeDraft).where(VaWebIntakeDraft.va_sid == lone_sid).values(va_sid=None))
+        db.session.execute(sa.update(VaDeathRegister).where(VaDeathRegister.va_sid == lone_sid).values(va_sid=None))
+        lone.case_number = lone.interview_seq = None
+        # Training copies are numbered too (owner, 2026-12-16): move this one
+        # to the training project's form.
+        from app.services.training_demo_service import TRAINING_PROJECT_ID
+
+        if db.session.get(VaProjectMaster, TRAINING_PROJECT_ID) is None:
+            self._make_project(TRAINING_PROJECT_ID, "TR01", datetime.now(UTC))
+        lone.va_form_id = db.session.scalar(sa.select(VaForms.form_id).where(VaForms.project_id == TRAINING_PROJECT_ID))
+        uncoded = db.session.get(AuthDevice, uuid.UUID(_device["device_id"]))
+        uncoded.device_code = None
+        db.session.commit()
+
+        dry = case_number_service.backfill()
+        for key in ("register_renumbered", "drafts_renumbered", "case_submissions_numbered",
+                    "unlinked_submissions_numbered", "devices_coded"):
+            self.assertGreaterEqual(dry[key], 1, key)
+        db.session.expire_all()
+        self.assertEqual(db.session.get(VaDeathRegister, old_case.death_id).unique_id[:3], "U1-")
+        self.assertIsNone(db.session.get(VaSubmissions, lone_sid).case_number)
+
+        case_number_service.backfill(apply=True, batch_size=2)
+        db.session.expire_all()
+        renumbered = db.session.get(VaDeathRegister, old_case.death_id)
+        self.assertEqual(renumbered.unique_id, f"{self.PROJECT_ID}-{renumbered.death_number:06d}")
+        alias = db.session.scalar(sa.select(MapCaseNumberAlias).where(
+            MapCaseNumberAlias.alias == f"U1-{renumbered.death_number:06d}"))
+        self.assertEqual((alias.kind, alias.death_id), ("old_unique_id", old_case.death_id))
+        self.assertEqual(db.session.get(VaWebIntakeDraft, draft.draft_id).unique_id, renumbered.unique_id)
+        self.assertEqual([(db.session.get(VaSubmissions, sid).case_number, db.session.get(VaSubmissions, sid).interview_seq)
+                          for sid in (earlier_sid, linked_sid)],
+                         [(renumbered.unique_id, 1), (renumbered.unique_id, 2)])
+        lone = db.session.get(VaSubmissions, lone_sid)
+        self.assertEqual(lone.interview_seq, 1)
+        self._case_number_shape(lone.case_number, TRAINING_PROJECT_ID)
+        self.assertEqual(lone.va_uniqueid_masked, masked)
+        self.assertEqual(db.session.get(VaSubmissionPayloadVersion, payload_id).payload_data, payload_before)
+        self.assertRegex(db.session.get(AuthDevice, uncoded.device_id).device_code, r"^[A-HJKMNP-RT-Z][0-9]{4}$")
+        # The sequence is above every number now in use.
+        self.assertGreater(case_number_service.allocate(self.PROJECT_ID)[0], renumbered.death_number)
+
+        rerun = case_number_service.backfill(apply=True)
+        self.assertEqual(set(rerun.values()), {0}, rerun)
+
+    def test_case_number_backfill_interrupted_then_resumed_numbers_each_once(self):
+        from app.services import case_number_service
+
+        _device, tokens = self._session()
+        sids = [self._upload(tokens).get_json()["va_sid"] for _ in range(3)]
+        for sid in sids:
+            db.session.execute(sa.update(VaWebIntakeDraft).where(VaWebIntakeDraft.va_sid == sid).values(va_sid=None))
+            db.session.execute(sa.update(VaDeathRegister).where(VaDeathRegister.va_sid == sid).values(va_sid=None))
+            db.session.get(VaSubmissions, sid).case_number = None
+            db.session.get(VaSubmissions, sid).interview_seq = None
+        db.session.commit()
+        self.assertGreaterEqual(case_number_service.backfill()["unlinked_submissions_numbered"], 3)
+
+        real_allocate = case_number_service.allocate
+        calls = []
+
+        def die_on_second(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 2:
+                raise RuntimeError("worker killed")
+            return real_allocate(*args, **kwargs)
+
+        with mock.patch.object(case_number_service, "allocate", side_effect=die_on_second):
+            with self.assertRaises(RuntimeError):
+                case_number_service.backfill(apply=True, batch_size=1, actor="first-run")
+        db.session.rollback()
+        db.session.expire_all()
+        before = {sid: db.session.get(VaSubmissions, sid).case_number for sid in sids}
+        done = {sid: number for sid, number in before.items() if number}
+        self.assertEqual(len(done), 1, before)
+
+        case_number_service.backfill(apply=True, batch_size=1, actor="second-run")
+        db.session.expire_all()
+        after = {sid: (db.session.get(VaSubmissions, sid).case_number, db.session.get(VaSubmissions, sid).interview_seq)
+                 for sid in sids}
+        # The batch committed before the failure keeps its number; the rest get their own.
+        self.assertEqual({sid: after[sid][0] for sid in done}, done)
+        self.assertTrue(all(number and seq == 1 for number, seq in after.values()), after)
+        self.assertEqual(len({number for number, _ in after.values()}), 3)
+        self.assertEqual(set(case_number_service.backfill().values()), {0})
+        # One audit record per applied run, actor and counts only.
+        events = db.session.scalars(sa.select(AuthSecurityEvent).where(
+            AuthSecurityEvent.event_type == "case_numbers_backfill")
+            .order_by(AuthSecurityEvent.occurred_at)).all()
+        self.assertEqual([e.detail["actor"] for e in events][-2:], ["first-run", "second-run"])
+        self.assertEqual(set(events[-1].detail), {"actor", "batch_size", "counts"})
+        self.assertIsNone(events[-1].user_id)
+
+    def test_case_number_backfill_apply_needs_backup_verified(self):
+        runner = self.app.test_cli_runner()
+        refused = runner.invoke(args=["case-numbers", "backfill", "--apply", "--actor", "ops"])
+        self.assertNotEqual(refused.exit_code, 0)
+        self.assertIn("--backup-verified", refused.output)
+        no_actor = runner.invoke(args=["case-numbers", "backfill", "--apply", "--backup-verified"])
+        self.assertNotEqual(no_actor.exit_code, 0)
+        self.assertIn("--actor", no_actor.output)
+        self.assertEqual(db.session.scalar(sa.select(sa.func.count()).select_from(AuthSecurityEvent).where(
+            AuthSecurityEvent.event_type == "case_numbers_backfill")), 0)
+        dry = runner.invoke(args=["case-numbers", "backfill"])
+        self.assertEqual(dry.exit_code, 0, dry.output)
+        self.assertTrue(dry.output.startswith("dry run: register_renumbered="), dry.output)
+        applied = runner.invoke(args=["case-numbers", "backfill", "--apply", "--backup-verified", "--actor", "ops"])
+        self.assertEqual(applied.exit_code, 0, applied.output)
+        self.assertTrue(applied.output.startswith("applied: "), applied.output)
+        db.session.expire_all()
+        event = db.session.scalar(sa.select(AuthSecurityEvent).where(
+            AuthSecurityEvent.event_type == "case_numbers_backfill"))
+        self.assertEqual(event.detail["actor"], "ops")
+
+    def test_case_number_device_code_is_never_reused(self):
+        from app.models.map_case_number_aliases import new_device_code
+
+        taken = db.session.get(AuthDevice, uuid.UUID(self._enrol()["device_id"]))
+        taken.device_code = "K0001"
+        db.session.commit()
+        # A unit code of that shape (made before the refusal) is skipped too.
+        self._org(self.PROJECT_ID, "K0002")
+        with mock.patch("app.models.map_case_number_aliases.secrets") as rand:
+            rand.choice.return_value = "K"
+            rand.randbelow.side_effect = [1, 2, 3]
+            self.assertEqual(new_device_code(db.session.connection()), "K0003")

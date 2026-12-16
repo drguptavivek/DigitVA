@@ -3,7 +3,7 @@ title: Current Data Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 ---
 
 # Current Data Model
@@ -801,6 +801,51 @@ One row per attempt to reach a case's family: `attempt_id`, `death_id` (FK
 (migration `b8d2e5f1a7c3`); the second serves the worklist's "mine" filter,
 the third the area staff view's 30-day attempt counts. Written by `web_intake_service.log_contact_attempt`;
 a state change the attempt causes is also audited in `map_case_transitions`.
+
+### Case numbers (`digitva-awv5d`, migration `b6d2f8a4c1e9`)
+
+Policy: [Case and Interview Numbers](../policy/case-numbers.md). All additive;
+existing rows are renumbered by `flask case-numbers backfill`, not by the
+migration. The migration refuses to run while any (`project_id`,
+`death_number`) pair repeats in `va_death_register`. The downgrade first
+restores the old register and open-draft `unique_id` values from the
+`old_unique_id` aliases. It refuses, dropping nothing, when an old id is
+ambiguous, shared by several cases, or now taken by another case. Only then
+does it drop the objects, the sequences included. That also drops phone aliases
+and training aliases; nothing is lost there, because the training label lives
+on in `va_sid` and the payload.
+
+- `auth_devices.device_code` (varchar(8), nullable, unique
+  `auth_devices_device_code_key`): the phone code, for example `K4821`.
+- `va_death_register.phone_alias` (varchar(32), nullable, unique
+  `va_death_register_phone_alias_key`): the phone's own number,
+  `<device code>-<n>`. A unique constraint
+  `uq_va_death_register_project_death_number` on (`project_id`,
+  `death_number`): `death_number` is now the per-project number.
+- `va_submissions.case_number` (varchar(64), nullable) and
+  `interview_seq` (int, nullable), unique together
+  (`uq_va_submissions_case_number_interview_seq`).
+- `map_case_number_aliases` (model `app/models/map_case_number_aliases.py`):
+  PK `alias_id` (BIGINT identity), `alias` (varchar(64)), unique
+  (`alias`, `death_id`) and unique (`alias`, `va_sid`), so one alias text may
+  name several cases (training-copy aliases point at a `va_sid`). `kind` (CHECK in `old_unique_id`,
+  `moved_project`, `phone`), `death_id` (FK `va_death_register`, indexed) and
+  `va_sid` (FK `va_submissions`, indexed), at least one of the two set
+  (CHECK), `created_at`. Search resolves an old id or phone alias through it.
+- `map_issued_device_codes` (same model file): PK `device_code` (varchar(8)), `issued_at`. Every
+  phone code ever issued, so a code is never issued twice even after its
+  `auth_devices` row is deleted.
+- One PostgreSQL sequence per project, `case_number_seq_<project_id>` (quoted
+  identifier), created for each existing project by the migration (starting
+  above that project's highest `death_number`) and for a new project when it
+  is created.
+- The allocator self-heals: if a drawn number already exists in the project
+  (after a partial restore or a row copy), it moves the sequence above the
+  project's highest number and draws again. A full `pg_dump`/`pg_restore`
+  already carries sequence positions.
+- `flask case-numbers backfill` (`app/commands/case_numbers.py`): dry run
+  by default; `--apply` writes (and needs both `--backup-verified` and `--actor`, and
+  writes an audit record); `--batch-size`. Idempotent and resumable; prints counts only.
 
 ### Device uploads and device sessions
 

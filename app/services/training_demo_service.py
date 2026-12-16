@@ -37,6 +37,7 @@ from flask import current_app
 
 from app import db
 from app.models import (
+    MapCaseNumberAlias,
     MapProjectOdk,
     MapProjectSiteOdk,
     MapTrainingCase,
@@ -68,7 +69,7 @@ from app.models.mas_training import (
     PARTICIPANT_ROLES,
     SESSION_TYPES,
 )
-from app.services import authz, consent_service
+from app.services import authz, case_number_service, consent_service
 from app.services import organization_service as org
 from app.services.org_grant_service import validate_org_unit_grant
 from app.services.organization_service import OrganizationError, _spreadsheet_safe
@@ -778,9 +779,13 @@ def _write_copies(session_row, form, assignments, payloads, causes, slot_units, 
         for key, value in counts.items():
             replacements[key] += value
         fields = build_submission_projection(form, payload)
+        # Own project sequence (owner 2026-12-16); the session id stays as an alias.
+        _, case_number = case_number_service.allocate(TRAINING_PROJECT_ID)
         new_subs.append(
             VaSubmissions(
                 **fields,
+                case_number=case_number,
+                interview_seq=1,
                 org_unit_id=slot_units[slot].org_unit_id,
                 org_unit_resolution="manual",
             )
@@ -799,6 +804,10 @@ def _write_copies(session_row, form, assignments, payloads, causes, slot_units, 
         pairs.setdefault(source.va_form_id, {}).setdefault(source.va_sid, []).append(sid)
     db.session.add_all(new_subs)
     db.session.flush()
+    db.session.add_all(
+        MapCaseNumberAlias(alias=f"{code}-{c.case_number:03d}", kind="old_unique_id", va_sid=sub.va_sid)
+        for sub, c in zip(new_subs, cases, strict=True)
+    )
 
     now = _utcnow()
     versions = []

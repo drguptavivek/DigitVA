@@ -224,7 +224,7 @@ class ApiV1CredentialTests(BaseTestCase):
         report = {"count": 0}
         recorded = self._bearer_only_client().post(
             f"{self.INTAKE}/outstanding", json=report, headers=self._bearer(tokens))
-        self.assertEqual(recorded.status_code, 204)
+        self.assertEqual(recorded.status_code, 200)
         self._login(str(self.interviewer.user_id))
         self.assertEqual(self.client.get(policy).get_json(), bearer.get_json())
         other = self.client.get(f"{self.INTAKE}/projects/NOPE99/prefill-policy")

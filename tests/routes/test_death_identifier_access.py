@@ -949,7 +949,11 @@ class IdentifierAccessTests(IdentifierFixture):
             self.assertIn("updated_at", body)
             for key in contact:
                 self.assertNotIn(key, body, (who.email, key))
-            self.assertNotIn("phone", str(body))
+            # phone_alias is the phone's case label, shown to everyone who sees the
+            # case (owner 2026-12-16): no other key or value may mention a phone.
+            self.assertIn("phone_alias", body)
+            self.assertEqual(body["phone_alias"], case.phone_alias)
+            self.assertNotIn("phone", str({k: v for k, v in body.items() if k != "phone_alias"}))
         pip_resp = self._write(self.pip, case.death_id, crs=_number())
         self.assertEqual(pip_resp.status_code, 200)
         pip_body = pip_resp.get_json()["case"]

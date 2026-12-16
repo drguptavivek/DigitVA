@@ -37,7 +37,7 @@ from app.models import (
     VaSubmissionWorkflow,
     VaSubmissionWorkflowEvent,
 )
-from app.services import attachment_service, doris_context_service
+from app.services import attachment_service, case_number_lookup, doris_context_service
 from app.services.authz import Action, AuthzError, require
 from app.services.case_content_service import (
     get_case_artifacts,
@@ -589,7 +589,9 @@ def renderpartial(va_sid, va_partial):
         )
         response = make_response(render_template(
             template_name,
-            instance_name = va_submission.va_uniqueid_masked,
+            # The case number (docs/policy/case-numbers.md); the masked id until it has one.
+            instance_name = case_number_lookup.case_label(**case_number_lookup.case_fields(va_submission.va_sid))
+            or va_submission.va_uniqueid_masked,
             category_data = va_processedcategorydata,
             category_config = category_config,
             subcategory_labels = subcategory_labels,

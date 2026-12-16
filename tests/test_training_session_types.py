@@ -67,6 +67,74 @@ class SessionTypeTestBase(TrainingDemoTestBase):
             return svc.add_participant(code, user.email, roles, self.admin)
 
 
+class TrainingCopyNumberTests(SessionTypeTestBase):
+    """Copies get a case number from TRN01's own sequence (owner 2026-12-16);
+    the ``<session code>-<nnn>`` id stays and is searchable as an alias."""
+
+    def _assert_numbered(self, code, copies):
+        from app.models import MapCaseNumberAlias
+        from app.services import case_number_lookup
+
+        self.assertTrue(copies)
+        subs = {s.va_sid: s for s in db.session.scalars(
+            sa.select(VaSubmissions).where(VaSubmissions.va_sid.in_([c.va_sid for c in copies])))}
+        numbers = [subs[c.va_sid].case_number for c in copies]
+        self.assertTrue(all(n and n.startswith("TRN01-") for n in numbers))
+        self.assertEqual(len(set(numbers)), len(numbers))
+        self.assertEqual({subs[c.va_sid].interview_seq for c in copies}, {1})
+        first = copies[0]
+        alias = f"{code}-{first.case_number:03d}"
+        self.assertEqual(db.session.scalar(
+            sa.select(MapCaseNumberAlias.va_sid).where(MapCaseNumberAlias.alias == alias)), first.va_sid)
+        found = db.session.scalars(
+            sa.select(VaSubmissions.va_sid).where(case_number_lookup.submission_condition(alias))).all()
+        self.assertEqual(found, [first.va_sid])
+
+    def test_legacy_session_copies_are_numbered_with_an_alias(self):
+        self._assert_numbered("S001", self._cases("S001"))
+
+    def test_backfill_gives_existing_copies_their_session_alias(self):
+        """Copies made before case numbers: the backfill numbers them and adds
+        the ``<session>-<nnn>`` alias (review S3), equal to their own unique_id."""
+        from app.models import MapCaseNumberAlias
+        from app.services import case_number_lookup, case_number_service
+
+        copies = self._cases("S001")
+        third = next(c for c in copies if c.case_number == 3)
+        # A session's 1000th copy: 4 digits, as _write_copies writes f"{code}-{n:03d}".
+        thousandth = next(c for c in copies if c.case_number == 4)
+        thousandth.case_number = 1000
+        sids = [c.va_sid for c in copies]
+        db.session.execute(sa.delete(MapCaseNumberAlias).where(MapCaseNumberAlias.va_sid.in_(sids)))
+        db.session.execute(sa.update(VaSubmissions).where(VaSubmissions.va_sid.in_(sids))
+                           .values(case_number=None, interview_seq=None))
+        db.session.commit()
+        self.assertEqual(db.session.scalars(
+            sa.select(VaSubmissions.va_sid).where(case_number_lookup.submission_condition("S001-003"))).all(), [])
+        self.assertGreaterEqual(case_number_service.backfill()["training_aliases_added"], len(copies))
+
+        case_number_service.backfill(apply=True, actor="test")
+        db.session.expire_all()
+        alias = db.session.scalar(sa.select(MapCaseNumberAlias).where(
+            MapCaseNumberAlias.alias == "S001-003", MapCaseNumberAlias.va_sid == third.va_sid))
+        self.assertEqual((alias.kind, alias.death_id), ("old_unique_id", None))
+        self.assertEqual(db.session.get(VaSubmissions, third.va_sid).va_uniqueid_real, "S001-003")
+        self.assertEqual(db.session.scalars(
+            sa.select(VaSubmissions.va_sid).where(case_number_lookup.submission_condition("S001-003"))).all(),
+            [third.va_sid])
+        self.assertEqual(db.session.scalar(sa.select(MapCaseNumberAlias.va_sid).where(
+            MapCaseNumberAlias.alias == f"S001-{1000:03d}")), thousandth.va_sid)
+        self.assertNotIn(thousandth.va_sid, db.session.scalars(sa.select(MapCaseNumberAlias.va_sid).where(
+            MapCaseNumberAlias.alias == "S001-100")).all())
+        self._assert_numbered("S001", copies)
+        self.assertEqual(case_number_service.backfill()["training_aliases_added"], 0)
+
+    def test_typed_slot_copies_are_numbered_with_an_alias(self):
+        summary = self._typed("coder", slots=2)
+        self._add(summary["session_code"], self._user("numbercoder"))
+        self._assert_numbered(summary["session_code"], self._cases(summary["session_code"]))
+
+
 class TypeAndSlotRuleTests(SessionTypeTestBase):
     def _insert(self, session_type, slots, code):
         root = db.session.get(MasOrgUnit, svc._find_session("S001").org_unit_id)

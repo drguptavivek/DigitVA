@@ -23,8 +23,8 @@ from app.models import (
     VaWebIntakeDraft,
     VaWebIntakeDraftSection,
 )
-from app.services import case_transition_service as cases
 from app.services import (
+    case_number_service,
     collection_hold,
     notification_service,
     public_demo_service,
@@ -32,6 +32,7 @@ from app.services import (
     served_form_service,
     smartva_service,
 )
+from app.services import case_transition_service as cases
 from app.services import org_unit_routing_service as org_routing
 from app.services import organization_service as org
 from app.services import web_intake_attachment_service as attachments
@@ -547,6 +548,9 @@ def submit_draft(draft: VaWebIntakeDraft, user: VaUsers, *, completion: dict, in
     )
     db.session.add(submission)
     db.session.flush()
+    # The case's number with the interview's place in it (/2 for a second).
+    case = db.session.get(VaDeathRegister, draft.death_id) if draft.death_id else None
+    case_number_service.number_submission(submission, form.project_id, case.unique_id if case else None)
     attachments.link_to_submission(va_sid, draft.draft_id, payload)
     # Attribute the death to an organization unit, exactly as ODK sync does:
     # the web questionnaire carries the same org_<level_code>_code fields, and

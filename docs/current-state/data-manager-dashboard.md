@@ -3,7 +3,7 @@ title: Data Manager Dashboard
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-07
+last_updated: 2026-12-16
 ---
 
 # Data Manager Dashboard
@@ -259,6 +259,19 @@ Current filter behavior includes:
 - free-text search
 - optional column toggles
 
+Case numbers (docs/policy/case-numbers.md, digitva-awv5d): the table's case
+column shows `case_label` (`POD001-000697`, `/2` from the second interview,
+` [K4821-003]` for a phone alias), else `va_uniqueid_masked` while the
+submission has no number; it still sorts on the masked id. Each grid row
+carries `case_number`, `interview_seq`, `phone_alias` and `case_label` (one
+query a page, `case_number_lookup.submission_case_fields`). The free-text
+search also matches a case number in any accepted form, a phone alias or an
+old id (`case_number_lookup.submission_condition`, ORed into
+`_dm_search_condition` beside the masked-id text, also for a redacted
+viewer); the scoped list narrows it, so a number outside the viewer's scope
+finds nothing, as a number that does not exist. The detail page (shared
+coding page) shows the same label under "Case number".
+
 SmartVA status semantics in the dashboard table:
 
 - `Available`: an active SmartVA projection row exists and its outcome is not
@@ -330,6 +343,10 @@ Current export actions:
 Current export behavior:
 
 - all exports reuse the current dashboard filters and sort order
+- `Export Data` and the coded COD snapshot end with `case_number`,
+  `interview_seq` and `phone_alias` (after every existing column, so the
+  older columns keep their offsets); the SmartVA results and likelihoods
+  exports carry them at the end too; only the SmartVA input export does not
 - CSVs are written UTF-8 with BOM for Excel compatibility — the BOM is part of
   the stored object, so both stores deliver the same bytes
 - the two SmartVA input exports are the exception: written UTF-8 without a BOM

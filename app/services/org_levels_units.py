@@ -22,6 +22,7 @@ from app.services.org_common import (
     _get_project,
     _uuid,
     normalize_code,
+    normalize_unit_code,
     normalize_level_code,
     odk_choice_list_name_for_level,
     odk_field_name_for_level,
@@ -468,7 +469,7 @@ def create_unit(
     level = _get_level(project_id, org_level_id)
     if not level.is_active:
         raise OrganizationError("Level is inactive.")
-    code = normalize_code(unit_code, what="Unit code")
+    code = normalize_unit_code(unit_code)
     name = _clean_text(unit_name, required=True, what="Unit name")
     parent = _get_unit(project_id, parent_org_unit_id) if parent_org_unit_id else None
     if parent is not None and not parent.is_active:
@@ -593,6 +594,7 @@ def update_unit(project_id: str, org_unit_id: object, *, allow_unplaced: bool = 
     if "unit_code" in fields and fields["unit_code"] is not None:
         new_code = normalize_code(fields["unit_code"], what="Unit code")
         if new_code != unit.unit_code:
+            new_code = normalize_unit_code(new_code)
             dup = db.session.scalar(
                 sa.select(MasOrgUnit.org_unit_id).where(
                     MasOrgUnit.project_id == project_id, MasOrgUnit.unit_code == new_code

@@ -26,6 +26,7 @@ from app.services.authz import (
     resolve_grants,
     scope_filter,
 )
+from app.services import case_number_lookup
 from app.services.duplicate_exclusion import not_confirmed_duplicate_condition
 from app.services.workflow.intake_modes import split_form_ids_by_coding_intake_mode
 from app.services.coding_service import render_va_coding_page
@@ -397,6 +398,11 @@ def area_overview():
         va_render_serialisedates(dict(record), ["va_submission_date"])
         for record in records[:AREA_OVERVIEW_MAX_ROWS]
     ]
+    # The case number (docs/policy/case-numbers.md), else the masked id: one query.
+    case_fields = case_number_lookup.submission_case_fields(row["va_sid"] for row in rows)
+    for row in rows:
+        fields = case_fields.get(row["va_sid"])
+        row["case_label"] = (case_number_lookup.case_label(**fields) if fields else None) or row["va_uniqueid_masked"]
     return render_template(
         "va_frontpages/va_area_overview.html",
         rows=rows,

@@ -284,6 +284,8 @@ class CodingPagingTests(BaseTestCase):
                 # The queue card's keys: additive (queue_card_service, 2026-11-27).
                 "unit_name", "site_name", "project_nickname", "va_deceased_age_normalized_days",
                 "date_of_death", "first_coded_at", "last_coded_at", "recoded",
+                # Additive (digitva-awv5d): the case number.
+                "case_number", "interview_seq", "phone_alias",
             },
         )
         self.assertNotIn("pg-b-0", sids)
@@ -461,6 +463,8 @@ class CodingPagingTests(BaseTestCase):
                 # The queue card's keys: additive (queue_card_service, 2026-11-27).
                 "unit_name", "site_name", "project_nickname", "va_deceased_age_normalized_days",
                 "date_of_death", "first_coded_at", "last_coded_at", "recoded",
+                # Additive (digitva-awv5d): the case number.
+                "case_number", "interview_seq", "phone_alias",
             },
         )
         self.assertEqual(

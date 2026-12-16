@@ -1552,6 +1552,7 @@ describe("native project-aware routes", () => {
     expect(saveRegistration).toHaveBeenCalledWith(
       mockDb,
       expect.objectContaining({ project_id: "P1" }),
+      expect.any(Function), // the phone counter source (docs/policy/case-numbers.md)
     );
     await act(async () => tree!.unmount());
   });
@@ -1571,7 +1572,7 @@ describe("native project-aware routes", () => {
     await act(async () => tree!.root.findByProps({ "data-label": "registerSaveStart" }).props.onClick());
     expect(saveRegistration).toHaveBeenCalledWith(mockDb, expect.objectContaining({
       fields: expect.objectContaining({ latitude: 12.5, longitude: 77.5, accuracy_m: 9 }),
-    }));
+    }), expect.any(Function));
     await act(async () => tree!.unmount());
   });
 

@@ -2286,6 +2286,17 @@ describe("respondent consent and refusals on the phone", () => {
     expect(await getRegistration(db, id)).toBeUndefined();
   });
 
+  it("a refusal registered on this phone sends the phone counter it took (docs/policy/case-numbers.md)", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    const id = "bbbbbbbb-0000-4000-8000-000000000035";
+    await saveRegistration(db, { project_id: PROJECT, client_death_id: id, site_id: SITE, fields: { refusal_only: true } as never }, async () => 7);
+    await saveRegistrationConsent(db, id, record("refused", null));
+    server((call) => call.url.endsWith("/refusals") ? json(201, { client_draft_id: id }) : json(200, { cases: [], next_cursor: null }));
+    await syncInterviewer(USER, db);
+    expect(calls.find(({ url }) => url.endsWith("/refusals"))!.body).toMatchObject({ client_draft_id: id, phone_case_seq: 7 });
+  });
+
   it("stores a 422 refusal with the server's message, fields and Ref, reopens the draft, and shows it in the Sync summary", async () => {
     const db = memoryDb();
     await migrate(db);
@@ -2435,5 +2446,122 @@ describe("training scope per draft", () => {
     expect(registration[0].url).toContain("training=1");
     expect(sends.filter(({ url }) => url.includes("/drafts/sync")).length).toBe(2);
     expect(sends.filter(({ url }) => url.includes("/submissions")).length).toBe(2);
+  });
+});
+
+describe("case numbers on the phone (docs/policy/case-numbers.md)", () => {
+  const counterKey = "phone_case_seq.d1";
+  const reg = (overrides: Record<string, unknown> = {}) => ({
+    project_id: PROJECT, client_death_id: REG, site_id: SITE,
+    fields: { deceased_name: "A", deceased_sex: "male", date_of_death: "2026-09-29" }, ...overrides,
+  });
+  const caseServer = (extra: (call: Call) => Response | undefined = () => undefined) => server((call) => {
+    const answer = extra(call);
+    if (answer) return answer;
+    if (call.url.endsWith("/fixture-reference")) return json(200, referenceFixture());
+    if (call.url.endsWith("/deaths")) return json(201, { case: { ...detail(), unique_id: "P1-000697", phone_alias: "K4821-001" } });
+    if (call.url.endsWith("/submissions")) return submissionSuccess(call);
+    if (call.url.endsWith("/outstanding")) return json(200, { device_code: "K4821" });
+    return json(200, { cases: [], next_cursor: null });
+  });
+
+  it("the counter is one per enrolment, starts at 1, persists, and a new enrolment starts again", async () => {
+    const { allocatePhoneCaseSeq } = jest.requireActual("../src/phoneCaseCounter") as typeof import("../src/phoneCaseCounter");
+    expect(await Promise.all([allocatePhoneCaseSeq(), allocatePhoneCaseSeq(), allocatePhoneCaseSeq()])).toEqual([1, 2, 3]);
+    expect(mockSecure.get(counterKey)).toBe("3");
+    mockSecure.set("device", JSON.stringify({ device_id: "d2", server: SERVER, project_id: PROJECT, project_name: PROJECT }));
+    expect(await allocatePhoneCaseSeq()).toBe(1);
+    mockSecure.set("device", JSON.stringify({ device_id: "d1", server: SERVER, project_id: PROJECT, project_name: PROJECT }));
+    expect(await allocatePhoneCaseSeq()).toBe(4);
+    mockSecure.delete("device");
+    expect(await allocatePhoneCaseSeq()).toBeNull();
+  });
+
+  it("a new registration takes the counter once; an edit keeps it; a resend sends the same value", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    let next = 0;
+    const counter = jest.fn(async () => ++next);
+    await saveRegistration(db, reg(), counter);
+    await saveRegistration(db, reg({ fields: { deceased_name: "B", deceased_sex: "male", date_of_death: "2026-09-29" } }), counter);
+    expect(counter).toHaveBeenCalledTimes(1);
+    expect((await getRegistration(db, REG))?.phone_case_seq).toBe(1);
+    // The reply is lost: the registration stays and the next sync sends the same counter.
+    caseServer((call) => call.url.endsWith("/deaths") ? json(503, { code: "unavailable" }) : undefined);
+    await uploadQueuedWork(USER, db);
+    const first = calls.find(({ url }) => url.endsWith("/deaths"))!.body;
+    caseServer();
+    await uploadQueuedWork(USER, db);
+    const resent = calls.find(({ url }) => url.endsWith("/deaths"))!.body;
+    expect(first).toMatchObject({ client_death_id: REG, phone_case_seq: 1 });
+    expect(resent).toMatchObject({ client_death_id: REG, phone_case_seq: 1 });
+    expect(await getRegistration(db, REG)).toBeUndefined();
+  });
+
+  it("a direct interview takes the counter on its first insert only and sends it; a case-bound draft takes none", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    let next = 41;
+    const counter = jest.fn(async () => ++next);
+    const store = createDraftStore(db, { projectId: PROJECT, siteId: SITE, phoneCaseSeq: counter });
+    await store.save(draft(DRAFT));
+    await store.save({ ...draft(DRAFT), updatedAt: "2026-09-30T02:00:00Z" });
+    expect(counter).toHaveBeenCalledTimes(1);
+    expect((await getDraftRow(db, DRAFT))?.phone_case_seq).toBe(42);
+    const bound = "aaaaaaaa-0000-4000-8000-000000000009";
+    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, deathId: DEATH, uniqueId: "P1-000001" }, phoneCaseSeq: counter }).save(draft(bound));
+    expect(counter).toHaveBeenCalledTimes(1);
+    expect((await getDraftRow(db, bound))?.phone_case_seq).toBeNull();
+    await markCompleted(db, DRAFT, { valid: true, issues: [] });
+    await markCompleted(db, bound, { valid: true, issues: [] });
+    caseServer();
+    await uploadQueuedWork(USER, db);
+    const sent = calls.filter(({ url }) => url.endsWith("/submissions"));
+    expect(sent.find(({ body }) => body?.client_draft_id === DRAFT)?.body).toMatchObject({ phone_case_seq: 42 });
+    expect(sent.find(({ body }) => body?.client_draft_id === bound)?.body).not.toHaveProperty("phone_case_seq");
+  });
+
+  it("the sync reply's device code is kept on the enrolment, replaced when it changes, and a bad one is ignored", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    const stored = () => JSON.parse(mockSecure.get("device")!).device_code;
+    caseServer();
+    await syncInterviewer(USER, db);
+    expect(stored()).toBe("K4821");
+    caseServer((call) => call.url.endsWith("/outstanding") ? json(200, { device_code: "M7310" }) : undefined);
+    await syncInterviewer(USER, db);
+    expect(stored()).toBe("M7310");
+    caseServer((call) => call.url.endsWith("/outstanding") ? json(204, null) : undefined);
+    await syncInterviewer(USER, db);
+    expect(stored()).toBe("M7310");
+    caseServer((call) => call.url.endsWith("/outstanding") ? json(200, { device_code: "not a code" }) : undefined);
+    await syncInterviewer(USER, db);
+    expect(stored()).toBe("M7310");
+  });
+
+  it("a renumbered case refreshes the id stored on its drafts, matched by death_id only", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, deathId: DEATH, uniqueId: "DH01-000697" } }).save(draft(DRAFT));
+    const other = "aaaaaaaa-0000-4000-8000-000000000008";
+    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, uniqueId: "DH01-000697" } }).save(draft(other));
+    expect((await getDraftRow(db, DRAFT))?.unique_id).toBe("DH01-000697");
+    await upsertCase(db, { ...detail(), unique_id: "P1-000697" });
+    expect((await getDraftRow(db, DRAFT))?.unique_id).toBe("P1-000697");
+    // A draft that only shares the old number (no death_id) is never touched.
+    expect((await getDraftRow(db, other))?.unique_id).toBe("DH01-000697");
+  });
+
+  it("the superseded notice names the interview with /n and the alias from the ack", async () => {
+    const db = memoryDb();
+    await migrate(db);
+    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, deathId: DEATH, uniqueId: "P1-000697" } }).save(draft(DRAFT));
+    await markCompleted(db, DRAFT, { valid: true, issues: [] });
+    caseServer((call) => call.url.endsWith("/submissions") ? submissionSuccess(call, {
+      superseded: true, interview_seq: 2,
+      case: { death_id: DEATH, unique_id: "P1-000697", status: "registered", phone_alias: "K4821-003" },
+    }) : undefined);
+    const result = await uploadQueuedWork(USER, db);
+    expect(result.supersededUniqueIds).toEqual(["P1-000697/2 [K4821-003]"]);
   });
 });

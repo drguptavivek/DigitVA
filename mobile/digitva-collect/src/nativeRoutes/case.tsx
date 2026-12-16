@@ -43,6 +43,7 @@ import { Button, Card, ChoiceRow, errorText, Notice, Row, Screen, Separator, sta
 import { otherDraftWarning } from "../ui/CaseCard";
 import { useCaseActions } from "./useCaseActions";
 import { useShell } from "../nativeShell/shellContext";
+import { caseNumberLabel } from "../ui/caseSupport";
 
 function displayDate(value: string | null | undefined): string | undefined {
   if (!value) return undefined;
@@ -379,7 +380,7 @@ export default function Case() {
       {name || found ? (
         <View style={{ gap: 2 }}>
           {name ? <Text style={styles.headline}>{name}</Text> : null}
-          {found ? <Text style={styles.muted}>{found.unique_id}</Text> : null}
+          {found ? <Text style={styles.muted}>{caseNumberLabel(found.unique_id, found)}</Text> : null}
         </View>
       ) : null}
       {found ? (

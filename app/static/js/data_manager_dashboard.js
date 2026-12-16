@@ -596,7 +596,9 @@
       { field: 'project_id', headerName: 'Project', width: 90, hide: colVisibility.project_id === false },
       { field: 'site_id', headerName: 'Site', width: 90 },
       { field: 'va_submission_date', headerName: 'Submitted', width: 105, cellRenderer: DateRenderer, hide: colVisibility.va_submission_date === false },
-      { field: 'va_uniqueid_masked', headerName: 'VA Form ID', width: 130 },
+      // The case number (docs/policy/case-numbers.md); the masked id until the case has one.
+      { field: 'va_uniqueid_masked', headerName: 'Case number', width: 150,
+        valueGetter: (params) => (params.data ? (params.data.case_label || params.data.va_uniqueid_masked) : '') },
       { field: 'va_data_collector', headerName: 'Data Collector', width: 130, hide: colVisibility.va_data_collector === false },
       { field: 'attachment_count', headerName: 'Attachments', width: 100, cellRenderer: AttachmentsRenderer, hide: colVisibility.attachment_count === false },
       { field: 'has_smartva', headerName: 'SmartVA Status', width: 120, cellRenderer: SmartVARenderer, hide: colVisibility.has_smartva === false },

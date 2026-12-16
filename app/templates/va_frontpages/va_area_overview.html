@@ -45,7 +45,7 @@
         <thead class="table-light">
           <tr>
             <th class="small fw-semibold">Unit</th>
-            <th class="small fw-semibold">VA ID</th>
+            <th class="small fw-semibold">Case number</th>
             <th class="small fw-semibold">Submitted</th>
             <th class="small fw-semibold">Age</th>
             <th class="small fw-semibold">Sex</th>
@@ -64,7 +64,7 @@
                   <span class="text-muted">Not routed</span>
                 {% endif %}
               </td>
-              <td class="small">{{ row.va_uniqueid_masked }}</td>
+              <td class="small">{{ row.case_label }}</td>
               <td class="small">{{ row.va_submission_date }}</td>
               <td class="small">{{ row.va_deceased_age }}</td>
               <td class="small">{{ row.va_deceased_gender }}</td>

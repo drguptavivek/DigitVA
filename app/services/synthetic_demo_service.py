@@ -59,6 +59,7 @@ DELETE_TABLES = (
     "va_web_intake_draft_sections",
     "va_web_intake_drafts",
     "map_case_contact_attempts",
+    "map_case_number_aliases",
     "map_case_transitions",
     "map_death_identifier",
     "va_bundle_pending_coding",
@@ -167,6 +168,8 @@ def _scope_predicates():
         table = tables[name]
         if name == "va_submissions":
             predicate = table.c.va_form_id.in_(forms)
+        elif name == "map_case_number_aliases":
+            predicate = sa.or_(table.c.death_id.in_(deaths), table.c.va_sid.in_(sids))
         elif name in {
             "va_death_register",
             "va_web_intake_drafts",
@@ -566,14 +569,19 @@ def _seed_cases(session):
     interviewer = accounts[DEMO_ACCOUNTS[0][1]]
     coder = accounts[DEMO_ACCOUNTS[1][1]]
     reviewer = accounts[DEMO_ACCOUNTS[2][1]]
+    from app.services.web_intake.scope import _allocate_unique_id
+
     for number in range(1, 5):
         sid = f"synthetic-demo-{number}"
+        # A real case number from the project's sequence, in the reset's own
+        # transaction (docs/policy/case-numbers.md); each reset draws new ones.
+        death_number, case_number = _allocate_unique_id(DEMO_PROJECT_ID, session.connection())
         death = VaDeathRegister(
             project_id=DEMO_PROJECT_ID,
             site_id=form.site_id,
             org_unit_id=unit.org_unit_id,
-            death_number=number,
-            unique_id=f"DEMO-{number:03d}",
+            death_number=death_number,
+            unique_id=case_number,
             deceased_name=f"Synthetic person {number}",
             deceased_sex="female",
             age_years=60,
@@ -596,6 +604,8 @@ def _seed_cases(session):
             va_submission_date=datetime.now(UTC).replace(tzinfo=None),
             va_data_collector="Demo interviewer",
             va_uniqueid_masked=f"DEMO-{number:03d}",
+            case_number=case_number,
+            interview_seq=1,
             va_consent="yes",
             va_narration_language="english",
             va_deceased_age=60,

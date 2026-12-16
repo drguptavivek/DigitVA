@@ -166,7 +166,11 @@ class CaseVisitTests(BaseTestCase):
         self.assertNotIn("informant_phone", row)
         self.assertFalse([k for k in row if k.endswith("_masked")])
         self.assertNotIn("9876543210", repr(row))
-        self.assertEqual(sorted(k for k in row if "phone" in k), ["has_informant_phone", "has_informant_phone_2"])
+        # Informant phones show only as presence flags. phone_alias is the case's
+        # phone label (docs/policy/case-numbers.md), not an informant phone.
+        self.assertEqual(sorted(k for k in row if "phone" in k and k != "phone_alias"),
+                         ["has_informant_phone", "has_informant_phone_2"])
+        self.assertEqual(row["phone_alias"], case.phone_alias)
         self.assertNotIn("address_house_street", row)
 
     # ── visits ─────────────────────────────────────────────────────────────

@@ -24,11 +24,11 @@ from app.routes.api.request_helpers import (
     request_project_id,
     require_project,
 )
+from app.services import case_number_service, training_scope
 from app.services import consent_service as consent_svc
 from app.services import device_auth_service as devices
 from app.services import intake_revision_access as revision_access
 from app.services import offline_coding_import_service as offline_import
-from app.services import training_scope
 from app.services import web_intake_attachment_service as attachments_svc
 from app.services import web_intake_service as intake_svc
 from app.services.interview_intake_gate import check_refusal_transition
@@ -260,6 +260,10 @@ def submit_interview():
             base_updated_at=p.get("base_updated_at"),
             incoming_consent=decision,
         )
+        if not p.get("death_id") and draft.death_id and device is not None:
+            # A case the phone started offline: its alias <device code>-<phone_case_seq>.
+            case_number_service.attach_phone_alias(
+                db.session.get(VaDeathRegister, draft.death_id), device.device_id, p.get("phone_case_seq"))
         if standalone is not None:
             draft.meta = {**(draft.meta or {}), "standalone": offline_import.interview_provenance(
                 standalone, coding, org_unit_id)}
@@ -354,8 +358,9 @@ def revise_submission(va_sid):
 @bp.post("/outstanding")
 @role_required("interviewer")
 def report_outstanding():
-    """The app's report of unsent work, stored on its device session. A
-    browser cookie has no device session: 403 ``device_session_required``."""
+    """The app's report of unsent work, stored on its device session; replies
+    ``{device_code}``, the device's phone code. A browser cookie has no
+    device session: 403 ``device_session_required``."""
     session = g.get("device_session")
     if session is None:
         return error("Only a device session reports outstanding work.", "device_session_required", 403)
@@ -364,7 +369,10 @@ def report_outstanding():
         session, p.get("count"), p.get("unique_ids"), p.get("client_draft_ids"), p.get("client_death_ids")
     )
     db.session.commit()
-    return "", 204
+    # Additive (docs/policy/case-numbers.md): every sync calls this, so a
+    # phone enrolled before the codes learns its code here. Was 204 with no
+    # body; the app reads a JSON object or nothing alike (src/api.ts).
+    return jsonify({"device_code": case_number_service.device_code_for(session.device_id)}), 200
 
 
 @bp.get("/projects/<project_id>/prefill-policy")

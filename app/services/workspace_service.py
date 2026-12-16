@@ -28,7 +28,7 @@ from app.models import (
     VaSubmissions,
     VaSubmissionsAuditlog,
 )
-from app.services import smartva_service
+from app.services import case_number_lookup, smartva_service
 from app.services.case_content_service import (
     coding_step,
     final_blockers,
@@ -569,6 +569,8 @@ def build_workspace(
             "payload_version_id": str(case.active_version.payload_version_id) if case.active_version else None,
             "doris_draft_context": _draft_context(case, user),
             "instance_name": case.submission.va_uniqueid_masked,
+            # Additive (docs/policy/case-numbers.md): case_number, interview_seq, phone_alias.
+            **case_number_lookup.case_fields(va_sid),
             # The coding header only (coding-workflow-state-machine.md,
             # "Names on the coding screens"); None when the caller may not see it.
             "deceased_name": coding_names(user, [va_sid]).get(va_sid) if case.mode == "coding" else None,

@@ -12,7 +12,7 @@ import { controls, radius, spacing, useTheme } from "../theme";
 import { Button, Card, ListRow, Notice as UiNotice, SectionLabel, Separator, TextField, TextLink, useUiStyles, type NoticeTone } from "../ui";
 import { Chevron } from "../web/Chevron";
 import { CaseCard } from "../ui/CaseCard";
-import { caseNumberLabel, caseSupportText } from "../ui/caseSupport";
+import { caseSupportText } from "../ui/caseSupport";
 import { ChoiceSheet, type ChoiceList } from "../ui/ChoiceSheet";
 import {
   filterInterviews,
@@ -330,21 +330,21 @@ export const InterviewCard = memo(function InterviewCard({ item, onAction, onRet
   const styles = useUiStyles();
   const [calling, setCalling] = useState(false);
   // The copy text never carries the name: a local-only card with no case id shows no ID line at all.
-  const supportId = item.uniqueId ?? item.caseId;
+  const supportId = item.caseLabel ?? item.caseId;
   const card = (
     <CaseCard
       idBelowTitle
       testID={`interview-${item.key}`}
       title={item.title}
-      // The server case id shows as "Case 000274", as on the queues; a local draft's short id stays as it is.
-      caseId={item.uniqueId && item.caseId === item.uniqueId ? caseNumberLabel(item.uniqueId) : item.caseId}
+      // The full case number, as on the queues (docs/policy/case-numbers.md); a local draft's short id stays as it is.
+      caseId={item.caseId}
       ageYears={item.ageYears}
       sex={item.sex}
       dateOfDeath={item.dateOfDeath}
       area={item.unit}
       badges={[item.badge]}
       copyText={caseSupportText({ caseId: supportId, projectId: item.projectId, unit: item.unit, ageYears: item.ageYears, sex: item.sex, status: item.badge.label })}
-      copyLabel={t("queueCopyDetails", { case: (item.uniqueId ? caseNumberLabel(item.uniqueId) : item.caseId) ?? t("untitledInterview") })}
+      copyLabel={t("queueCopyDetails", { case: item.caseLabel ?? item.caseId ?? t("untitledInterview") })}
       onCall={item.hasPhone && onCall ? () => { setCalling(true); void onCall(item).finally(() => setCalling(false)); } : undefined}
       callBusy={calling}
       actions={(

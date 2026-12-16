@@ -34,12 +34,21 @@ API = device_tests.API
 PASSWORD = device_tests.PASSWORD
 _DEV = device_tests.DeviceApiTests.__dict__
 
-ENROL_KEYS = {"device_id", "device_secret", "project", "server_time"}
+# device_code (docs/policy/case-numbers.md): additive, the enrolled device's own phone code.
+ENROL_KEYS = {"device_id", "device_code", "device_secret", "project", "server_time"}
 SESSION_KEYS = {
     "access_token", "access_expires_at", "refresh_token", "refresh_expires_at", "user",
     "terms_required", "access",
 }
 UNAUTHORIZED = {"error": "Authentication required.", "code": "unauthorized"}
+
+
+def _assert_own_device_code(test, body):
+    """The reply's device_code is the code of the device it enrolled, no other."""
+    row = db.session.get(AuthDevice, uuid.UUID(body["device_id"]))
+    test.assertIsNotNone(row)
+    test.assertRegex(body["device_code"], r"^[A-HJKMNP-RT-Z][0-9]{4}$")
+    test.assertEqual(body["device_code"], row.device_code)
 
 #: Every top-level name the module defined on the unchanged code (ast), plus
 #: the imported names callers or tests reach through it.
@@ -156,6 +165,8 @@ class DeviceAuthRouteContractTests(BaseTestCase):
     def test_enroll_reply_and_refusal(self):
         body = self._enrol()
         self.assertEqual(set(body), ENROL_KEYS)
+        _assert_own_device_code(self, body)
+        self.assertNotEqual(self._enrol()["device_code"], body["device_code"])
         self.assertEqual(body["project"], {"project_id": self.PROJECT_ID, "name": f"Device {self.PROJECT_ID}"})
         refused = self.client.post(f"{API}/enroll", json={
             "code": "not-a-code", "device_name": "p", "platform": "android"})
@@ -173,6 +184,7 @@ class DeviceAuthRouteContractTests(BaseTestCase):
         ok = self.client.post(url, json={"identifier": self.interviewer.email, "password": PASSWORD, **fields})
         self.assertEqual(ok.status_code, 201, ok.get_json())
         self.assertEqual(set(ok.get_json()), ENROL_KEYS | SESSION_KEYS | {"projects"})
+        _assert_own_device_code(self, ok.get_json())
         self.assertEqual(set(ok.get_json()["user"]), {"user_id", "name", "email"})
         wrong = self.client.post(url, json={"identifier": self.interviewer.email, "password": "nope", **fields})
         self.assertEqual((wrong.status_code, wrong.get_json()),
@@ -339,6 +351,7 @@ class SignInQrContractTests(AuthzFixtureMixin, BaseTestCase):
             ok = self._redeem(token, replace_device_id=replace)
         self.assertEqual(ok.status_code, 201, ok.get_json())
         self.assertEqual(set(ok.get_json()), ENROL_KEYS | SESSION_KEYS | {"projects"})
+        _assert_own_device_code(self, ok.get_json())
 
         unknown = self._redeem("not-a-token")
         self.assertEqual((unknown.status_code, unknown.get_json()["code"]), (404, "sign_in_qr_invalid"))
@@ -361,6 +374,7 @@ class DemoEnrolContractTests(PublicDemoBase):
         ok = self._enrol()
         self.assertEqual(ok.status_code, 201, ok.get_json())
         self.assertEqual(set(ok.get_json()), ENROL_KEYS)
+        _assert_own_device_code(self, ok.get_json())
         self.assertEqual(ok.get_json()["project"]["project_id"], DEMO_PROJECT)
         wrong = self._enrol(password="wrong-demo-password")
         self.assertEqual((wrong.status_code, wrong.get_json()),

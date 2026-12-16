@@ -4,15 +4,15 @@
  */
 import { APP_VERSION } from "../appVersion";
 import { t } from "../i18n";
-import { shortCaseNumber } from "../workspace/caseLabel";
+import { formatCaseNumber, fullCaseNumber } from "../caseNumbers";
 
 /**
- * "Case 000274" for a masked id like PHC01-000274_172313647 or a register id like SC01-000274; any other shape is
- * shown as given. Display only: the copy text keeps the full id, which tells sites apart.
+ * The full case number a card shows (docs/policy/case-numbers.md): a masked id loses only its import stamp
+ * (`PHC01-000274_172313647` -> `PHC01-000274`), with `/n` from the second interview and the phone alias in brackets
+ * when the row carries them; any other id is shown as given.
  */
-export function caseNumberLabel(uniqueId: string): string {
-  const number = shortCaseNumber(uniqueId) ?? /^[A-Za-z0-9]+-(\d{4,})$/.exec(uniqueId)?.[1];
-  return number ? t("queueCaseNumber", { number }) : uniqueId;
+export function caseNumberLabel(uniqueId: string, row: { interview_seq?: number | null; phone_alias?: string | null } = {}): string {
+  return formatCaseNumber(fullCaseNumber(uniqueId), { interviewSeq: row.interview_seq, phoneAlias: row.phone_alias });
 }
 
 export interface CaseSupportFields {

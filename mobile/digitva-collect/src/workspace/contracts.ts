@@ -300,6 +300,10 @@ export interface CategoryPayload {
  * each dropped by the parser when malformed. `deceased_name` only for a caller with personal-data access.
  */
 export interface QueueCardKeys {
+  /** The case number, interview number and phone alias (docs/policy/case-numbers.md); additive, absent from older servers. */
+  case_number?: string | null;
+  interview_seq?: number | null;
+  phone_alias?: string | null;
   unit_name?: string | null;
   site_name?: string | null;
   project_nickname?: string | null;
@@ -824,7 +828,7 @@ function narrationLanguage(source: Record<string, unknown>): { va_narration_lang
   return typeof source.va_narration_language === "string" ? { va_narration_language: source.va_narration_language } : {};
 }
 
-const CARD_TEXT_KEYS = ["unit_name", "site_name", "project_nickname", "date_of_death", "first_coded_at", "last_coded_at", "deceased_name"] as const;
+const CARD_TEXT_KEYS = ["case_number", "phone_alias", "unit_name", "site_name", "project_nickname", "date_of_death", "first_coded_at", "last_coded_at", "deceased_name"] as const;
 
 /** The card keys present and well-formed (a string or null; a finite number; a boolean); a malformed one is left out. */
 function cardKeys(source: Record<string, unknown>): QueueCardKeys {
@@ -835,6 +839,8 @@ function cardKeys(source: Record<string, unknown>): QueueCardKeys {
   }
   const days = source.va_deceased_age_normalized_days;
   if (days === null || (typeof days === "number" && Number.isFinite(days) && days >= 0)) keys.va_deceased_age_normalized_days = days;
+  const seq = source.interview_seq;
+  if (seq === null || (typeof seq === "number" && Number.isInteger(seq) && seq >= 1)) keys.interview_seq = seq;
   if (typeof source.recoded === "boolean") keys.recoded = source.recoded;
   if (typeof source.death_date_year_only === "boolean") keys.death_date_year_only = source.death_date_year_only;
   return keys;

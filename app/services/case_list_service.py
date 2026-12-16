@@ -127,7 +127,13 @@ from app.models import (
 )
 from app.models.va_selectives import VaAllocation
 from app.models.va_web_intake import CASE_SOURCES, CASE_STATES, DEATH_SEX_VALUES
-from app.services import org_grant_service, project_clock, register_pii_accessor, training_scope
+from app.services import (
+    case_number_lookup,
+    org_grant_service,
+    project_clock,
+    register_pii_accessor,
+    training_scope,
+)
 from app.services.authz import (
     Action,
     Lens,
@@ -1443,10 +1449,16 @@ def list_cases(user: VaUsers, *, preset: str, filters: CaseFilters, cursor: str 
         for r in page
     }
     opened = _open_page(page, show_location) if with_names else {}
+    # Additive (docs/policy/case-numbers.md): case_number, interview_seq and
+    # phone_alias, two queries a page (register cases, then submissions without one).
+    by_death = case_number_lookup.death_case_fields(r.death_id for r in registered)
+    by_sid = case_number_lookup.submission_case_fields(r.open_sid for r in page if r.death_id is None)
+    unnumbered = {"case_number": None, "interview_seq": None, "phone_alias": None}
     cases = [
-        _serialize(user, row, preset, show_location=show_location[row.death_id],
-                   identifiers=identifiers.get(row.death_id, []), register=opened.get(row.death_id),
-                   pii=reach.pii.sees(row.project_id))
+        {**_serialize(user, row, preset, show_location=show_location[row.death_id],
+                      identifiers=identifiers.get(row.death_id, []), register=opened.get(row.death_id),
+                      pii=reach.pii.sees(row.project_id)),
+         **(by_death if row.death_id is not None else by_sid).get(row.death_id or row.open_sid, unnumbered)}
         for row in page
     ]
     key = page[-1].row_key if _lists_unregistered(preset, filters) and page else None

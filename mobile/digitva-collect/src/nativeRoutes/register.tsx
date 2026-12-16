@@ -52,6 +52,7 @@ import {
   validateRegistration,
   type RegistrationFields,
 } from "../cases";
+import { allocatePhoneCaseSeq } from "../phoneCaseCounter";
 import { checkCollectionGate, gateMessage, recordCollectionStart, type GateDecision } from "../collectionGate";
 import { getMeta, setMeta, type Db } from "../drafts";
 import type { ProjectConsentConfig } from "../consent";
@@ -1049,7 +1050,7 @@ export default function Register() {
         site_id: target.siteId,
         org_unit_id: target.orgUnitId ?? null,
         fields: withFix(cleanRegistration(registrationToSave), fixToSave),
-      });
+      }, allocatePhoneCaseSeq);
       if (!editing) await recordCollectionStart(db, projectId, target.siteId, target.orgUnitId);
       if (persistable) {
         await clearInProgress(db);
@@ -1132,7 +1133,7 @@ export default function Register() {
       try {
         await runInTransaction(db, async (tx) => {
           await saveRegistration(tx, { project_id: projectId, client_death_id: refusalId.current, site_id: target.siteId, org_unit_id: target.orgUnitId ?? null,
-            fields: { refusal_only: true, ...(refusalAge ? { refusal_age_group: refusalAge } : {}), ...(refusalSex ? { refusal_sex: refusalSex } : {}) } as unknown as RegistrationFields });
+            fields: { refusal_only: true, ...(refusalAge ? { refusal_age_group: refusalAge } : {}), ...(refusalSex ? { refusal_sex: refusalSex } : {}) } as unknown as RegistrationFields }, allocatePhoneCaseSeq);
           await setMeta(tx, `consent:reg:${refusalId.current}`, consent);
         });
         if (persistable) {

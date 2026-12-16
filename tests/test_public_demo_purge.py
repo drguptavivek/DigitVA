@@ -73,6 +73,7 @@ from app.models import (
     VaWebIntakeDraft,
     VaWebIntakeDraftSection,
 )
+from app.models.map_case_number_aliases import MapCaseNumberAlias
 from app.models.va_background_jobs import VaBackgroundJob
 from app.services import consent_service
 from app.services import public_demo_purge_service as purge
@@ -99,7 +100,8 @@ def make(model, **values):
         elif isinstance(kind, sa.Boolean):
             value = False
         elif isinstance(kind, (sa.Integer, sa.Numeric, sa.Float)):
-            value = 0
+            # Unique per row: (project_id, death_number) is unique (case numbers).
+            value = uuid.uuid4().int % 10**9 if attr.key == "death_number" else 0
         elif isinstance(kind, sa.DateTime):
             value = datetime.now(UTC)
         elif isinstance(kind, sa.Date):
@@ -199,6 +201,7 @@ class PurgeBase(PublicDemoBase):
             registered_by=uid, unique_id=f"purge-dup-{sid}", source="register", status="draft_identity",
             duplicate_of_death_id=death.death_id,
         )
+        self._add(MapCaseNumberAlias, alias=f"K0001-{sid}"[:32], kind="phone", death_id=death.death_id)
         pv = self._add(VaSubmissionPayloadVersion, va_sid=sid, created_by=uid, version_status="active")
         sub = db.session.get(VaSubmissions, sid)
         sub.active_payload_version_id = pv.payload_version_id
@@ -352,6 +355,30 @@ class PurgeTests(PurgeBase):
         # ... and so are her stored files; his remain.
         self.assertFalse(any(os.path.exists(path) for path in a_files))
         self.assertTrue(all(os.path.exists(path) for path in b_files))
+
+    def test_a_purged_devices_phone_code_is_never_issued_again(self):
+        """docs/policy/case-numbers.md: codes are never reused, even after the
+        purge deletes their device row."""
+        from app.models import MapIssuedDeviceCode
+        from app.models.map_case_number_aliases import new_device_code
+
+        alice = self._account("demo.pgc")
+        _token, device = self._redeemed_sign_in_qr(alice.user_id)
+        db.session.commit()
+        code, device_id = device.device_code, device.device_id
+        self.assertRegex(code, r"^[A-HJKMNP-RT-Z][0-9]{4}$")
+        self._idle(alice, 40)
+
+        self.assertEqual(purge.purge_run(apply=True)["accounts"], 1)
+
+        db.session.expire_all()
+        self.assertIsNone(db.session.get(AuthDevice, device_id))
+        self.assertIsNotNone(db.session.get(MapIssuedDeviceCode, code))
+        other = "B0001" if code != "B0001" else "B0002"
+        with mock.patch("app.models.map_case_number_aliases.secrets") as rand:
+            rand.choice.side_effect = [code[0], other[0]]
+            rand.randbelow.side_effect = [int(code[1:]), int(other[1:])]
+            self.assertEqual(new_device_code(db.session.connection()), other)
 
     def test_a_redeemed_sign_in_qr_and_its_device_go_together_and_others_stay(self):
         alice = self._account("demo.pgq")

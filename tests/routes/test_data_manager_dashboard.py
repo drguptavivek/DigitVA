@@ -1957,7 +1957,9 @@ class DataManagerDashboardTests(BaseTestCase):
         )
         # The three new dimensions are appended after every existing column,
         # base and payload-derived alike.
-        self.assertEqual(header[-3:], ["org_unit_code", "org_unit_name", "org_unit_level_path"])
+        # The case-number columns (digitva-awv5d) come after them, last.
+        self.assertEqual(header[-6:-3], ["org_unit_code", "org_unit_name", "org_unit_level_path"])
+        self.assertEqual(header[-3:], ["case_number", "interview_seq", "phone_alias"])
 
     @patch("app.services.authz.grant_cache.global_version", return_value="test-version")
     def test_export_cache_does_not_survive_project_grant_revocation(self, _version):

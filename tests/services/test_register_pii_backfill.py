@@ -3,6 +3,7 @@
 docs/kb/pii-slice-2.md). Fixtures (project WIT01, interviewer) come from the
 web intake service tests; their own tests are not repeated here.
 """
+import itertools
 import json
 import os
 import uuid
@@ -26,6 +27,8 @@ OLD = datetime(2020, 1, 1, tzinfo=UTC)
 PLAIN_STRINGS = ("Asha", "9876543210", "Gandhi", "18.52", "asha@abdm", "Remark")
 
 
+_ROW_NUMBERS = itertools.count(1)
+
 class RegisterPiiBackfillTests(intake_tests.WebIntakeServiceTests):
     def setUp(self):
         super().setUp()
@@ -38,10 +41,13 @@ class RegisterPiiBackfillTests(intake_tests.WebIntakeServiceTests):
         self.app.config["REGISTER_PII_SPLIT_ENABLED"] = on
         self.addCleanup(self.app.config.__setitem__, "REGISTER_PII_SPLIT_ENABLED", previous)
 
-    def _row(self, n: int = 1, personal: bool = True, **over) -> VaDeathRegister:
+    def _row(self, n: int | None = None, personal: bool = True, **over) -> VaDeathRegister:
         """A flag-off row with plaintext and an old ``updated_at``."""
         values = {
-            "project_id": self.PROJECT_ID, "site_id": self.SITE_ID, "death_number": 700 + n,
+            "project_id": self.PROJECT_ID, "site_id": self.SITE_ID,
+            # Each row its own per-project number (unique (project_id, death_number));
+            # a default row takes a negative one no sequence ever draws.
+            "death_number": 700 + n if n is not None else -next(_ROW_NUMBERS),
             "unique_id": f"RBF-{uuid.uuid4().hex[:10]}", "deceased_sex": "female",
             "date_of_death": date.today() - timedelta(days=3), "status": "registered", "source": "register",
             "registered_by": self.interviewer.user_id,

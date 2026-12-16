@@ -22,6 +22,7 @@ from app.models.auth_station import (
 from app.models.auth_translator_locales import AuthTranslatorLocale
 from app.models.cod_search_telemetry import CodSearchTelemetry
 from app.models.va_ai_analytics import VaAiQueryAuditLog, VaAiSavedQuery
+from app.models.map_case_number_aliases import MapCaseNumberAlias, MapIssuedDeviceCode
 from app.models.map_death_identifier import (
     MapDeathIdentifier,
     MapIdentifierAudit,
@@ -167,6 +168,8 @@ __all__ = [
     "VaConsentRecord",
     "VaConsentRecordPurpose",
     "VaConsentWithdrawal",
+    "MapCaseNumberAlias",
+    "MapIssuedDeviceCode",
     "MapDeathIdentifier",
     "MapIdentifierAudit",
     "MapPayloadVersionPii",

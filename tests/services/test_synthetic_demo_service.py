@@ -10,6 +10,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app import db
 from app.models import (
+    MapCaseNumberAlias,
     MasOrgUnit,
     VaDbBackup,
     VaDeathRegister,
@@ -206,6 +207,23 @@ class SyntheticDemoTests(BaseTestCase):
         db.session.expire_all()
         self.assertEqual(before, self._snapshot())
         self.assertEqual(db.session.get(VaProjectMaster, control_id).project_name, control_name)
+        # Restored cases carry real case numbers (docs/policy/case-numbers.md),
+        # their interviews /1, and leave no alias behind.
+        restored = db.session.execute(
+            sa.select(VaDeathRegister.unique_id, VaDeathRegister.death_number, VaSubmissions.case_number,
+                      VaSubmissions.interview_seq)
+            .outerjoin(VaSubmissions, VaSubmissions.va_sid == VaDeathRegister.va_sid)
+            .where(VaDeathRegister.project_id == "DEMO01")
+        ).all()
+        self.assertEqual(len(restored), 4)
+        for unique_id, number, case_number, seq in restored:
+            self.assertEqual(unique_id, f"DEMO01-{number:06d}")
+            self.assertIn((case_number, seq), {(None, None), (unique_id, 1)})
+        self.assertEqual(sum(1 for r in restored if r[2]), 3)
+        self.assertEqual(db.session.scalar(
+            sa.select(sa.func.count()).select_from(MapCaseNumberAlias).where(
+                MapCaseNumberAlias.death_id.in_(
+                    sa.select(VaDeathRegister.death_id).where(VaDeathRegister.project_id == "DEMO01")))), 0)
         self.assertFalse(
             db.session.scalar(
                 sa.select(VaDeathRegister.death_id)
@@ -295,8 +313,9 @@ class SyntheticDemoTests(BaseTestCase):
                             project_id="DEMO01",
                             site_id=row.site_id,
                             org_unit_id=row.org_unit_id,
-                            death_number=99,
-                            unique_id="DEMO-099",
+                            # Below any number a sequence draws, so only the lock can refuse it.
+                            death_number=-99,
+                            unique_id="SYNTHETIC-CONCURRENCY-CONTROL",
                             registered_by=row.registered_by,
                             deceased_name="Synthetic concurrency control",
                             deceased_sex="female",
@@ -327,7 +346,7 @@ class SyntheticDemoTests(BaseTestCase):
         control = VaDeathRegister(
             project_id=self.BASE_PROJECT_ID,
             site_id=self.BASE_SITE_ID,
-            death_number=999,
+            death_number=-999,  # never drawn by the project's sequence
             unique_id="SYNTHETIC-CROSS-CONTROL",
             deceased_name="Synthetic control",
             deceased_sex="female",

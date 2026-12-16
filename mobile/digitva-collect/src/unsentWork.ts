@@ -10,6 +10,7 @@
  * two photos is 1); its files are counted apart as `unsentFiles` and stay separate items with their own Ref line.
  */
 import { ApiError } from "./api";
+import { formatCaseNumber, phoneAlias } from "./caseNumbers";
 import { describeError, recordError } from "./errorLog";
 import type { Db } from "./drafts";
 
@@ -122,19 +123,24 @@ export async function sendRefusal(db: Db, id: string): Promise<SendRefusal | und
   return (await sendRefusals(db)).get(id);
 }
 
-interface DraftRecord { id: string; unique_id: string | null; death_id: string | null; client_death_id: string | null; upload_issue: string | null; valid: number | null; outcome: string | null }
-interface RegRecord { client_death_id: string; state: string; name: string | null }
+interface DraftRecord { id: string; unique_id: string | null; phone_case_seq: number | null; death_id: string | null; client_death_id: string | null; upload_issue: string | null; valid: number | null; outcome: string | null }
+interface RegRecord { client_death_id: string; state: string; name: string | null; phone_case_seq: number | null }
 interface ActionRecord { client_id: string; kind: string; death_id: string | null; client_death_id: string | null; state: string }
-interface AttachmentRecord { id: string; draft_id: string; kind: string; unique_id: string | null }
+interface AttachmentRecord { id: string; draft_id: string; kind: string; unique_id: string | null; phone_case_seq: number | null }
 interface RevisionRecord { draft_id: string; state: string; refusal: string | null; va_sid: string | null; name: string | null; given: string | null; surname: string | null }
 
-export async function summariseWork(db: Db): Promise<WorkSummary> {
+/**
+ * `deviceCode` (this enrolment's phone code) names a case started here before sync (`K4821-003`); without it such a
+ * row keeps its short local id.
+ */
+export async function summariseWork(db: Db, deviceCode?: string | null): Promise<WorkSummary> {
   const [drafts, regs, actions, revisions, errors, inProgressDrafts, files] = await Promise.all([
     db.getAllAsync<DraftRecord>(
       `SELECT id, unique_id, death_id, client_death_id, upload_issue,
+              COALESCE(phone_case_seq, (SELECT r.phone_case_seq FROM registrations r WHERE r.client_death_id = drafts.client_death_id)) AS phone_case_seq,
               json_extract(completion, '$.valid') AS valid, json_extract(envelope, '$.data.interview_outcome') AS outcome
        FROM drafts WHERE completed = 1 AND project_id IS NOT NULL ORDER BY updated_at`, []),
-    db.getAllAsync<RegRecord>("SELECT client_death_id, state, json_extract(fields, '$.deceased_name') AS name FROM registrations ORDER BY created_at", []),
+    db.getAllAsync<RegRecord>("SELECT client_death_id, state, json_extract(fields, '$.deceased_name') AS name, phone_case_seq FROM registrations ORDER BY created_at", []),
     db.getAllAsync<ActionRecord>("SELECT client_id, kind, death_id, client_death_id, state FROM case_actions ORDER BY created_at, client_id", []),
     db.getAllAsync<RevisionRecord>(
       `SELECT draft_id, state, json_extract(row_json, '$.refusal_code') AS refusal, json_extract(row_json, '$.va_sid') AS va_sid,
@@ -145,10 +151,12 @@ export async function summariseWork(db: Db): Promise<WorkSummary> {
     db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM drafts WHERE completed = 0", []),
     // Each file of a completed interview the server has not confirmed (docs/policy/phone-attachments.md, decision 5).
     db.getAllAsync<AttachmentRecord>(
-      `SELECT a.id AS id, a.draft_id AS draft_id, a.kind AS kind, d.unique_id AS unique_id
+      `SELECT a.id AS id, a.draft_id AS draft_id, a.kind AS kind, d.unique_id AS unique_id, d.phone_case_seq AS phone_case_seq
          FROM attachments a JOIN drafts d ON d.id = a.draft_id
         WHERE d.completed = 1 AND a.uploaded_at IS NULL ORDER BY a.created_at, a.id`, []),
   ]);
+  const shown = (row: { unique_id?: string | null; phone_case_seq: number | null }) =>
+    formatCaseNumber(row.unique_id, { phoneAlias: phoneAlias(deviceCode, row.phone_case_seq) }) || null;
   const stuckRegs = new Set(regs.filter((reg) => reg.state !== "pending").map((reg) => reg.client_death_id));
   const items: UnsentItem[] = [];
   const add = (item: Omit<UnsentItem, "error"> & { id: string; issue?: string | null }) => {
@@ -162,7 +170,7 @@ export async function summariseWork(db: Db): Promise<WorkSummary> {
     const waitsOnStuck = Boolean(d.client_death_id && !d.death_id && (!regs.some((r) => r.client_death_id === d.client_death_id) || stuckRegs.has(d.client_death_id!)));
     const ok = !d.upload_issue && isUploadableVerdict(d.valid === 1, d.outcome);
     add({
-      key: `d:${d.id}`, id: d.id, kind: "interview", title: d.unique_id ?? d.id.slice(0, 8),
+      key: `d:${d.id}`, id: d.id, kind: "interview", title: shown(d) ?? d.id.slice(0, 8),
       state: !ok || waitsOnStuck ? "attention" : d.client_death_id && !d.death_id ? "waiting" : "ready",
       issue: d.upload_issue ?? (!ok ? "not_ready" : waitsOnStuck ? "registration_not_sent" : null),
     });
@@ -171,10 +179,10 @@ export async function summariseWork(db: Db): Promise<WorkSummary> {
   // A file waits, or needs attention, with its interview; it is unsent work of its own, with its own Ref line.
   for (const f of files) {
     const state = draftState.get(f.draft_id) ?? "ready";
-    add({ key: `f:${f.id}`, id: f.id, kind: "attachment", title: f.unique_id ?? f.draft_id.slice(0, 8), state, issue: state === "attention" ? "not_ready" : null });
+    add({ key: `f:${f.id}`, id: f.id, kind: "attachment", title: shown(f) ?? f.draft_id.slice(0, 8), state, issue: state === "attention" ? "not_ready" : null });
   }
   for (const r of regs) {
-    add({ key: `r:${r.client_death_id}`, id: r.client_death_id, kind: "registration", title: r.name ?? r.client_death_id.slice(0, 8), state: r.state === "pending" ? "ready" : "attention", issue: r.state === "pending" ? null : "needs_edit" });
+    add({ key: `r:${r.client_death_id}`, id: r.client_death_id, kind: "registration", title: r.name ?? shown(r) ?? r.client_death_id.slice(0, 8), state: r.state === "pending" ? "ready" : "attention", issue: r.state === "pending" ? null : "needs_edit" });
   }
   for (const a of actions) {
     const waits = !a.death_id;

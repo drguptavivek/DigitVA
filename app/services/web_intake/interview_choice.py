@@ -113,7 +113,8 @@ def _has_candidate():
 def list_candidates(death: VaDeathRegister, *, redact_names: bool = False) -> list[dict]:
     """The other complete interviews of a submitted case a supervisor may
     choose, newest first: ``{draft_id, interviewer_name, completed_at,
-    outcome}``. Names are for supervisors only (staff identity, as the
+    outcome, case_number, interview_seq, phone_alias}`` (the case's number
+    and alias; a candidate has no submission yet, so no place). Names are for supervisors only (staff identity, as the
     supervision list shows who registered a case); never serve this to an
     interviewer. *redact_names*: the viewer has no personal-data access in
     the case's project, so ``interviewer_name`` is null. One query, joined to
@@ -135,6 +136,7 @@ def list_candidates(death: VaDeathRegister, *, redact_names: bool = False) -> li
             "draft_id": str(draft_id), "interviewer_name": None if redact_names else name,
             "completed_at": completed or (submitted_at.isoformat() if submitted_at else None),
             "outcome": "completed",
+            "case_number": death.unique_id, "interview_seq": None, "phone_alias": death.phone_alias,
         }
         for draft_id, name, submitted_at, completed in rows
     ]

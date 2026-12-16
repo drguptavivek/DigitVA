@@ -96,6 +96,10 @@ class AuthDevice(db.Model):
     client_device_uuid: so.Mapped[uuid.UUID | None] = so.mapped_column(
         sa.Uuid(as_uuid=True), nullable=True, index=True
     )
+    # The phone code (docs/policy/case-numbers.md): one letter other than I,
+    # L, O or S and 4 digits, e.g. K4821; set at insert (map_case_number_aliases),
+    # never reused. A phone's offline cases are labelled <code>-<counter>.
+    device_code: so.Mapped[str | None] = so.mapped_column(sa.String(8), nullable=True, unique=True)
 
 
 class AuthDeviceSigningKey(db.Model):

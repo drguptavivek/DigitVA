@@ -20,6 +20,7 @@ import {
 } from "../cases";
 import { canStartDeathInterview } from "../deathWorkflow";
 import { createDraftStore, getDraftRow, getMeta, setMeta, type Db } from "../drafts";
+import { allocatePhoneCaseSeq } from "../phoneCaseCounter";
 import { reconcileCaseDraft } from "../draftSync";
 import { createNativeDefinitionCache } from "../formDefinitionCache";
 import {
@@ -638,6 +639,7 @@ export async function loadProjectDraft(context: FormLoadContext): Promise<void> 
       locale: config.locale,
       translationVersion: config.translationVersion,
       definitionPin: definition.pin,
+      phoneCaseSeq: allocatePhoneCaseSeq,
     });
     const now = new Date().toISOString();
     const inserted = await store.createBeforeQuestionnaire({

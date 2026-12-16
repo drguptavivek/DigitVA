@@ -3,7 +3,7 @@ title: Workflow And Permissions
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-11
+last_updated: 2026-12-16
 ---
 
 # Workflow And Permissions
@@ -772,6 +772,16 @@ Implementation note:
   their projects plus the top-level units of a tree project; `/sitepi/data`
   authorizes every selection with `authz.can(user, SITE_PI_REPORT, target)`
   (values `<project>:<site>` or `unit:<uuid>`)
+- Case numbers (digitva-awv5d, docs/policy/case-numbers.md): the workflow
+  table's first column is the case number (`POD001-000697`, `/2` from the
+  second interview, ` [K4821-003]` for a phone alias), else `va_sid` while
+  the submission has none; the report query selects it (the case's register
+  row by `unique_id = case_number`, its old ids from
+  `map_case_number_aliases`). The table filters in the browser
+  (DataTables): the cell's `data-search` carries the number, its unpadded
+  form, `/n`, the alias with and without padding, old ids and `va_sid`, so
+  `pod001 697`, `K4821-3` and `DH01-000697` find the row. There is no server
+  search on `/sitepi/data`; every row shown is already in the report's scope.
 
 ## Permissions Model
 

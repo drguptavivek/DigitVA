@@ -80,6 +80,8 @@ export interface DraftRow {
   base_updated_at?: string | null;
   draft_sync_dirty?: number;
   draft_sync_blocked?: number;
+  /** The phone counter of a case started on this phone without a server case (docs/policy/case-numbers.md). */
+  phone_case_seq?: number | null;
   /** The envelope's startedAt / completedAt, read by listDrafts for the Interviews list. */
   started_at?: string | null;
   completed_at?: string | null;
@@ -109,7 +111,7 @@ export interface DraftBinding {
   prefill?: unknown;
 }
 
-const ROW_COLUMNS = "id, project_id, site_id, org_unit_id, completed, updated_at, death_id, unique_id, client_death_id, upload_issue, upload_issue_unique_id, server_draft_id, base_updated_at, draft_sync_dirty, draft_sync_blocked";
+const ROW_COLUMNS = "id, project_id, site_id, org_unit_id, completed, updated_at, death_id, unique_id, client_death_id, upload_issue, upload_issue_unique_id, server_draft_id, base_updated_at, draft_sync_dirty, draft_sync_blocked, phone_case_seq";
 const CONSENT_PENDING_PREFIX = "consent:pending:";
 export const consentPendingKey = (id: string) => `${CONSENT_PENDING_PREFIX}${id}`;
 // Capture the marker with the row. A read on this handle can see both before a transaction rolls back.
@@ -378,6 +380,14 @@ export async function migrate(db: Db): Promise<void> {
       await db.execAsync(`ALTER TABLE ${table} ADD COLUMN project_id TEXT`);
     }
   }
+  // Case numbers (docs/policy/case-numbers.md): the phone counter a new case took when it was started here, kept until
+  // the server acknowledges it. Additive and nullable: rows from before have none and are never rewritten.
+  for (const table of ["drafts", "registrations"] as const) {
+    const tableColumns = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`, []);
+    if (!tableColumns.some((column) => column.name === "phone_case_seq")) {
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN phone_case_seq INTEGER`);
+    }
+  }
   await db.execAsync(`
     CREATE INDEX IF NOT EXISTS ix_drafts_sync_selection
       ON drafts(project_id, id)
@@ -495,7 +505,14 @@ export type DraftStore = WhoVaDraftStore & {
  */
 export function createDraftStore(
   db: Db,
-  host: { projectId: string; siteId: string; orgUnitId?: string | null; binding?: DraftBinding; locale?: string; translationVersion?: number; definitionPin?: DefinitionPin | null }
+  host: {
+    projectId: string; siteId: string; orgUnitId?: string | null; binding?: DraftBinding; locale?: string; translationVersion?: number; definitionPin?: DefinitionPin | null;
+    /**
+     * The phone counter source (src/phoneCaseCounter.ts) for an enrolled phone; a standalone sandbox passes none. A new
+     * draft with no server case and no registration is a new case: its first insert takes the next counter.
+     */
+    phoneCaseSeq?: () => Promise<number | null>;
+  }
 ): DraftStore {
   const binding = host.binding ?? { projectId: host.projectId };
   if (binding.projectId !== host.projectId) throw new Error("project_mismatch");
@@ -535,6 +552,8 @@ export function createDraftStore(
         (EXISTS (SELECT 1 FROM meta WHERE key = ?) OR NOT EXISTS (SELECT 1 FROM meta WHERE key IN (?, ?) AND json_extract(value, '$.envelope.decision') = 'refused'))`;
       const guardParams = [`consent:server-refused:${draft.id}`, `consent:draft:${draft.id}`, `consent:draft:${draft.id}`, `consent:reg:${regId ?? ""}`, `consent:death:${deathId ?? ""}`];
       const envelope = JSON.stringify(envelopeWithDeviceTimes(draft, existing?.envelope ?? null, openedAt, host));
+      const phoneCaseSeq = !existing && !binding.deathId && !binding.clientDeathId && host.phoneCaseSeq ? await host.phoneCaseSeq() : null;
+      guard.assertCurrent();
       const params = [
         draft.id,
         host.projectId,
@@ -545,7 +564,8 @@ export function createDraftStore(
         binding.deathId ?? null,
         binding.uniqueId ?? null,
         binding.clientDeathId ?? null,
-        refused || !persistPrefill || binding.prefill === undefined ? null : JSON.stringify(binding.prefill)
+        refused || !persistPrefill || binding.prefill === undefined ? null : JSON.stringify(binding.prefill),
+        phoneCaseSeq,
       ];
       guard.assertCurrent();
       const result = existing
@@ -557,8 +577,8 @@ export function createDraftStore(
           [envelope, draft.updatedAt, shellPrefill, draft.id, existing.envelope, existing.updated_at, ...(refused ? [] : guardParams)]
         )
         : await storeDb.runAsync(
-          `INSERT INTO drafts (id, project_id, site_id, org_unit_id, updated_at, envelope, death_id, unique_id, client_death_id, prefill)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${refused ? "1" : consentGuard}
+          `INSERT INTO drafts (id, project_id, site_id, org_unit_id, updated_at, envelope, death_id, unique_id, client_death_id, prefill, phone_case_seq)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${refused ? "1" : consentGuard}
            ON CONFLICT(id) DO NOTHING`,
           [...params, ...(refused ? [] : guardParams)]
         );
@@ -878,6 +898,8 @@ export interface CompletedDraft {
   death_id: string | null;
   client_death_id: string | null;
   base_updated_at?: string | null;
+  /** Sent as `phone_case_seq` with a case started on this phone (docs/policy/case-numbers.md). */
+  phone_case_seq?: number | null;
   draft: DeviceTimedDraft;
   completion: Completion | null;
   envelope: string;
@@ -897,10 +919,11 @@ interface CompletedDraftRow {
   death_id: string | null;
   client_death_id: string | null;
   base_updated_at: string | null;
+  phone_case_seq: number | null;
   envelope: string;
   completion: string | null;
 }
-const COMPLETED_COLUMNS = "id, project_id, site_id, org_unit_id, death_id, client_death_id, base_updated_at, envelope, completion";
+const COMPLETED_COLUMNS = "id, project_id, site_id, org_unit_id, death_id, client_death_id, base_updated_at, phone_case_seq, envelope, completion";
 
 /** Completed drafts with their envelopes and verdicts, oldest first, for upload. */
 export async function completedDrafts(db: Db, projectId?: string): Promise<CompletedDraft[]> {
@@ -927,6 +950,7 @@ function toCompletedDraft(row: CompletedDraftRow): CompletedDraft {
     death_id: row.death_id,
     client_death_id: row.client_death_id,
     base_updated_at: row.base_updated_at,
+    phone_case_seq: row.phone_case_seq ?? null,
     // Reduced here so a pre-update completed draft never uploads (or hashes)
     // the full number; `envelope` stays the stored text for the exact-match delete.
     draft: reduceLegacyNationalId(JSON.parse(row.envelope) as DeviceTimedDraft),

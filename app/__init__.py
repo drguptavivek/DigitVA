@@ -402,6 +402,7 @@ def create_app(config_class=None, register_routes=True):
         "smartva",
         "backups",
         "web_intake",
+        "case_numbers",
         "devices",
         "schema_drift",
         "xlsform",

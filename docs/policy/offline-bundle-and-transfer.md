@@ -3,7 +3,7 @@ title: Offline PHC App, Bundle Format and Transfer
 doc_type: policy
 status: proposed
 owner: Vivek Gupta
-last_updated: 2026-11-06
+last_updated: 2026-12-16
 ---
 
 # Offline PHC App, Bundle Format and Transfer
@@ -206,6 +206,14 @@ fields** (`informant_name`, `informant_phone`, `informant_phone_2`,
 registration `consent` record (owner decision 4), which the server processes
 in the same savepoint as the registration; otherwise `consent_required`. A
 registration without consent carries none of them.
+Optional, additive (`digitva-awv5d`, [case-numbers.md](case-numbers.md)):
+`phone_device_code` (the `device_code` of the phone that collected the case,
+not the station's) and `phone_case_seq` (that phone's counter for the case,
+1..999999). The server makes the alias `<phone_device_code>-<counter>` only
+when the code names an enrolled device; otherwise the case is kept without an
+alias and the miss is logged. They never refuse a record. A station or phone
+that does not send them is unchanged; a server before this change refuses
+them as unknown keys, so the server must be deployed first.
 
 **`death_correction`** and **`identifiers_set`** (owner decision 6): a
 station supervisor's correction of death details or registration numbers,

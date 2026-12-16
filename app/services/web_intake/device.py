@@ -17,6 +17,7 @@ from app import db
 from app.models import (
     MapCaseContactAttempt,
     VaDeathRegister,
+    VaSubmissions,
     VaUsers,
     VaWebIntakeAttachment,
     VaWebIntakeDraft,
@@ -719,13 +720,19 @@ def serialize_device_upload(draft: VaWebIntakeDraft) -> dict:
     resend gets the same ``va_sid``, case and outcome as the first upload;
     ``case.status`` is the case's current state."""
     death = db.session.get(VaDeathRegister, draft.death_id) if draft.death_id else None
+    submission = db.session.get(VaSubmissions, draft.va_sid) if draft.va_sid else None
     return {
         "va_sid": draft.va_sid,
         "case": {
             "death_id": str(death.death_id) if death else None,
-            "unique_id": draft.unique_id,
+            # The case's current number (an old draft may still hold its pre-cutover id).
+            "unique_id": death.unique_id if death else draft.unique_id,
             "status": death.status if death else None,
+            # Additive (docs/policy/case-numbers.md): the phone's own label of the case.
+            "phone_alias": death.phone_alias if death else None,
         },
+        # Additive: this interview's place in its case (/2 when 2).
+        "interview_seq": submission.interview_seq if submission else None,
         "outcome": (draft.meta or {}).get("interviewOutcome"),
         "superseded": draft.status == "superseded",
         "answers_sha256": draft.answers_sha256,

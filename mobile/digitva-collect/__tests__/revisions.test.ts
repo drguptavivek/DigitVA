@@ -9,6 +9,7 @@ jest.mock("expo-crypto", () => ({
 jest.mock("../src/auth", () => ({
   authedRequest: jest.fn(),
   trainingProjectFor: jest.fn(() => undefined),
+  accessSummaryForDisplay: jest.fn(async () => ({ training: { areas: ["interview"] } })),
   SessionRevokedError: class SessionRevokedError extends Error {},
   SignInRequiredError: class SignInRequiredError extends Error {}
 }));
@@ -95,6 +96,14 @@ describe("native submitted interview revisions", () => {
 
     trainingProjectFor.mockReturnValue("TRN01");
     try {
+      // Coding-only and review-only training accounts never ask (the server answers 403).
+      const { accessSummaryForDisplay } = jest.requireMock("../src/auth") as { accessSummaryForDisplay: jest.Mock };
+      for (const areas of [["coding"], ["review"], []]) {
+        accessSummaryForDisplay.mockResolvedValueOnce({ training: { areas } });
+        request.mockClear();
+        expect(await fetchSubmittedRevisions(USER)).toEqual([summary()]);
+        expect(request).toHaveBeenCalledTimes(1);
+      }
       request.mockClear();
       expect(await fetchSubmittedRevisions(USER)).toEqual([summary(), training]);
       expect(request.mock.calls.map((call) => call[2])).toEqual([undefined, { projectId: "TRN01" }]);

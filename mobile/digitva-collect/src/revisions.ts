@@ -8,9 +8,10 @@ import { clockOffsetField } from "./phoneClock";
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import { createWhoVa2022Instrument, reduceNationalIdData, type SubmissionData, type WhoVaDraft, type WhoVaDraftStore } from "@drguptavivek/who-2022-va";
 import { ApiError, INTAKE_API } from "./api";
-import { authedRequest, SessionRevokedError, SignInRequiredError, trainingProjectFor } from "./auth";
+import { accessSummaryForDisplay, authedRequest, SessionRevokedError, SignInRequiredError, trainingProjectFor } from "./auth";
 import { createProjectStoreGuard, localDateTimeWithOffset, type Completion, type Db, type DeviceTimedDraft } from "./drafts";
 import { readDefinitionPin, withDefinitionPin } from "./formDefinitionRuntime";
+import { trainingAreas } from "./training";
 import { clearSendError, noteSendError } from "./unsentWork";
 import { isAccountGate } from "./uploadRefusal";
 
@@ -24,6 +25,9 @@ export interface SubmittedRevisionSummary {
   death_id: string | null;
   va_sid: string;
   unique_id?: string;
+  /** The case's phone alias and this interview's number (docs/policy/case-numbers.md); absent from older servers. */
+  phone_alias?: string;
+  interview_seq?: number;
   deceased_name?: string;
   status?: string;
   current_section?: string | null;
@@ -129,6 +133,8 @@ function parseSummary(value: unknown): SubmittedRevisionSummary {
       death_id: value.death_id,
     va_sid: value.va_sid,
     ...(typeof value.unique_id === "string" ? { unique_id: value.unique_id } : {}),
+    ...(typeof value.phone_alias === "string" && value.phone_alias ? { phone_alias: value.phone_alias } : {}),
+    ...(Number.isInteger(value.interview_seq) && (value.interview_seq as number) >= 1 ? { interview_seq: value.interview_seq as number } : {}),
     ...(typeof value.deceased_name === "string" && value.deceased_name ? { deceased_name: value.deceased_name } : {}),
     status: "submitted",
     ...(typeof value.current_section === "string" || value.current_section === null ? { current_section: value.current_section } : {}),
@@ -153,6 +159,8 @@ export async function fetchSubmittedRevisions(userId: string): Promise<Submitted
   const normal = await read();
   const trainingProjectId = trainingProjectFor(userId);
   if (!trainingProjectId) return normal;
+  // Only an interviewing training account may list training interviews; coding-only and review-only accounts get a 403.
+  if (!trainingAreas(await accessSummaryForDisplay(userId)).includes("interview")) return normal;
   const training = await read(trainingProjectId).catch((error: unknown) => {
     if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401) return [];
     throw error;

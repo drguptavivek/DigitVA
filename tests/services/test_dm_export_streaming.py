@@ -260,7 +260,12 @@ class DmExportStreamingTests(BaseTestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def _golden(self, name):
+    def _golden(self, name, actual=None):
+        # DM_EXPORT_GOLDEN_REGEN=1 rewrites a file from *actual*, as
+        # test_dm_export_golden (only on purpose: the case-number columns, digitva-awv5d).
+        if actual is not None and os.environ.get("DM_EXPORT_GOLDEN_REGEN") == "1":
+            with open(GOLDEN_DIR / name, "w", encoding="utf-8", newline="") as handle:
+                handle.write(actual)
         with open(GOLDEN_DIR / name, encoding="utf-8", newline="") as handle:
             return handle.read()
 
@@ -273,15 +278,17 @@ class DmExportStreamingTests(BaseTestCase):
     # -- golden: byte-identical to the pre-streaming output -------------------
 
     def test_submissions_export_matches_the_golden_file_unredacted(self):
+        actual = self._submissions(redact=False)
         self.assertEqual(
-            _split_records(self._submissions(redact=False), "uuid:lj7u-"),
-            _split_records(self._golden("submissions_plain.csv"), "uuid:lj7u-"),
+            _split_records(actual, "uuid:lj7u-"),
+            _split_records(self._golden("submissions_plain.csv", actual), "uuid:lj7u-"),
         )
 
     def test_submissions_export_matches_the_golden_file_redacted(self):
+        actual = self._submissions(redact=True)
         self.assertEqual(
-            _split_records(self._submissions(redact=True), "uuid:lj7u-"),
-            _split_records(self._golden("submissions_redacted.csv"), "uuid:lj7u-"),
+            _split_records(actual, "uuid:lj7u-"),
+            _split_records(self._golden("submissions_redacted.csv", actual), "uuid:lj7u-"),
         )
 
     def test_smartva_input_export_matches_the_golden_file(self):

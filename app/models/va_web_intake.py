@@ -58,6 +58,9 @@ class VaDeathRegister(db.Model):
     __tablename__ = "va_death_register"
     __table_args__ = (
         sa.UniqueConstraint("unique_id", name="uq_va_death_register_unique_id"),
+        # death_number is the per-project number of the case number
+        # <project_id>-<digits> (docs/policy/case-numbers.md).
+        sa.UniqueConstraint("project_id", "death_number", name="uq_va_death_register_project_death_number"),
         sa.Index("ix_va_death_register_project_status", "project_id", "status"),
         # The possible-duplicate check windows candidates by date of death.
         sa.Index("ix_va_death_register_project_dod", "project_id", "date_of_death"),
@@ -234,6 +237,10 @@ class VaDeathRegister(db.Model):
     # The device app's UUID for a death registered offline (Path B
     # idempotency key); NULL for a web registration. Unique where present.
     client_death_id: so.Mapped[uuid.UUID | None] = so.mapped_column(sa.Uuid(as_uuid=True), nullable=True)
+    # The phone's own label of a case started offline, <device code>-<counter>
+    # (K4821-003), built by the server from the uploading device's code; kept
+    # for good, also in map_case_number_aliases. NULL without one.
+    phone_alias: so.Mapped[str | None] = so.mapped_column(sa.String(32), nullable=True, unique=True)
     # Sealed personal columns (PII slice 2, docs/kb/pii-slice-2.md). With
     # REGISTER_PII_SPLIT_ENABLED the sealed set lives in ``pii_sealed``
     # (``{field: "v1:aes256gcm:..."}``, one DEK wrapped in ``pii_dek_wrapped``)

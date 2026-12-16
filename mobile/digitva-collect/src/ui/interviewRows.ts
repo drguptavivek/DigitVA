@@ -13,6 +13,7 @@ import type { SendRefusal } from "../unsentWork";
 import type { RevisionRow, SubmittedRevisionSummary } from "../revisions";
 import { otherDraftWarning } from "./CaseCard";
 import { matchesSearch } from "./caseSearch";
+import { formatCaseNumber, phoneAlias } from "../caseNumbers";
 import type { CaseBadge } from "./CaseCard";
 
 export type InterviewKind = "drafts" | "todo" | "sent" | "revisions";
@@ -44,6 +45,8 @@ export interface InterviewItem {
   deathId?: string;
   projectId?: string;
   uniqueId?: string;
+  /** The case number as shown (`POD001-000697/2 [K4821-003]`, or `K4821-003` before sync), for copy text and labels. */
+  caseLabel?: string;
   /** The card shows a call icon: a downloaded case with a dialable number, or a listed row that says it has one. */
   hasPhone?: boolean;
   /** The downloaded case's first dialable number, held in memory only; absent for a listed row (fetched on tap). */
@@ -79,6 +82,8 @@ export interface InterviewSources {
   refusals?: Map<string, SendRefusal>;
   /** The shell's last sync, so an undated "another interviewer started this" line can say how fresh it is. */
   sync?: { lastAt?: number };
+  /** This enrolment's phone code (`K4821`): a case started here shows `K4821-003` before sync. None: nothing shown. */
+  deviceCode?: string | null;
 }
 
 const TERMINAL_CASE_STATES = new Set(["completed", "submitted", "cancelled", "closed", "duplicate", "not_codeable"]);
@@ -91,7 +96,12 @@ interface FlatCase {
   other_complete_interview?: boolean; code_now?: boolean; my_draft_id: string | null;
   /** The register stored only the year (1 July placeholder): show just the year. Absent from older servers. */
   diedYearOnly?: boolean; hasPhone?: boolean; phone?: string;
+  phone_alias?: string | null; interview_seq?: number | null;
 }
+
+/** A case or submitted interview's shown number: `POD001-000697`, `/n` from the second interview, `[alias]` after. */
+const shownNumber = (row: { unique_id?: string | null; phone_alias?: string | null; interview_seq?: number | null }): string =>
+  formatCaseNumber(row.unique_id, { interviewSeq: row.interview_seq, phoneAlias: row.phone_alias });
 
 const yearOnlyFlag = (...sources: unknown[]): boolean =>
   sources.some((source) => (source as { date_of_death_year_only?: unknown } | null | undefined)?.date_of_death_year_only === true);
@@ -204,16 +214,22 @@ export function buildInterviewItems(src: InterviewSources): InterviewItem[] {
   const draftIds = new Set(src.drafts.map((draft) => draft.unique_id).filter(Boolean));
   const byUnique = new Map([...cases.values()].map((row) => [row.unique_id, row]));
 
+  // A draft waiting on a registration made here shows that case's counter.
+  const registrationSeq = new Map(src.registrations.map((reg) => [reg.client_death_id, reg.phone_case_seq]));
   const items: InterviewItem[] = [];
   for (const draft of src.drafts) {
     const known = (draft.death_id ? cases.get(draft.death_id) : undefined) ?? (draft.unique_id ? byUnique.get(draft.unique_id) : undefined);
     const ready = draft.completed === 1;
+    // A draft is an interview not yet received, so it has no `/n`; a case started here shows its phone alias.
+    const pending = phoneAlias(src.deviceCode, draft.phone_case_seq ?? (draft.client_death_id ? registrationSeq.get(draft.client_death_id) : null));
+    const label = formatCaseNumber(known?.unique_id ?? draft.unique_id, { phoneAlias: known?.phone_alias ?? pending }) || undefined;
     items.push({
       key: `draft-${draft.id}`, kind: "drafts",
       // The linked case's name wins, then the name typed into the draft. A draft with neither and no case id yet is
       // "Untitled"; its short local id stays as the small muted line.
-      title: known?.name || draft.deceased_name || draft.unique_id || t("untitledInterview"),
-      caseId: known?.name ? known.unique_id : draft.deceased_name ? draft.unique_id ?? draft.id.slice(0, 8) : draft.unique_id ? undefined : draft.id.slice(0, 8),
+      title: known?.name || draft.deceased_name || label || t("untitledInterview"),
+      caseId: known?.name || draft.deceased_name ? label ?? draft.id.slice(0, 8) : label ? undefined : draft.id.slice(0, 8),
+      caseLabel: label,
       ageYears: known?.age, sex: known?.sex, dateOfDeath: diedText(known?.died, known?.diedYearOnly), unit: known?.unit_name ?? undefined,
       deathId: known?.death_id, projectId: known?.project_id ?? draft.project_id ?? undefined, uniqueId: known?.unique_id ?? draft.unique_id ?? undefined,
       hasPhone: known?.hasPhone, phone: known?.phone,
@@ -229,32 +245,35 @@ export function buildInterviewItems(src: InterviewSources): InterviewItem[] {
       retryDemo: draft.upload_issue === "demo_limit" || draft.upload_issue === "case_conflict" ? draft : undefined,
       retryLabel: draft.upload_issue === "case_conflict" ? t("retryHeld") : undefined,
       deletable: !ready && !draft.server_draft_id && !draft.base_updated_at && draft.upload_issue == null && !src.refusals?.get(draft.id) ? draft : undefined,
-      search: [known?.name, draft.deceased_name, draft.unique_id, known?.unique_id, known?.unit_name, known?.village],
+      search: [known?.name, draft.deceased_name, draft.unique_id, known?.unique_id, known?.phone_alias, pending, known?.unit_name, known?.village],
       updatedAt: draft.updated_at,
     });
   }
   for (const reg of src.registrations) {
     const attention = reg.state === "needs_edit";
     const refusalOnly = (reg.fields as unknown as Record<string, unknown>).refusal_only === true;
+    const pending = phoneAlias(src.deviceCode, reg.phone_case_seq) ?? undefined;
     items.push({
       key: `registration-${reg.client_death_id}`, kind: "drafts", title: refusalOnly ? t("outcome_refused") : reg.fields.deceased_name,
+      caseId: pending, caseLabel: pending,
       sex: reg.fields.deceased_sex, dateOfDeath: dateOnly(reg.fields.date_of_death),
       badge: { label: attention ? t("needsEdit") : t("pendingSend"), tone: attention ? "warning" : "neutral" },
       action: refusalOnly ? undefined : { type: "registration", clientDeathId: reg.client_death_id, label: t("viewDetails") },
       timeText: whenText("interviewSaved", reg.created_at),
-      lines: attention ? refusalLine(src.refusals?.get(reg.client_death_id)) : [], search: [reg.fields.deceased_name], updatedAt: reg.created_at,
+      lines: attention ? refusalLine(src.refusals?.get(reg.client_death_id)) : [], search: [reg.fields.deceased_name, pending], updatedAt: reg.created_at,
     });
   }
   for (const row of src.revisions) {
     const name = revisionName(row);
+    const label = shownNumber(row) || undefined;
     items.push({
-      key: `revision-${row.draft_id}`, kind: "revisions", title: name ?? row.unique_id ?? row.draft_id.slice(0, 8),
-      caseId: name ? (row.unique_id ?? undefined) : undefined,
+      key: `revision-${row.draft_id}`, kind: "revisions", title: name ?? label ?? row.draft_id.slice(0, 8),
+      caseId: name ? label : undefined, caseLabel: label,
       badge: { label: t("badgeRevision"), tone: row.state === "attention" ? "warning" : "accent" },
       action: { type: "revise", source: row, label: t("reviseInterview") },
       timeText: whenText("interviewSaved", row.updated_at),
       lines: [{ text: localRevisionStatus(row), tone: row.state === "attention" ? "error" : undefined }],
-      search: [name, row.unique_id], updatedAt: row.updated_at,
+      search: [name, row.unique_id, label], updatedAt: row.updated_at,
     });
   }
   // The server calls a refused case restartable (a contact-outcome refusal sets it too), so a refused case counts as
@@ -265,9 +284,10 @@ export function buildInterviewItems(src: InterviewSources): InterviewItem[] {
     const terminal = TERMINAL_CASE_STATES.has(row.state) ||
       row.state === "refused" && (submittedDeaths.has(row.death_id) || row.other_complete_interview === true);
     const startable = !terminal && canStartDeathInterview(row.state);
+    const label = shownNumber(row);
     items.push({
-      key: `case-${row.death_id}`, kind: terminal ? "sent" : "todo", title: row.name || row.unique_id,
-      caseId: row.name ? row.unique_id : undefined, ageYears: row.age, sex: row.sex, dateOfDeath: diedText(row.died, row.diedYearOnly),
+      key: `case-${row.death_id}`, kind: terminal ? "sent" : "todo", title: row.name || label,
+      caseId: row.name ? label : undefined, caseLabel: label, ageYears: row.age, sex: row.sex, dateOfDeath: diedText(row.died, row.diedYearOnly),
       unit: row.unit_name ?? undefined,
       deathId: row.death_id, projectId: row.project_id, uniqueId: row.unique_id, hasPhone: row.hasPhone, phone: row.phone,
       badge: terminal ? { label: t("badgeSent"), tone: "neutral" } : { label: t("badgeTodo"), tone: "accent" },
@@ -275,7 +295,7 @@ export function buildInterviewItems(src: InterviewSources): InterviewItem[] {
       // Only a finished case has a key time: the server's last change is when it was accepted.
       timeText: terminal ? whenText("interviewSubmittedAt", row.updated_at) : undefined,
       lines: caseLines(row, src.sync),
-      search: [row.name, row.unique_id, row.unit_name, row.village], updatedAt: row.updated_at,
+      search: [row.name, row.unique_id, label, row.unit_name, row.village], updatedAt: row.updated_at,
     });
   }
   const casedDeaths = new Set(cases.keys());
@@ -283,13 +303,14 @@ export function buildInterviewItems(src: InterviewSources): InterviewItem[] {
     // A submitted interview whose case is already listed (and not as a draft) is the same row, not a second one.
     if (row.death_id && casedDeaths.has(row.death_id)) continue;
     const name = revisionName(row);
+    const label = shownNumber(row) || undefined;
     items.push({
-      key: `sent-${row.draft_id}`, kind: "sent", title: name ?? row.unique_id ?? row.draft_id.slice(0, 8),
-      caseId: name ? (row.unique_id ?? undefined) : undefined,
+      key: `sent-${row.draft_id}`, kind: "sent", title: name ?? label ?? row.draft_id.slice(0, 8),
+      caseId: name ? label : undefined, caseLabel: label,
       badge: { label: t("badgeSent"), tone: "neutral" },
       action: { type: "revise", source: row, label: t("reviseInterview") }, lines: [],
       timeText: whenText("interviewSubmittedAt", row.updated_at),
-      search: [name, row.unique_id], updatedAt: row.updated_at ?? "",
+      search: [name, row.unique_id, label], updatedAt: row.updated_at ?? "",
     });
   }
   const order: Record<InterviewKind, number> = { drafts: 0, revisions: 1, todo: 2, sent: 3 };

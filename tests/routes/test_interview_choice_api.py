@@ -279,6 +279,9 @@ class InterviewChoiceTests(BaseTestCase):
         self.assertEqual(candidates[0]["interviewer_name"], self.bela.name)
         self.assertEqual(candidates[0]["outcome"], "completed")
         self.assertTrue(candidates[0]["completed_at"])
+        case = db.session.get(VaDeathRegister, uuid.UUID(death_id))
+        self.assertEqual((candidates[0]["case_number"], candidates[0]["interview_seq"], candidates[0]["phone_alias"]),
+                         (case.unique_id, None, None))
         self.assertIs(detail.get_json()["case"]["other_complete_interview"], True)
 
     def test_a_superseded_copy_made_by_a_browser_submit_records_its_outcome(self):
@@ -407,6 +410,10 @@ class InterviewChoiceTests(BaseTestCase):
         self.assertEqual((case["va_sid"], case["state"]), (va_sid, "submitted"))
         self.assertIs(case["other_complete_interview"], True)  # Alice's is now the candidate
         db.session.expire_all()
+        # The same interview: its number stays (docs/policy/case-numbers.md).
+        submission = db.session.get(VaSubmissions, va_sid)
+        self.assertEqual((submission.case_number, submission.interview_seq),
+                         (db.session.get(VaDeathRegister, uuid.UUID(death_id)).unique_id, 1))
         # The same submission, the new interviewer's answers as a new version.
         version = get_active_payload_version(va_sid)
         self.assertNotEqual(version.payload_version_id, before_id)

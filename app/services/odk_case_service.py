@@ -16,7 +16,6 @@ from sqlalchemy.exc import IntegrityError
 from app import db
 from app.models import (
     MapCaseTransition,
-    MasOrgUnit,
     VaDeathRegister,
     VaForms,
     VaSubmissionPayloadVersion,
@@ -60,14 +59,26 @@ def _identity_or_none(payload: dict) -> dict | None:
     return identity if all(identity.get(key) for key in _IDENTITY_KEYS) else None
 
 
-def _is_lost_race(exc: Exception) -> bool:
-    """True when *exc* is the va_sid unique index: another run made the case first."""
-    return isinstance(exc, IntegrityError) and ODK_SID_INDEX in str(exc.orig)
+#: A case made for a submission takes the submission's own number, so a second
+#: run for the same submission can trip the number's unique keys before the
+#: va_sid index.
+_NUMBER_KEYS = ("uq_va_death_register_unique_id", "uq_va_death_register_project_death_number")
+
+
+def _is_lost_race(exc: Exception, va_sid) -> bool:
+    """True when another run made this submission's case first: the va_sid
+    index, or a number key while that case now exists (else a real clash)."""
+    if not isinstance(exc, IntegrityError):
+        return False
+    if ODK_SID_INDEX in str(exc.orig):
+        return True
+    return any(key in str(exc.orig) for key in _NUMBER_KEYS) and bool(db.session.scalar(
+        sa.select(sa.exists().where(VaDeathRegister.va_sid == va_sid, VaDeathRegister.source == "odk"))))
 
 
 def _log_case_failure(va_sid, exc: Exception) -> None:
     """Log a case that was not created. Only va_sid and the error class: the text can carry values."""
-    if _is_lost_race(exc):
+    if _is_lost_race(exc, va_sid):
         log.info("ODK case not created, one exists for this submission | va_sid=%s", va_sid)
         return
     log.warning(
@@ -91,8 +102,15 @@ def _insert_case(*, va_sid, org_unit_id, project_id, site_id, payload, identity)
 
     The caller owns the savepoint, so a raise rolls back only this case.
     """
-    unit = db.session.get(MasOrgUnit, org_unit_id) if org_unit_id else None
-    number, unique_id = _allocate_unique_id(unit.unit_code if unit else site_id)
+    submission = db.session.get(VaSubmissions, va_sid)
+    if submission is not None and submission.case_number:
+        # Numbered at sync without a case: the case takes that number.
+        unique_id = submission.case_number
+        number = int(unique_id.rsplit("-", 1)[1])
+    else:
+        number, unique_id = _allocate_unique_id(project_id)
+        if submission is not None:
+            submission.case_number, submission.interview_seq = unique_id, 1
     case = VaDeathRegister(
         project_id=project_id,
         site_id=site_id,
@@ -237,7 +255,7 @@ def backfill_odk_cases(*, project_id: str | None = None, dry_run: bool = False) 
                     )
             except Exception as exc:
                 _log_case_failure(row.va_sid, exc)
-                if not _is_lost_race(exc):
+                if not _is_lost_race(exc, row.va_sid):
                     counts["failed"] += 1
                 continue
             counts["created"] += 1

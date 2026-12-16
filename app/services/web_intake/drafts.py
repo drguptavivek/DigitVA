@@ -409,8 +409,7 @@ def start_draft(user: VaUsers, *, project_id: str, site_id: str, org_unit_id: ob
     if death is not None:
         _begin_interview(death, user)
     else:
-        unit = db.session.get(MasOrgUnit, resolved_org_unit_id) if resolved_org_unit_id else None
-        number, unique_id = _allocate_unique_id(unit.unit_code if unit else site_id)
+        number, unique_id = _allocate_unique_id(project_id)
         death = cases.open_case(
             VaDeathRegister(
                 project_id=project_id,

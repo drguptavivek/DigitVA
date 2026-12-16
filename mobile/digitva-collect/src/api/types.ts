@@ -425,6 +425,9 @@ export interface IntakeBootstrap {
 export interface CaseRow {
   death_id: string;
   unique_id: string;
+  /** The phone alias (`K4821-003`) and interview number (docs/policy/case-numbers.md); absent from older servers. */
+  phone_alias?: string | null;
+  interview_seq?: number | null;
   deceased_name?: string;
   deceased_sex?: string;
   date_of_death?: string;
@@ -563,6 +566,9 @@ export interface CaseDetail extends CaseRow {
 export interface DraftSummary {
   draft_id: string;
   unique_id?: string;
+  /** The case's phone alias and the interview number (docs/policy/case-numbers.md); absent from older servers. */
+  phone_alias?: string | null;
+  interview_seq?: number | null;
   project_id: string;
   site_id: string;
   site_name?: string;

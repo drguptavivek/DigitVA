@@ -92,7 +92,7 @@ class PasswordEnrolTests(BaseTestCase):
         self.assertEqual(response.status_code, 201, response.get_json())
         body = response.get_json()
         self.assertEqual(set(body), {
-            "device_id", "device_secret", "project", "projects", "server_time", "access_token",
+            "device_code", "device_id", "device_secret", "project", "projects", "server_time", "access_token",
             "access_expires_at",
             "refresh_token", "refresh_expires_at", "user", "terms_required", "access",
         })

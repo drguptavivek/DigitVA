@@ -667,9 +667,10 @@ function InterviewWorklist({ interviews, filter }: { interviews: boolean; filter
       revisions: visible(revisions),
       refusals,
       sync: shell.sync,
+      deviceCode: device?.device_code,
     });
     // uiLocale: the card words (badge, action, time) are translated when built, so a language change rebuilds them.
-  }, [projects, selectedProjectId, drafts, registrations, cases, onlineCases, submittedRevisions, revisions, refusals, shell.sync.lastAt, uiLocale]);
+  }, [projects, selectedProjectId, drafts, registrations, cases, onlineCases, submittedRevisions, revisions, refusals, shell.sync.lastAt, uiLocale, device?.device_code]);
   useEffect(() => {
     if (db && userId && referenceRead) {
       holdWorklist(userId, db, { drafts, refusals, revisions, cases, registrations, actions, pausedProjects, submittedRevisions, onlineCases, referenceData, selectedProjectId });

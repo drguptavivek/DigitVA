@@ -29,6 +29,7 @@ from app.services.org_common import (
     _get_project,
     _to_bool,
     normalize_code,
+    normalize_unit_code,
     normalize_level_code,
 )
 from app.services.org_levels_units import (
@@ -699,6 +700,8 @@ def _import_units(project_id, rows, plan, deactivate_missing):
     for _, i, row in indexed:
         try:
             code = normalize_code(row.get("unit_code"), what="Unit code")
+            if code not in existing:
+                normalize_unit_code(code)
             if code in seen:
                 raise OrganizationError(f"duplicate unit code {code!r}")
             level = levels.get(normalize_level_code(row.get("level_code")))

@@ -40,6 +40,7 @@ from app.models import (
     VaWebIntakeAttachment,
     VaWebIntakeDraft,
 )
+from app.models.map_case_number_aliases import MapCaseNumberAlias
 from app.services import bundle_ingest_service as service
 from app.services import consent_service, station_config_service
 from app.services import device_auth_service as devices
@@ -372,6 +373,25 @@ class BundleIngestApiTests(BaseTestCase):
         # A duplicate writes nothing, so no further audit row.
         self.assertEqual(db.session.scalar(sa.select(sa.func.count()).select_from(MapCaseTransition).where(
             MapCaseTransition.action == "station_record")), audits)
+
+    def test_a_registration_accepts_phone_alias_keys_but_stores_no_alias(self):
+        """docs/policy/case-numbers.md (owner 2026-12-16): station-entered
+        cases get no bracketed alias; bundles that still send the phone's
+        code and counter are accepted unchanged."""
+        phone = AuthDevice(project_id=PROJECT, name="Collect Plus phone", platform="android", secret_hash="x" * 64)
+        db.session.add(phone)
+        db.session.commit()
+        self.assertIsNotNone(phone.device_code)
+        good = self._registration(phone_device_code=phone.device_code, phone_case_seq=4)
+        bad = self._registration(deceased_name="Mohan Lal", phone_device_code="Z9999", phone_case_seq="x")
+        records = self._by_id(self._post(self._bundle([good, bad])))
+        self.assertEqual([records[r["client_id"]]["outcome"] for r in (good, bad)], ["accepted", "accepted"])
+        deaths = [db.session.get(VaDeathRegister, uuid.UUID(records[r["client_id"]]["death_id"])) for r in (good, bad)]
+        self.assertTrue(all(d is not None for d in deaths))
+        self.assertEqual([d.phone_alias for d in deaths], [None, None])
+        self.assertEqual(db.session.scalar(
+            sa.select(sa.func.count()).select_from(MapCaseNumberAlias)
+            .where(MapCaseNumberAlias.death_id.in_([d.death_id for d in deaths]))), 0)
 
     def test_a_registration_client_id_reused_with_other_content_is_a_conflict(self):
         registration = self._registration()

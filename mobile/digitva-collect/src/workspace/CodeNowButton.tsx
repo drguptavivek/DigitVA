@@ -8,7 +8,7 @@ import { t } from "../i18n";
 import { controls } from "../theme";
 import { Button, errorText, useUiStyles } from "../ui";
 import type { WorkspaceApi } from "./api";
-import { shortCaseNumber } from "./caseLabel";
+import { fullCaseNumber } from "../caseNumbers";
 
 const RETRY_DELAY_MS = 2_000;
 const MAX_NOT_READY_RETRIES = 2;
@@ -172,7 +172,7 @@ export function CodeNowButton({
     if (!isCurrent(context) || busyRef.current) return;
     const held = await Promise.resolve().then(() => context.api.getCodingAllocation()).catch(() => null);
     if (!isCurrent(context) || busyRef.current) return;
-    const number = shortCaseNumber(held?.va_uniqueid_masked);
+    const number = held?.va_uniqueid_masked ? fullCaseNumber(held.va_uniqueid_masked) : undefined;
     const message = number ? t("codeNowReleaseConfirm", { number }) : t("codeNowReleaseConfirmNoNumber");
     const proceed = () => void releaseAndAllocate(context);
     if (Platform.OS === "web") {

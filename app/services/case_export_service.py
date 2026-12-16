@@ -46,6 +46,9 @@ COLUMNS = (
     "source", "deceased_sex", "age_years", "date_of_death", "reported_at", "created_at", "updated_at",
     "reporter_name", "interviewer_name", "coder_name",
 )
+#: Case-number columns (docs/policy/case-numbers.md), appended after the
+#: identifier columns so no earlier column moves. ``unique_id`` above is the case number.
+CASE_NUMBER_COLUMNS = ("case_number", "interview_seq", "phone_alias")
 _FORMULA_CHARS = "=+-@"
 _FORMULA_STARTS = ("\t", "\r", "\n")
 #: Projects whose exporter may get the numbers: admin, or a live ASSIGNED grant
@@ -163,7 +166,7 @@ def stream(user: VaUsers, plan: ExportPlan):
     """
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow([safe_cell(c) for c in (*COLUMNS, *plan.identifier_headers)])
+    writer.writerow([safe_cell(c) for c in (*COLUMNS, *plan.identifier_headers, *CASE_NUMBER_COLUMNS)])
     for page, unreadable in _batches(user, plan):
         if unreadable is not None:  # the validation pass in ``prepare`` normally catches this first
             raise ExportDecryptError("a registration number could not be decrypted")
@@ -171,7 +174,8 @@ def stream(user: VaUsers, plan: ExportPlan):
             colmap = plan.columns.get(row.get("project_id"), {})
             numbers = {colmap[e["code"]]: e.get("value") for e in row.get("identifiers", ()) if e.get("code") in colmap}
             writer.writerow([safe_cell(row.get(c)) for c in COLUMNS]
-                            + [safe_cell(numbers.get(h)) for h in plan.identifier_headers])
+                            + [safe_cell(numbers.get(h)) for h in plan.identifier_headers]
+                            + [safe_cell(row.get(c)) for c in CASE_NUMBER_COLUMNS])
         yield out.getvalue().encode("utf-8")
         out.seek(0)
         out.truncate()

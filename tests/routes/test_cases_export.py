@@ -22,6 +22,7 @@ from app.models import (
     MapIdentifierAudit,
     VaAccessRoles,
     VaAccessScopeTypes,
+    VaDeathRegister,
     VaStatuses,
     VaSubmissions,
     VaSubmissionWorkflow,
@@ -203,6 +204,21 @@ class CaseExportTests(IdentifierFixture):
         _, only = self._rows(self._export(self.dana, "?status=reported"))
         self.assertEqual({r["death_id"] for r in only}, {str(self.three.death_id)})
 
+    def test_case_number_columns_come_last_after_the_identifier_columns(self):
+        header, rows = self._rows(self._export(self.dana))
+        self.assertEqual(header[-3:], list(export.CASE_NUMBER_COLUMNS))
+        self.assertEqual(header[:len(export.COLUMNS)], list(export.COLUMNS))
+        mine = next(r for r in rows if r["death_id"] == str(self.one.death_id))
+        self.assertTrue(mine["case_number"])
+        self.assertEqual(mine["case_number"], mine["unique_id"])
+        # A non-empty phone alias comes through (rolled back with the test).
+        db.session.execute(sa.update(VaDeathRegister).where(VaDeathRegister.death_id == self.one.death_id)
+                           .values(phone_alias="K4821-003"))
+        db.session.commit()
+        _, rows = self._rows(self._export(self.dana))
+        mine = next(r for r in rows if r["death_id"] == str(self.one.death_id))
+        self.assertEqual(mine["phone_alias"], "K4821-003")
+
     def test_a_bad_query_is_a_400_and_writes_no_audit_row(self):
         self._export(self.dana, "?identifier=has")
         before = len(self._audit())
@@ -219,14 +235,15 @@ class CaseExportTests(IdentifierFixture):
         self.assertTrue(any(r["unique_id"] == self.one.unique_id for r in rows))
         for forbidden in ("deceased_name", "latitude", "longitude", "informant", "phone", "address", "aadhaar",
                           "national_id", "accuracy_m"):
-            self.assertFalse([h for h in header if forbidden in h.lower()], forbidden)
+            # phone_alias names a phone enrolment, not a person (owner 2026-12-16)
+            self.assertFalse([h for h in header if forbidden in h.lower() and h != "phone_alias"], forbidden)
         text = response.get_data(as_text=True)
         self.assertNotIn("Submitted Person", text)
         self.assertNotIn("Unsubmitted Person", text)
 
     def test_identifier_columns_for_a_data_manager_in_type_order(self):
         header, rows = self._rows(self._export(self.dana))
-        tail = header[len(export.COLUMNS):]
+        tail = header[len(export.COLUMNS):-3]
         self.assertEqual(tail, ["CRS number", "MCCD number"])  # active types by sort_order; no "Old number"
         by_id = {r["death_id"]: r for r in rows}
         one = by_id[str(self.one.death_id)]
@@ -249,7 +266,7 @@ class CaseExportTests(IdentifierFixture):
         self.assertEqual({a.actor_role for a in self._audit(self.incharge)}, {"site_pi"})
         pip_resp = self._export(self.pip)
         pip_header, _ = self._rows(pip_resp)
-        self.assertEqual(pip_header, list(export.COLUMNS))
+        self.assertEqual(pip_header, [*export.COLUMNS, *export.CASE_NUMBER_COLUMNS])
         self.assertEqual(self._audit(self.pip), [])
         audit = self._audit(self.admin)
         self.assertEqual({a.project_id for a in audit}, {PROJECT, SITES_PROJECT})
@@ -259,7 +276,7 @@ class CaseExportTests(IdentifierFixture):
         response = self._export(self.dmx)
         header, rows = self._rows(response)
         self.assertEqual(response.headers["X-Identifier-Columns"], "partial")
-        self.assertEqual(header[len(export.COLUMNS):], ["CRS number", "MCCD number"])
+        self.assertEqual(header[len(export.COLUMNS):-3], ["CRS number", "MCCD number"])
         by_id = {r["death_id"]: r for r in rows}
         self.assertEqual(by_id[str(self.one.death_id)]["CRS number"], self.crs_one)
         other = by_id[str(self.other.death_id)]  # present: a coder reaches it
@@ -274,7 +291,7 @@ class CaseExportTests(IdentifierFixture):
         response = self._export(self.dmx, f"?project_id={SITES_PROJECT}")
         header, rows = self._rows(response)
         self.assertEqual([r["death_id"] for r in rows], [str(self.other.death_id)])
-        self.assertEqual(header, list(export.COLUMNS))
+        self.assertEqual(header, [*export.COLUMNS, *export.CASE_NUMBER_COLUMNS])
         self.assertNotIn("X-Identifier-Columns", response.headers)
         self.assertEqual(self._audit(self.dmx), [])
 
@@ -284,7 +301,7 @@ class CaseExportTests(IdentifierFixture):
             response = self._export(self.dana)
         header, rows = self._rows(response)
         self.assertTrue(any(r["death_id"] == str(self.one.death_id) for r in rows))  # present
-        self.assertEqual(header, list(export.COLUMNS))
+        self.assertEqual(header, [*export.COLUMNS, *export.CASE_NUMBER_COLUMNS])
         self.assertNotIn("X-Identifier-Columns", response.headers)
         self.assertNotIn(self.crs_one, response.get_data(as_text=True))
         self.assertEqual(self._audit(), [])

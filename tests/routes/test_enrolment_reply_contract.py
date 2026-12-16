@@ -98,6 +98,8 @@ class _WireAsserts:
         row = db.session.get(AuthDevice, uuid.UUID(body["device_id"]))
         self.assertIsNotNone(row)
         self.assertEqual(body["device_id"], str(row.device_id))
+        self.assertEqual(body["device_code"], row.device_code)
+        self.assertRegex(body["device_code"], r"^[A-HJKMNP-RT-Z][0-9]{4}$")
         self.assertEqual(len(body["device_secret"]), 43)
         self.assertEqual(devices.hash_token(body["device_secret"]), row.secret_hash)
         self.assertEqual(body["project"], project)
@@ -154,7 +156,7 @@ class EnrolAndPasswordEnrolReplyTests(_WireAsserts, BaseTestCase):
         before, started = self._event_ids(), datetime.now(UTC)
         response = self._post_enroll(code, client_device_uuid=str(uuid.UUID(int=7)))
         body, row = self._assert_enrolment_wire(
-            response, ["device_id", "device_secret", "project", "server_time"], self.PROJECT, started)
+            response, ["device_code", "device_id", "device_secret", "project", "server_time"], self.PROJECT, started)
         self.assertEqual((row.name, row.platform, row.app_version, row.client_device_uuid, row.signing_key_id),
                          ("Reply phone", "android", "0.1.0", uuid.UUID(int=7), None))
         self.assertEqual(self._events_since(before, body["device_id"]), [
@@ -168,7 +170,7 @@ class EnrolAndPasswordEnrolReplyTests(_WireAsserts, BaseTestCase):
         before, started = self._event_ids(), datetime.now(UTC)
         response = self._post_enroll(code, signing_public_key=key_tests._b64u(raw))
         body, row = self._assert_enrolment_wire(
-            response, ["device_id", "device_secret", "project", "server_time", "signing_key_id"],
+            response, ["device_code", "device_id", "device_secret", "project", "server_time", "signing_key_id"],
             self.PROJECT, started)
         key_id = signing.compute_signing_key_id(raw)
         self.assertEqual((body["signing_key_id"], row.signing_key_id, row.signing_public_key), (key_id, key_id, raw))
@@ -210,7 +212,7 @@ class EnrolAndPasswordEnrolReplyTests(_WireAsserts, BaseTestCase):
         before, started = self._event_ids(), datetime.now(UTC)
         response = self._post_password(client_device_uuid=str(uuid.UUID(int=9)))
         body, row = self._assert_enrolment_wire(response, [
-            "access", "access_expires_at", "access_token", "device_id", "device_secret", "project",
+            "access", "access_expires_at", "access_token", "device_code", "device_id", "device_secret", "project",
             "projects", "refresh_expires_at", "refresh_token", "server_time", "terms_required", "user",
         ], self.PROJECT, started)
         self.assertEqual(row.client_device_uuid, uuid.UUID(int=9))
@@ -311,7 +313,7 @@ class SignInQrReplyTests(_WireAsserts, AuthzFixtureMixin, BaseTestCase):
         project_id = db.session.get(AuthDevice, uuid.UUID(response.get_json()["device_id"])).project_id
         project = self._expected_project(project_id)
         body, row = self._assert_enrolment_wire(response, [
-            "access", "access_expires_at", "access_token", "device_id", "device_secret", "project",
+            "access", "access_expires_at", "access_token", "device_code", "device_id", "device_secret", "project",
             "projects", "refresh_expires_at", "refresh_token", "server_time", "signing_key_id",
             "terms_required", "user",
         ], project, started)
@@ -340,7 +342,7 @@ class SignInQrReplyTests(_WireAsserts, AuthzFixtureMixin, BaseTestCase):
         db.session.expire_all()
         project_id = db.session.get(AuthDevice, uuid.UUID(response.get_json()["device_id"])).project_id
         body, row = self._assert_enrolment_wire(response, [
-            "access", "access_expires_at", "access_token", "device_id", "device_secret", "project",
+            "access", "access_expires_at", "access_token", "device_code", "device_id", "device_secret", "project",
             "projects", "refresh_expires_at", "refresh_token", "server_time", "terms_required", "user",
         ], self._expected_project(project_id), started)
         self.assertIsNone(row.signing_key_id)
@@ -365,7 +367,7 @@ class DemoEnrolReplyTests(_WireAsserts, PublicDemoBase):
         before, started = self._event_ids(), datetime.now(UTC)
         response = self._enrol(client_device_uuid=str(uuid.UUID(int=13)))
         body, row = self._assert_enrolment_wire(
-            response, ["device_id", "device_secret", "project", "server_time"], project, started)
+            response, ["device_code", "device_id", "device_secret", "project", "server_time"], project, started)
         self.assertEqual(row.client_device_uuid, uuid.UUID(int=13))
         self.assertEqual(self._events_since(before, body["device_id"]), [
             ("device_enrolled", None, None, {"device_id": "<device>", "project_id": DEMO_PROJECT}),

@@ -1,5 +1,7 @@
 """Supervision (digitva-vzk.5). Part of the intake API package (``__init__``)."""
 
+import uuid
+
 from flask import jsonify, request
 from flask_login import current_user
 
@@ -10,12 +12,12 @@ from app.routes.api.request_helpers import (
     error,
     parse_body,
 )
+from app.services import case_number_lookup, register_pii_accessor, training_scope
 from app.services import case_transition_service as case_svc
 from app.services import consent_withdrawal_service as withdrawal_svc
 from app.services import death_identifier_service as identifiers_svc
 from app.services import intake_revision_access as revision_access
 from app.services import interview_send_back_service as send_back_svc
-from app.services import register_pii_accessor, training_scope
 from app.services import web_intake_service as intake_svc
 from app.services.visit_note import visit_note_for_viewer
 
@@ -39,6 +41,7 @@ def _reason(p):
 def _supervised_body(*row) -> dict:
     """A supervisor row with its ``identifiers`` (one case: ``identifier_payloads``)."""
     body = intake_svc.serialize_supervised_row(current_user, *row)
+    body.update(case_number_lookup.death_case_fields([row[0].death_id])[row[0].death_id])
     body.update(intake_svc.supervised_row_facts(current_user, [row[0]])[row[0].death_id])
     body["identifiers"] = identifiers_svc.identifier_payloads(current_user, [row[0]])[row[0].death_id]
     body["can_edit_identifiers"] = intake_svc.can_edit_identifiers(current_user, [row[0]])[row[0].death_id]
@@ -69,8 +72,11 @@ def _supervised_rows(rows) -> list[dict]:
         [row[0] for row in rows if pii.sees(row[0].project_id)], only=intake_svc.SUPERVISED_ROW_PII
     )
     facts = intake_svc.supervised_row_facts(current_user, [row[0] for row in rows])
+    # Additive (docs/policy/case-numbers.md): case_number, interview_seq, phone_alias.
+    case_fields = case_number_lookup.death_case_fields(row[0].death_id for row in rows)
     return [dict(intake_svc.serialize_supervised_row(current_user, *row, register=names.get(row[0].death_id)),
                  **facts[row[0].death_id],
+                 **case_fields[row[0].death_id],
                  identifiers=identifiers[row[0].death_id],
                  can_edit_identifiers=editable[row[0].death_id],
                  can_record_consent_withdrawal=row[0].death_id in recordable)
@@ -162,6 +168,8 @@ def supervised_case_detail(death_id):
 _SUPERVISOR_DUPLICATE_KEYS = (
     "death_id", "unique_id", "unit_name", "state", "score",
     "deceased_name", "date_of_death", "age_years", "sex",
+    # Additive (case-numbers.md), from case_number_lookup.death_case_fields.
+    "case_number", "interview_seq", "phone_alias",
 )
 
 
@@ -179,9 +187,11 @@ def supervised_possible_duplicates(death_id):
     # Candidates share the subject's project (register_duplicate_service), so
     # one per-project PII check covers every row (web-intake.md item 14).
     named = _pkg().pii_scope(current_user).sees(death.project_id)
+    numbers = case_number_lookup.death_case_fields(uuid.UUID(str(row["death_id"])) for row in rows)
+    rows = [{**row, **numbers.get(uuid.UUID(str(row["death_id"])), {})} for row in rows]
     return jsonify({
         "possible_duplicates": [
-            {k: (row[k] if named or k != "deceased_name" else None) for k in _SUPERVISOR_DUPLICATE_KEYS}
+            {k: (row.get(k) if named or k != "deceased_name" else None) for k in _SUPERVISOR_DUPLICATE_KEYS}
             for row in rows
         ],
     })

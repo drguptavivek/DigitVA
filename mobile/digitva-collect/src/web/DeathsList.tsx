@@ -23,6 +23,8 @@ import { RefreshIconButton } from "./DirectInterviewPanel";
 import { ProjectSelect, type ProjectChoice } from "../ui/ProjectSelect";
 import { rememberCasePreviews } from "./newCasePreview";
 import { dropCached, readCached, screenKey, writeCached } from "./screenCache";
+import { matchesCaseNumber } from "../caseNumbers";
+import { caseNumberLabel } from "../ui/caseSupport";
 import { CaseCard, formatDisplayTimestamp, otherDraftWarning, sexLabel, useCaseCardStyles, type CaseBadge } from "../ui/CaseCard";
 import {
   TRAINING_CODING_CASE_ROUTE, TRAINING_INTERVIEW_CASE_ROUTE, TRAINING_INTERVIEW_FORM_ROUTE,
@@ -281,7 +283,8 @@ export function DeathsList({ list, headerAction, showProject = true }: { list: D
       if (!matchesAdvanced(row, advanced)) return false;
       if (!query) return true;
       const info = (row.org_unit_id ? orgLookup.byId.get(row.org_unit_id) : undefined) ?? orgLookup.byName.get(rowUnit);
-      return [row.deceased_name, row.unique_id, row.unit_name, row.org_unit_name, info?.breadcrumb, info?.code,
+      const ids = [row.unique_id, row.phone_alias];
+      return matchesCaseNumber(ids, search) || [row.deceased_name, ...ids, row.unit_name, row.org_unit_name, info?.breadcrumb, info?.code,
         row.site_name, row.date_of_death]
         .filter(Boolean).join(" ").toLowerCase().includes(query);
     });
@@ -374,9 +377,9 @@ export function DeathsList({ list, headerAction, showProject = true }: { list: D
           <CaseCard
             key={row.death_id}
             testID={`death-card-${row.death_id}`}
-            title={row.deceased_name || row.unique_id}
+            title={row.deceased_name || caseNumberLabel(row.unique_id, row)}
             titleTestID="death-card-title"
-            caseId={row.deceased_name ? row.unique_id : undefined}
+            caseId={row.deceased_name ? caseNumberLabel(row.unique_id, row) : undefined}
             ageYears={row.age_years}
             sex={row.deceased_sex}
             dateOfDeath={row.date_of_death}

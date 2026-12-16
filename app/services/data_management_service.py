@@ -38,6 +38,7 @@ from app.models import (
     MasOrgUnit,
     VaCoderReview,
     VaDataManagerReview,
+    VaDeathRegister,
     VaFinalAssessments,
     VaForms,
     VaInitialAssessments,
@@ -63,7 +64,7 @@ from app.models.mas_icd11_mms import MasIcd11Mms
 from app.services.case_export_service import safe_cell
 from app.services.coding_release_service import deactivate_coding_for_accepted_change
 from app.services.duplicate_exclusion import not_confirmed_duplicate_condition
-from app.services import project_clock, training_scope
+from app.services import case_number_lookup, project_clock, training_scope
 from app.services.icd11_licence import ICD11_CITATION
 from app.services.icd_coding_value import extract_icd_code
 from app.services.final_cod_authority_service import upsert_final_cod_authority
@@ -249,8 +250,14 @@ def _dm_search_condition(search: str, *, redact_staff_identity: bool = False, st
     (``PiiScope.condition``, PII per project, digitva-ssg7.3).
     """
     # autoescape: % and _ in the search text match literally (digitva-iv7).
+    # A case number, phone alias or old id also finds its interviews
+    # (case_number_lookup); the caller's scoped query narrows it.
+    masked = VaSubmissions.va_uniqueid_masked.icontains(search, autoescape=True)
+    by_number = case_number_lookup.submission_condition(search)
+    if by_number is not None:
+        masked = sa.or_(masked, by_number)
     if redact_staff_identity:
-        return VaSubmissions.va_uniqueid_masked.icontains(search, autoescape=True)
+        return masked
 
     coder_final_sids = (
         sa.select(VaFinalAssessments.va_sid)
@@ -274,7 +281,7 @@ def _dm_search_condition(search: str, *, redact_staff_identity: bool = False, st
         VaSubmissions.va_sid.in_(reviewer_final_sids),
     )
     return sa.or_(
-        VaSubmissions.va_uniqueid_masked.icontains(search, autoescape=True),
+        masked,
         staff if staff_visible is None else sa.and_(staff_visible, staff),
     )
 
@@ -1143,12 +1150,18 @@ def dm_submissions_page(
         **visit_notes_for([r["va_sid"] for r in refusals if not pii.sees(r["project_id"])], redact_pii=True),
     }
 
+    # The page's case numbers (docs/policy/case-numbers.md): one query.
+    case_fields = case_number_lookup.submission_case_fields(row["va_sid"] for row in rows)
+
     data = []
     for row in rows:
         r = va_render_serialisedates(
             dict(row),
             ["va_submission_date", "va_dmreview_createdat"],
         )
+        fields = case_fields.get(r["va_sid"]) or {}
+        r.update(fields or {"case_number": None, "interview_seq": None, "phone_alias": None})
+        r["case_label"] = case_number_lookup.case_label(**fields) if fields else None
         redact_pii = not pii.sees(r["project_id"])
         r["visit_note"] = visit_note_for_viewer(visit_notes.get(r["va_sid"]), redact_pii=redact_pii)
         r["coded_on"] = _format_datetime_for_current_user(row.get("coded_on"))
@@ -1496,9 +1509,17 @@ def _filter_export_payload(
     }
 
 
+#: The case-number columns appended to the submissions export.
+CSV_EXPORT_CASE_NUMBER_HEADERS = ("case_number", "interview_seq", "phone_alias")
+#: The case of an export row, by its number. An alias: the exports' filters
+#: hold subqueries on the register that must not correlate with this join.
+_case_death = sa.orm.aliased(VaDeathRegister, name="case_death")
+
+
 def _dm_submission_export_row(row, export_tz: str, redact_pii: bool) -> dict:
     """One submissions-export row's base cells, staff identity redacted."""
     export_row = {
+        **{header: row.get(header) for header in CSV_EXPORT_CASE_NUMBER_HEADERS},
         "va_sid": row.get("va_sid"),
         "project_id": row.get("project_id"),
         "site_id": row.get("site_id"),
@@ -1741,6 +1762,9 @@ def write_dm_submissions_export_csv(
             VaSubmissions.va_deceased_age_source,
             VaSubmissions.va_country_iso3,
             VaSubmissions.org_unit_id,
+            VaSubmissions.case_number,
+            VaSubmissions.interview_seq,
+            _case_death.phone_alias,
             VaSubmissionPayloadVersion.payload_data,
             sa.func.coalesce(attachment_counts.c.cnt, 0).label("attachment_count"),
             sa.case((smartva_sids.c.va_sid.is_not(None), True), else_=False).label("has_smartva"),
@@ -1804,6 +1828,8 @@ def write_dm_submissions_export_csv(
         .outerjoin(active_reviewer_review, active_reviewer_review.c.va_sid == VaSubmissions.va_sid)
         .outerjoin(active_final, active_final.c.va_sid == VaSubmissions.va_sid)
         .outerjoin(active_reviewer_final, active_reviewer_final.c.va_sid == VaSubmissions.va_sid)
+        # The case's phone alias; unique_id is unique, so rows do not multiply.
+        .outerjoin(_case_death, _case_death.unique_id == VaSubmissions.case_number)
         .where(sa.and_(*conditions))
     )
     if _mv_ref is not None:
@@ -1929,6 +1955,9 @@ def write_dm_submissions_export_csv(
                     ("org_unit_level_path", "level_path"),
                 )
             ),
+            # Case numbers (docs/policy/case-numbers.md), after every existing column.
+            *((header, lambda record, header=header: record[0].get(header))
+              for header in CSV_EXPORT_CASE_NUMBER_HEADERS),
         ]
         _write_csv(out, columns, _read_spool(spool))
 
@@ -2197,12 +2226,16 @@ def dm_coded_cod_snapshot_export_csv(
                 for header in headers
             ),
             *(getattr(snapshot.c, source) for source in COD_SNAPSHOT_ICD11_URI_COLUMNS),
+            VaSubmissions.case_number,
+            VaSubmissions.interview_seq,
+            _case_death.phone_alias,
         )
         .select_from(VaSubmissions)
         .join(VaForms, VaForms.form_id == VaSubmissions.va_form_id)
         .outerjoin(VaProjectMaster, VaProjectMaster.project_id == VaForms.project_id)
         .join(VaSubmissionWorkflow, VaSubmissionWorkflow.va_sid == VaSubmissions.va_sid)
         .join(snapshot, snapshot.c.va_sid == VaSubmissions.va_sid)
+        .outerjoin(_case_death, _case_death.unique_id == VaSubmissions.case_number)
         .outerjoin(attachment_counts, attachment_counts.c.va_sid == VaSubmissions.va_sid)
         .outerjoin(smartva_sids, smartva_sids.c.va_sid == VaSubmissions.va_sid)
         .outerjoin(smartva_failed_sids, smartva_failed_sids.c.va_sid == VaSubmissions.va_sid)
@@ -2240,6 +2273,9 @@ def dm_coded_cod_snapshot_export_csv(
         for header in headers
     ]
     columns += [(target, uri_cell(source)) for source, target in COD_SNAPSHOT_ICD11_URI_COLUMNS.items()]
+    # Case numbers (docs/policy/case-numbers.md), after every existing column.
+    columns += [(header, lambda row, header=header: _serialize_csv_cell(row.get(header)))
+                for header in CSV_EXPORT_CASE_NUMBER_HEADERS]
     handle = io.StringIO()
     _write_csv(handle, columns, rows)
     # Licence 2.6: WHO citation as a final "#" row (a CSV has no header block).
@@ -2450,6 +2486,9 @@ def dm_smartva_results_export_csv(
             VaSmartvaResults.va_smartva_failure_detail,
             VaSmartvaResults.va_smartva_addedat,
             VaSmartvaResults.va_smartva_updatedat,
+            VaSubmissions.case_number,
+            VaSubmissions.interview_seq,
+            _case_death.phone_alias,
         )
         .select_from(VaSubmissions)
         .join(VaForms, VaForms.form_id == VaSubmissions.va_form_id)
@@ -2463,6 +2502,7 @@ def dm_smartva_results_export_csv(
         )
         .outerjoin(smartva_sids, smartva_sids.c.va_sid == VaSubmissions.va_sid)
         .outerjoin(smartva_failed_sids, smartva_failed_sids.c.va_sid == VaSubmissions.va_sid)
+        .outerjoin(_case_death, _case_death.unique_id == VaSubmissions.case_number)
         .where(sa.and_(*conditions))
     )
     if _mv_ref is not None:
@@ -2497,6 +2537,7 @@ def dm_smartva_results_export_csv(
         "va_smartva_failure_detail",
         "va_smartva_addedat",
         "va_smartva_updatedat",
+        *CSV_EXPORT_CASE_NUMBER_HEADERS,
     ]
     handle = io.StringIO()
     _write_csv(handle, _mapping_columns(headers, _serialize_csv_cell), rows)
@@ -2555,6 +2596,9 @@ def dm_smartva_likelihoods_export_csv(
             VaSmartvaRunOutput.output_resultfor,
             VaSmartvaRunOutput.output_row_index,
             VaSmartvaRunOutput.output_payload,
+            VaSubmissions.case_number,
+            VaSubmissions.interview_seq,
+            _case_death.phone_alias,
         )
         .select_from(VaSubmissions)
         .join(VaForms, VaForms.form_id == VaSubmissions.va_form_id)
@@ -2576,6 +2620,7 @@ def dm_smartva_likelihoods_export_csv(
         )
         .outerjoin(smartva_sids, smartva_sids.c.va_sid == VaSubmissions.va_sid)
         .outerjoin(smartva_failed_sids, smartva_failed_sids.c.va_sid == VaSubmissions.va_sid)
+        .outerjoin(_case_death, _case_death.unique_id == VaSubmissions.case_number)
         .where(sa.and_(*conditions))
     )
     if _mv_ref is not None:
@@ -2602,7 +2647,7 @@ def dm_smartva_likelihoods_export_csv(
     ]) + [
         (key, lambda row, key=key: _serialize_csv_cell((row.get("output_payload") or {}).get(key)))
         for key in payload_headers
-    ]
+    ] + _mapping_columns(list(CSV_EXPORT_CASE_NUMBER_HEADERS))
     handle = io.StringIO()
     _write_csv(handle, columns, rows)
     return handle.getvalue()

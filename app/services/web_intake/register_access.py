@@ -22,6 +22,7 @@ from app.models import (
 from app.services import case_transition_service as cases
 from app.services import death_identifier_service as death_identifiers
 from app.services import (
+    case_number_lookup,
     register_pii_accessor,
 )
 from app.services.authz import resolve_grants, supervision
@@ -247,7 +248,11 @@ def reported_deaths_page(user: VaUsers, args) -> dict:
     if len(term) > REPORTED_SEARCH_MAX:
         raise WebIntakeError(f"q must be at most {REPORTED_SEARCH_MAX} characters.", 400, "invalid_request")
     if term:
-        stmt = stmt.where(VaDeathRegister.unique_id.icontains(term, autoescape=True))
+        # The text, or a case number, phone alias or old id (case_number_lookup);
+        # *mine* already holds the scope.
+        by_number = case_number_lookup.register_condition(term)
+        text = VaDeathRegister.unique_id.icontains(term, autoescape=True)
+        stmt = stmt.where(text if by_number is None else sa.or_(text, by_number))
     if args.get("cursor"):
         at, death_id = _decode_cursor(args["cursor"])
         stmt = stmt.where(sa.tuple_(VaDeathRegister.updated_at, VaDeathRegister.death_id) < (at, death_id))

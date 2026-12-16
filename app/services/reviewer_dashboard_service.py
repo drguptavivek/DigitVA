@@ -10,6 +10,7 @@ from app import db
 from app.models import (
     VaAllocation,
     VaAllocations,
+    VaDeathRegister,
     VaFinalAssessments,
     VaForms,
     VaProjectMaster,
@@ -165,6 +166,11 @@ def _redact_collector(user, rows: list[dict]) -> list[dict]:
     return rows
 
 
+#: A case by its number; aliased so it never correlates with the register
+#: subqueries of the list's filters (not_confirmed_duplicate_condition).
+_case_death = sa.orm.aliased(VaDeathRegister, name="case_death")
+
+
 def list_dashboard_forms(user) -> list[dict]:
     """Every in-scope submission with its review status, for the web dashboard."""
     tz_name = va_user_timezone_name(user)
@@ -191,6 +197,10 @@ def list_dashboard_forms(user) -> list[dict]:
                 VaSubmissions.va_form_id,
                 VaSubmissions.va_sid,
                 VaSubmissions.va_uniqueid_masked,
+                # The case number (docs/policy/case-numbers.md, case_number.js).
+                VaSubmissions.case_number,
+                VaSubmissions.interview_seq,
+                _case_death.phone_alias,
                 VaSubmissions.va_data_collector,
                 VaSubmissions.va_narration_language,
                 VaSubmissions.va_deceased_age,
@@ -219,6 +229,8 @@ def list_dashboard_forms(user) -> list[dict]:
             )
             .join(VaForms, VaForms.form_id == VaSubmissions.va_form_id)
             .join(VaProjectSites, _active_project_site())
+            # unique_id is unique, so rows do not multiply.
+            .outerjoin(_case_death, _case_death.unique_id == VaSubmissions.case_number)
             .outerjoin(
                 active_final,
                 active_final.c.va_sid == VaSubmissions.va_sid,

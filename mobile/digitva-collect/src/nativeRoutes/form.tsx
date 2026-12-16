@@ -60,6 +60,7 @@ import {
   stripDraftCovered,
   type Db,
 } from "../drafts";
+import { allocatePhoneCaseSeq } from "../phoneCaseCounter";
 import { SessionRevokedError, SignInRequiredError } from "../auth";
 import { emulatorLocalePacks } from "../emulatorLocalePacks";
 import { questionnaireLocales, t } from "../i18n";
@@ -574,6 +575,7 @@ export default function Form() {
       locale: loaded.config.locale,
       translationVersion: loaded.config.translationVersion,
       definitionPin: loaded.definition.pin,
+      ...(loaded.standalone ? {} : { phoneCaseSeq: allocatePhoneCaseSeq }),
     });
     let configSaved = false;
     const writeLatest = coalesceLatest(async (draft: Parameters<typeof store.save>[0]) => {

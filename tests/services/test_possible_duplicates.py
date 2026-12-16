@@ -347,6 +347,26 @@ class PossibleDuplicateTests(BaseTestCase):
 
     # ── API and submit ─────────────────────────────────────────────────────
 
+    def test_supervisor_candidates_carry_case_numbers(self):
+        """Additive (docs/policy/case-numbers.md): the supervisor's duplicate
+        candidates carry the case number, interview place and phone alias."""
+        subject = self._case(unit="PDB1")
+        twin = self._case(unit="PDB2")
+        twin.phone_alias = "K0042-007"
+        db.session.commit()
+        self._login(str(self.base_admin_user.user_id))
+        # The admin's supervision reach is not under test here: every case.
+        from unittest import mock
+
+        with mock.patch("app.routes.api.intake.supervision.case_svc.supervised_case_condition",
+                        return_value=sa.true()):
+            response = self.client.get(f"/api/v1/intake/supervision/cases/{subject.death_id}/possible-duplicates")
+        self.assertEqual(response.status_code, 200, response.get_json())
+        rows = {r["death_id"]: r for r in response.get_json()["possible_duplicates"]}
+        row = rows[str(twin.death_id)]
+        self.assertEqual((row["case_number"], row["interview_seq"], row["phone_alias"]),
+                         (twin.unique_id, None, "K0042-007"))
+
     def test_api_lists_candidates_without_contact_details_and_404s_out_of_scope(self):
         subject = self._case(unit="PDB1")
         twin = self._case(unit="PDB2")

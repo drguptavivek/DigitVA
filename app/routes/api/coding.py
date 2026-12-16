@@ -47,7 +47,7 @@ from app.routes.api.request_helpers import (
     error as api_error,
 )
 from app.routes.api.request_helpers import other_conditions_list as _other_conditions_list
-from app.services import smartva_service, training_scope
+from app.services import case_number_lookup, smartva_service, training_scope
 from app.services.authz import Action, Reason, can
 from app.services.case_list_service import coding_names
 from app.services.case_transition_service import WebIntakeError
@@ -175,6 +175,8 @@ def get_allocation():
         ),
         "is_upstream_recode": is_upstream_recode(va_sid),
         "deceased_name": coding_names(current_user, [va_sid]).get(va_sid),
+        # Additive (docs/policy/case-numbers.md): case_number, interview_seq, phone_alias.
+        **case_number_lookup.case_fields(va_sid),
     }
     return jsonify({"allocation": row})
 
@@ -255,6 +257,7 @@ def allocate():
         "va_gender": form.va_deceased_gender if form else None,
         "va_form_id": form.va_form_id if form else None,
         "is_upstream_recode": is_upstream_recode(result.va_sid),
+        **case_number_lookup.case_fields(result.va_sid),
     }), 201
 
 
@@ -297,7 +300,8 @@ def code_now(va_sid):
     except AllocationError as e:
         return _allocation_error(e)
     status = 200 if result.actiontype == "varesumecoding" else 201
-    return jsonify({"va_sid": result.va_sid, "actiontype": result.actiontype}), status
+    return jsonify({"va_sid": result.va_sid, "actiontype": result.actiontype,
+                    **case_number_lookup.case_fields(result.va_sid)}), status
 
 
 # ---------------------------------------------------------------------------
@@ -335,7 +339,8 @@ def recode(va_sid):
         result = start_recode_allocation(current_user, va_sid)
     except AllocationError as e:
         return _allocation_error(e)
-    return jsonify({"va_sid": result.va_sid, "actiontype": result.actiontype}), 201
+    return jsonify({"va_sid": result.va_sid, "actiontype": result.actiontype,
+                    **case_number_lookup.case_fields(result.va_sid)}), 201
 
 
 @bp.post("/admin-override-recode/<va_sid>")

@@ -122,7 +122,7 @@
                type="search"
                class="form-control form-control-sm"
                style="width:240px;"
-               placeholder="Search VA ID, collector, SID...">
+               placeholder="Search case number, VA ID, collector, SID...">
         <button id="reviewer-clear-filters-btn" class="btn btn-sm btn-outline-secondary" type="button">
           <i class="fa-solid fa-xmark me-1"></i>Clear
         </button>
@@ -191,5 +191,6 @@
 </script>
 <script src="{{ url_for('static', filename='vendor/ag-grid/ag-grid-community.min.js') }}?v={{ config.STATIC_ASSET_VERSION|urlencode }}"></script>
 <script src="{{ url_for('static', filename='vendor/tom-select/tom-select.complete.min.js') }}?v={{ config.STATIC_ASSET_VERSION|urlencode }}"></script>
+<script src="{{ url_for('static', filename='js/case_number.js') }}?v={{ config.STATIC_ASSET_VERSION|urlencode }}"></script>
 <script src="{{ url_for('static', filename='js/va_reviewer_dashboard.js') }}?v={{ config.STATIC_ASSET_VERSION|urlencode }}"></script>
 {% endblock %}

@@ -86,6 +86,9 @@ export interface CaseRow {
   has_informant_phone: boolean;
   has_informant_phone_2: boolean;
   possible_duplicates?: Array<{ death_id: string; unique_id: string }>;
+  /** The phone alias (`K4821-003`) and interview number (docs/policy/case-numbers.md); absent from older servers. */
+  phone_alias?: string | null;
+  interview_seq?: number | null;
 }
 
 export interface CaseDetail
@@ -142,6 +145,8 @@ export interface Registration {
   fields: RegistrationFields;
   state: QueueState;
   created_at: string;
+  /** The phone counter this case took when it was registered here (docs/policy/case-numbers.md); null before. */
+  phone_case_seq?: number | null;
 }
 
 export const CONTACT_OUTCOMES = ["reached", "no_answer", "wrong_number", "moved", "refused"] as const;
@@ -203,6 +208,12 @@ async function upsertCaseInTransaction(db: CaseWriteDb, row: CaseDetail, positio
     `INSERT INTO cases (death_id, project_id, position, row) VALUES (?, ?, ?, ?)
      ON CONFLICT(death_id) DO UPDATE SET project_id = excluded.project_id, position = excluded.position, row = excluded.row`,
     [row.death_id, row.project_id, position, JSON.stringify(row)]
+  );
+  // The case-number cutover renumbers cases in place (docs/policy/case-numbers.md): drafts bound to this case take the
+  // server's current number. Matched by the internal death_id, never by the old number.
+  await db.runAsync(
+    "UPDATE drafts SET unique_id = ? WHERE death_id = ? AND project_id = ? AND (unique_id IS NULL OR unique_id <> ?)",
+    [row.unique_id, row.death_id, row.project_id, row.unique_id]
   );
 }
 
@@ -279,7 +290,10 @@ const toRegistration = (r: RegistrationRecord): Registration => {
   return { ...r, project_id: r.project_id, fields: JSON.parse(r.fields) };
 };
 
-/** Save (or, after an edit, replace) a registration; it becomes pending again. */
+/**
+ * Save (or, after an edit, replace) a registration; it becomes pending again. A new one is a new case started on this
+ * phone: it takes the next phone counter from `phoneCaseSeq` (src/phoneCaseCounter.ts) once, and an edit keeps it.
+ */
 export async function saveRegistration(
   db: Db,
   reg: {
@@ -288,18 +302,20 @@ export async function saveRegistration(
     site_id: string;
     org_unit_id?: string | null;
     fields: RegistrationFields;
-  }
+  },
+  phoneCaseSeq?: () => Promise<number | null>,
 ): Promise<void> {
   const existing = await db.getFirstAsync<{ project_id: string | null }>(
     "SELECT project_id FROM registrations WHERE client_death_id = ?",
     [reg.client_death_id]
   );
   if (existing && existing.project_id !== reg.project_id) throw new Error("project_mismatch");
+  const seq = !existing && phoneCaseSeq ? await phoneCaseSeq() : null;
   await db.runAsync(
-    `INSERT INTO registrations (client_death_id, project_id, site_id, org_unit_id, fields, state, created_at)
-     VALUES (?, ?, ?, ?, ?, 'pending', ?)
+    `INSERT INTO registrations (client_death_id, project_id, site_id, org_unit_id, fields, state, created_at, phone_case_seq)
+     VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
      ON CONFLICT(client_death_id) DO UPDATE SET fields = excluded.fields, state = 'pending'`,
-    [reg.client_death_id, reg.project_id, reg.site_id, reg.org_unit_id ?? null, JSON.stringify(reg.fields), new Date().toISOString()]
+    [reg.client_death_id, reg.project_id, reg.site_id, reg.org_unit_id ?? null, JSON.stringify(reg.fields), new Date().toISOString(), seq]
   );
   await db.runAsync("DELETE FROM meta WHERE key = ?", [refusalKey(reg.client_death_id)]);
 }

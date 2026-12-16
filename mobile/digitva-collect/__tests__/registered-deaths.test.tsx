@@ -211,8 +211,8 @@ describe("reported death cards", () => {
     const tree = await open([death()]);
     expect(tree.root.findAllByProps({ label: "newDeath" }).length).toBeGreaterThan(0); // the screen rendered
     expect(JSON.stringify(tree.toJSON())).toContain("Asha");
-    expect(JSON.stringify(tree.toJSON())).toContain("queueCaseNumber:000274 · SC-AAM 1");
-    expect(icons(tree, "queueCopyDetails:queueCaseNumber:000274")).toHaveLength(1);
+    expect(JSON.stringify(tree.toJSON())).toContain("PHC01-000274 · SC-AAM 1");
+    expect(icons(tree, "queueCopyDetails:PHC01-000274")).toHaveLength(1);
     expect(tree.root.findAllByProps({ label: "lockNow" })).toHaveLength(0);
     expect(tree.root.findAllByProps({ label: "worklistTitle" })).toHaveLength(0);
     await act(async () => tree.unmount());
@@ -229,7 +229,7 @@ describe("reported death cards", () => {
     openURL.mockRestore();
     await act(async () => tree.unmount());
     const none = await open([death()]);
-    expect(icons(none, "queueCopyDetails:queueCaseNumber:000274")).toHaveLength(1);
+    expect(icons(none, "queueCopyDetails:PHC01-000274")).toHaveLength(1);
     expect(icons(none, "callInformant")).toHaveLength(0);
     await act(async () => none.unmount());
   });

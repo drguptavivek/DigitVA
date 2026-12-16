@@ -91,6 +91,24 @@ class OdkCaseFixtureMixin(OrgUnitRoutingFixtureMixin):
 
 class OdkCaseCreationTests(OdkCaseFixtureMixin, BaseTestCase):
 
+    def test_sync_numbers_each_new_submission_and_its_case_takes_that_number(self):
+        """docs/policy/case-numbers.md decision 7: a number at sync, the case
+        made for the submission keeps it; no case still gets a number."""
+        self._tree()
+        self._mapping()
+        with_case, without = self._sid("uuid:odk-num-a"), self._sid("uuid:odk-num-b")
+        self._sync([self._record("uuid:odk-num-a", org_phc_code="P01"),
+                    self._record("uuid:odk-num-b", identity=False, org_phc_code="P01")])
+
+        (case,) = self._odk_cases(with_case)
+        submission = db.session.get(VaSubmissions, with_case)
+        self.assertEqual((submission.case_number, submission.interview_seq), (case.unique_id, 1))
+        self.assertEqual(case.unique_id, f"{self.PROJECT}-{case.death_number:06d}")
+        self.assertEqual(self._odk_cases(without), [])
+        lone = db.session.get(VaSubmissions, without)
+        self.assertRegex(lone.case_number, rf"^{self.PROJECT}-[0-9]{{6,}}$")
+        self.assertEqual(lone.interview_seq, 1)
+
     def test_odk_only_interview_gets_one_submitted_case(self):
         _, _, phc = self._tree()
         self._mapping()
@@ -108,7 +126,7 @@ class OdkCaseCreationTests(OdkCaseFixtureMixin, BaseTestCase):
         self.assertEqual(case.site_id, self.SITE)
         self.assertEqual(case.project_id, self.PROJECT)
         self.assertEqual(case.registered_by, odk_cases.ODK_SYNC_USER_ID)
-        self.assertTrue(case.unique_id.startswith(phc.unit_code + "-"))
+        self.assertRegex(case.unique_id, rf"^{self.PROJECT}-[0-9]{{6,}}$")
         (audit,) = db.session.scalars(
             sa.select(MapCaseTransition).where(MapCaseTransition.death_id == case.death_id)
         ).all()
@@ -208,18 +226,18 @@ class OdkCaseCreationTests(OdkCaseFixtureMixin, BaseTestCase):
     def test_a_case_failure_does_not_block_the_form_sync(self):
         self._tree()
         self._mapping()
-        real_allocate = odk_cases._allocate_unique_id
+        real_seal = odk_cases.register_pii_accessor.seal_new_row
         calls = []
 
-        def fail_first(unit_code):
-            calls.append(unit_code)
+        def fail_first(case):
+            calls.append(case)
             if len(calls) == 1:
-                raise RuntimeError("counter unavailable")
-            return real_allocate(unit_code)
+                raise RuntimeError("seal unavailable")
+            return real_seal(case)
 
         records = [self._record(f"uuid:odk-fail-{n}", org_phc_code="P01") for n in "abc"]
         sids = [self._sid(record["KEY"]) for record in records]
-        with patch.object(odk_cases, "_allocate_unique_id", side_effect=fail_first), \
+        with patch.object(odk_cases.register_pii_accessor, "seal_new_row", side_effect=fail_first), \
                 self.assertLogs(odk_cases.log, level="WARNING") as logs:
             added, *_ = self._sync(records)
 
@@ -240,16 +258,16 @@ class OdkCaseCreationTests(OdkCaseFixtureMixin, BaseTestCase):
             self._record("uuid:odk-bf-fail-b", org_phc_code="P01"),
         ])
         self._clear_cases()
-        real_allocate = odk_cases._allocate_unique_id
+        real_seal = odk_cases.register_pii_accessor.seal_new_row
         calls = []
 
-        def fail_first(unit_code):
-            calls.append(unit_code)
+        def fail_first(case):
+            calls.append(case)
             if len(calls) == 1:
-                raise RuntimeError("counter unavailable")
-            return real_allocate(unit_code)
+                raise RuntimeError("seal unavailable")
+            return real_seal(case)
 
-        with patch.object(odk_cases, "_allocate_unique_id", side_effect=fail_first), \
+        with patch.object(odk_cases.register_pii_accessor, "seal_new_row", side_effect=fail_first), \
                 self.assertLogs(odk_cases.log, level="WARNING"):
             counts = odk_cases.backfill_odk_cases(project_id=self.PROJECT)
 
@@ -284,7 +302,7 @@ class OdkCaseUnitTests(OdkCaseFixtureMixin, BaseTestCase):
 
         (case,) = self._odk_cases(sid)
         self.assertIsNone(case.org_unit_id)
-        self.assertTrue(case.unique_id.startswith(self.SITE + "-"))
+        self.assertRegex(case.unique_id, rf"^{self.PROJECT}-[0-9]{{6,}}$")
         unrouted, by_unit = self._area_counts(phc, district)
         self.assertEqual(unrouted, 1)
         self.assertEqual(by_unit, {})
@@ -304,7 +322,7 @@ class OdkCaseUnitTests(OdkCaseFixtureMixin, BaseTestCase):
 
         (case,) = self._odk_cases(sid)
         self.assertEqual(case.org_unit_id, phc.org_unit_id)
-        self.assertTrue(case.unique_id.startswith(self.SITE + "-"))
+        self.assertRegex(case.unique_id, rf"^{self.PROJECT}-[0-9]{{6,}}$")
         unrouted, by_unit = self._area_counts(phc, district)
         self.assertEqual(unrouted, 0)
         self.assertEqual(by_unit.get(phc.org_unit_id), 1)

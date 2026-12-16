@@ -3,7 +3,7 @@ title: Offline API Contract v1
 doc_type: policy
 status: proposed
 owner: Vivek Gupta
-last_updated: 2026-11-26
+last_updated: 2026-12-16
 ---
 
 # Offline API Contract v1
@@ -217,7 +217,7 @@ or over the limit. `implemented today` (server; app pending).
 | Endpoint | Device caller | Notes | Status |
 | --- | --- | --- | --- |
 | `POST /intake/submissions/<va_sid>/revisions` | the submitting interviewer | `api-v1.md:158`; HTTPS only | `implemented today` |
-| `POST /intake/outstanding` | interviewer with a device session | 204; a cookie is 403 `device_session_required` (`intake.py:995-1008`) | `implemented today` |
+| `POST /intake/outstanding` | interviewer with a device session | 200 `{device_code}` (was 204 with no body; 3.9); a cookie is 403 `device_session_required` (`app/routes/api/intake/uploads.py`) | `implemented today` |
 | `GET /intake/cases`, `GET /intake/cases/<id>`, `GET /intake/deaths` | interviewer, reporter | exist and accept a bearer (Expo uses them); **not used by the offline app** (bundle spec Q6) | `implemented today` |
 | `GET /coding/available`, `POST /coding/allocation`, `POST /coding/initial|finalize|not-codeable/<va_sid>` | coder | role gate `coder` / `coding_tester` verified (`app/routes/api/coding.py:144-145`, `:441-539`); per-route bearer acceptance of `/coding/allocation` and the workspace read **not independently verified** (bundle spec 6.1) | `implemented today` (gate); acceptance check in `digitva-gb8w.7` |
 
@@ -231,6 +231,18 @@ or over the limit. `implemented today` (server; app pending).
 | `POST /auth/profile-deletions` (Collect Plus; old APKs never call it) | device credentials, not a bearer: `{device_id, device_secret, user_id, unsent_count, loss_confirmed}`; `unsent_count` an int or `null` when unknown | 201 `{recorded: true}`: `device_profile_deleted` security event (ids, unsent known/count, confirmation) and that user's sessions on the device end; 200 `{recorded: false}` on a retry | 400 `invalid_request` (`fields`), 400 `confirmation_required` (null count without `loss_confirmed: true`), 401 `device_invalid`, 403 `profile_not_on_device` (user never signed in on this device), 409 `unsent_work` | idempotent per sign-in; 10/min per IP and per device | `implemented today` (`digitva-srqg`; [mobile-sign-in.md](mobile-sign-in.md) section 10) |
 | `POST /intake/bundles`, `POST /intake/bundles/validate`, `GET /intake/bundles/<bundle_id>`, `GET .../receipt` | the station's own bearer (`device_id` equal to the manifest's) or a browser uploader | bundle spec 5.1-5.6 | bundle spec 5.2 codes (section 8) | `bundle_id`; 50 MiB; 10/hour per device and per uploader | `implemented today` (uncommitted, digitva-gb8w.2; `app/routes/api/bundles.py`, `app/services/bundle_ingest_service.py`; [api-v1.md](../current-state/api-v1.md) "Offline bundle ingest") |
 | `GET /projects/<project_id>/station-config?device_id=` | none | admin, project PI or project data manager, browser: downloads the config in force. Issuing is a separate `POST` on the same path (CSRF, audited), so a GET never mints a config; custodian and roster: `PUT /projects/<id>/stations/<device_id>/custodian|roster` ([api-v1.md](../current-state/api-v1.md)) | 404 `not_found` (none issued) | | `not for devices`; `implemented today` (uncommitted, `digitva-gb8w.4`, `.8`) |
+
+### 3.9 Case numbers (additive, `digitva-awv5d`)
+
+[case-numbers.md](case-numbers.md). Every field is additive; old APKs ignore
+them and keep reading `unique_id`, which carries the new case number.
+
+| Field | Where | Meaning |
+| --- | --- | --- |
+| `device_code` (string or null) | every enrolment reply (`/auth/enroll`, sign-in QR, demo enrolment); `POST /intake/outstanding` reply | the phone code, e.g. `K4821`: one letter (never I, L, O or S) and 4 digits, never issued twice; a phone enrolled before the codes gets it from `/outstanding` at its next sync |
+| `phone_case_seq` (int 1..999999, optional) | request of `POST /intake/deaths` with `client_death_id`, `POST /intake/submissions` without `death_id` (a direct start), `POST /intake/refusals`; in a bundle, the `death_registration` record with `phone_device_code` (bundle spec 2.4) | the phone's own counter of the new case. The server builds `phone_alias` = `<device_code>-<counter, at least 3 digits>` from the **authenticated device's** code only. Ignored on a resend, for an existing case, without a device session, or when unusable. A taken alias never refuses the upload: the case is stored without one |
+| `phone_alias` (string or null) | case list and detail (`GET /intake/cases...`), the register list (`GET /intake/deaths`), the registration reply, the upload reply's `case` | the alias, kept for good |
+| `interview_seq` (int or null) | the upload reply; case list and detail rows | the interview's place in its case: 1 shows the case number alone, 2 shows `/2` |
 
 `not for devices` also: every `/intake/supervision/*` route, identifier-type
 configuration (`/projects/<id>/identifier-types`), `GET /cases/export.csv`,
@@ -1304,6 +1316,11 @@ included), attachments by the existing per-file `PUT`, resumable with backoff.
 
 ## Change log
 
+- 2026-12-15: case numbers (3.9, `digitva-awv5d`): `device_code`,
+  `phone_case_seq`, `phone_alias`, `interview_seq`, additive;
+  `POST /intake/outstanding` answers 200 `{device_code}` instead of 204.
+  2026-12-16: `phone_device_code` and `phone_case_seq` on the bundle's
+  `death_registration` record.
 - 2026-11-13: `POST /auth/profile-deletions` (3.8, `digitva-srqg`), additive.
 - 2026-11-12: `needs_recode` on `GET /coding/history` rows (17,
   `digitva-knu2`), additive.

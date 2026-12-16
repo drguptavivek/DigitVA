@@ -12,9 +12,9 @@ from app.routes.api.request_helpers import (
     parse_body,
     request_project_id,
 )
+from app.services import case_number_service, training_scope
 from app.services import death_identifier_service as identifiers_svc
 from app.services import intake_revision_access as revision_access
-from app.services import training_scope
 from app.services import web_intake_service as intake_svc
 from app.services.authz.actions import DEATH_REGISTERING_ROLES
 
@@ -65,6 +65,7 @@ def _case_body(death, unit_name, my_draft_id, other_draft_started_at=None, my_su
     body = intake_svc.serialize_case_detail(
         current_user, death, unit_name, my_draft_id, other_draft_started_at, my_submission,
         other_complete_interview, ready_for_coding, other_draft_started_by,
+        interview_seq=case_number_service.interview_seqs([death.va_sid]).get(death.va_sid),
     )
     # Registration numbers: values for a viewer who may see them, else a badge.
     body["identifiers"] = identifiers_svc.identifier_payloads(current_user, [death])[death.death_id]

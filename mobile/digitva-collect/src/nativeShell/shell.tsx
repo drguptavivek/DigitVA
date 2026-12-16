@@ -90,13 +90,13 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      setWork(await unsentWork(userId));
+      setWork(await unsentWork(userId, device?.device_code));
       const state = await readNotificationState(userId);
       if (state?.lastSuccessfulFullSyncAt) setLastAt((current) => Math.max(current ?? 0, state.lastSuccessfulFullSyncAt!));
     } catch {
       setWork(undefined);
     }
-  }, [userId]);
+  }, [userId, device?.device_code]);
   // Work is saved on forms, registrations and cases and sent from lists, so count again on a screen change, a lock/unlock
   // and after a send. Moving between the list tabs (Home, Code, Review) saves and sends nothing: no recount.
   const lastPathname = useRef(pathname);

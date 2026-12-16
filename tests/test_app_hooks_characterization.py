@@ -92,7 +92,7 @@ class HookRegistrationTests(BaseTestCase):
                 "va-definitions", "ai-search", "ai-catalog", "org",
                 "mentor-institute", "instrument-translations", "ui-strings",
                 "translations", "repair", "odk-mappings", "attachments",
-                "smartva", "backups", "web-intake", "devices", "schema",
+                "smartva", "backups", "web-intake", "case-numbers", "devices", "schema",
                 "xlsform", "pii",
             ],
         )

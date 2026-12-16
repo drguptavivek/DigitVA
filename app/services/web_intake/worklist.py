@@ -25,12 +25,13 @@ from app.models import (
 from app.models.va_web_intake import (
     CASE_STATES,
 )
-from app.services import death_identifier_service as death_identifiers
 from app.services import (
+    case_number_service,
     org_grant_service,
     register_duplicate_service,
     register_pii_accessor,
 )
+from app.services import death_identifier_service as death_identifiers
 from app.services.case_transition_service import WebIntakeError
 from app.services.duplicate_exclusion import DUPLICATE_CASE_STATUS
 from app.services.web_intake import facade
@@ -375,9 +376,11 @@ def worklist_page(user: VaUsers, args, *, project_id: str | None = None,
     shows_fix = [d for d in deaths if d.has_location and d.project_id in org_projects
                  and (pii.sees(d.project_id) or d.registered_by == user.user_id)]
     fixes = register_pii_accessor.open_register_pii(shows_fix, only=("latitude", "longitude"))
+    seqs = case_number_service.interview_seqs(d.va_sid for d in deaths)
     rows = []
     for row in result["cases"]:
-        serialized = serialize_worklist_row(user, *row, register=names[row[0].death_id])
+        serialized = serialize_worklist_row(user, *row, register=names[row[0].death_id],
+                                            interview_seq=seqs.get(row[0].va_sid))
         serialized["identifiers"] = identifiers[row[0].death_id]
         serialized["can_edit_identifiers"] = editable[row[0].death_id]
         if row[0].project_id in org_projects and (pii.sees(row[0].project_id) or serialized["registered_by_me"]):

@@ -391,6 +391,37 @@ class DmExportGoldenTests(BaseTestCase):
     def test_smartva_likelihoods_export(self):
         self._assert_golden("smartva_likelihoods.csv", self._export("smartva_likelihoods"), SID)
 
+    def test_smartva_exports_end_with_the_case_number_columns(self):
+        """Results and likelihoods carry case_number, interview_seq, phone_alias last; input does not."""
+        import csv
+
+        db.session.execute(sa.text(
+            "UPDATE va_submissions SET case_number = 'GLD001-000007', interview_seq = 2 WHERE va_sid = 'uuid:gld-1'"))
+        # The case's register row, with a phone alias the exports must carry.
+        db.session.execute(sa.text(
+            "INSERT INTO va_death_register (death_id, project_id, site_id, death_number, unique_id, phone_alias,"
+            " registered_by, status, created_at, updated_at) SELECT gen_random_uuid(), project_id, site_id, 7,"
+            " 'GLD001-000007', 'K4821-003', :u, 'cancelled', now(), now() FROM va_forms"
+            " WHERE form_id = (SELECT va_form_id FROM va_submissions WHERE va_sid = 'uuid:gld-1')"), {"u": DM_ID})
+        db.session.commit()
+        try:
+            for kind in ("smartva_results", "smartva_likelihoods"):
+                with self.subTest(kind=kind):
+                    rows = list(csv.DictReader(io.StringIO(self._export(kind))))
+                    self.assertEqual(
+                        list(rows[0])[-3:], ["case_number", "interview_seq", "phone_alias"])
+                    mine = [r for r in rows if r["va_sid"] == "uuid:gld-1"]
+                    self.assertTrue(mine)
+                    self.assertEqual({(r["case_number"], r["interview_seq"], r["phone_alias"]) for r in mine},
+                                     {("GLD001-000007", "2", "K4821-003")})
+            self.assertNotIn("case_number", self._export("smartva_input").splitlines()[0])
+        finally:
+            db.session.rollback()
+            db.session.execute(sa.text("DELETE FROM va_death_register WHERE unique_id = 'GLD001-000007'"))
+            db.session.execute(sa.text(
+                "UPDATE va_submissions SET case_number = NULL, interview_seq = NULL WHERE va_sid = 'uuid:gld-1'"))
+            db.session.commit()
+
     def test_cod_snapshot_export_per_scope(self):
         for scope in SCOPES:
             with self.subTest(scope=scope):

@@ -23,6 +23,7 @@ from app.models import (
     VaWebIntakeDraftSection,
 )
 from app.services import (
+    case_number_service,
     org_grant_service,
     register_pii_accessor,
 )
@@ -107,6 +108,7 @@ def serialize_death(death: VaDeathRegister, *, show_gps: bool = False, register:
         "site_id": death.site_id,
         "org_unit_id": str(death.org_unit_id) if death.org_unit_id else None,
         "unique_id": death.unique_id,
+        "phone_alias": death.phone_alias,
         "deceased_name": values["deceased_name"],
         "deceased_sex": death.deceased_sex,
         "abha_number": values["abha_number"],
@@ -149,7 +151,7 @@ def serialize_worklist_row(user: VaUsers, death: VaDeathRegister, unit_name: str
                            my_draft_id: uuid.UUID | None, other_draft_started_at: datetime | None = None,
                            my_submission: bool = False, other_complete_interview: bool = False,
                            ready_for_coding: bool | None = False, other_draft_started_by: str | None = None,
-                           register: dict | None = None) -> dict:
+                           register: dict | None = None, interview_seq: int | None = None) -> dict:
     """One worklist row (browser and device lists). *register*: the row's
     opened ``deceased_name`` when the caller opened the page (one unwrap a
     row); phone presence comes from the ``has_*`` flags, nothing else opens. No informant name or
@@ -168,6 +170,10 @@ def serialize_worklist_row(user: VaUsers, death: VaDeathRegister, unit_name: str
     return {
         "death_id": str(death.death_id),
         "unique_id": death.unique_id,
+        # Additive (docs/policy/case-numbers.md): the phone's own label of the
+        # case, and the place of the case's interview (/2 when 2).
+        "phone_alias": death.phone_alias,
+        "interview_seq": interview_seq,
         "project_id": death.project_id,
         "site_id": death.site_id,
         "org_unit_id": str(death.org_unit_id) if death.org_unit_id else None,
@@ -210,7 +216,7 @@ def serialize_case_detail(user: VaUsers, death: VaDeathRegister, unit_name: str 
                           my_draft_id: uuid.UUID | None, other_draft_started_at: datetime | None = None,
                           my_submission: bool = False, other_complete_interview: bool = False,
                           ready_for_coding: bool | None = False, other_draft_started_by: str | None = None,
-                          register: dict | None = None) -> dict:
+                          register: dict | None = None, interview_seq: int | None = None) -> dict:
     """One case for the case page and the device detail: the worklist row's
     case fields plus the full contact details (informant name, both phones,
     household address, remarks). Never ABHA, parents' names, other users' ids
@@ -233,6 +239,10 @@ def serialize_case_detail(user: VaUsers, death: VaDeathRegister, unit_name: str 
     return {
         "death_id": str(death.death_id),
         "unique_id": death.unique_id,
+        # Additive (docs/policy/case-numbers.md): the phone's own label of the
+        # case, and the place of the case's interview (/2 when 2).
+        "phone_alias": death.phone_alias,
+        "interview_seq": interview_seq,
         "project_id": death.project_id,
         "site_id": death.site_id,
         "org_unit_id": str(death.org_unit_id) if death.org_unit_id else None,
@@ -303,7 +313,8 @@ def serialize_supervised_row(user: VaUsers, death: VaDeathRegister, unit_name: s
     row = serialize_worklist_row(user, death, unit_name, None, other_complete_interview=other_complete_interview,
                                  register=register)
     for key in ("my_draft_id", "has_informant_phone", "has_informant_phone_2",
-                "other_draft_active", "other_draft_started_at", "other_draft_started_by", "code_now"):
+                "other_draft_active", "other_draft_started_at", "other_draft_started_by", "code_now",
+                "interview_seq"):
         row.pop(key)
     # Supervisors oversee every interview in scope, so they keep every va_sid
     # (the submitter-only rule is the interviewer lists').
@@ -317,9 +328,14 @@ def serialize_supervised_row(user: VaUsers, death: VaDeathRegister, unit_name: s
     return row
 
 
-def serialize_draft(draft: VaWebIntakeDraft, *, sections_saved: int | None = None) -> dict:
+def serialize_draft(draft: VaWebIntakeDraft, *, sections_saved: int | None = None,
+                    case_fields: dict | None = None) -> dict:
     """One draft. *sections_saved*: the count already fetched for a list
-    (``serialize_drafts``); otherwise the draft's sections are loaded."""
+    (``serialize_drafts``); otherwise the draft's sections are loaded.
+    *case_fields*: ``case_number_service.draft_case_fields`` already fetched
+    for a list; otherwise looked up here (additive, case-numbers.md)."""
+    if case_fields is None:
+        case_fields = case_number_service.draft_case_fields([draft])[draft.draft_id]
     return {
         "draft_id": str(draft.draft_id),
         "project_id": draft.project_id,
@@ -328,6 +344,7 @@ def serialize_draft(draft: VaWebIntakeDraft, *, sections_saved: int | None = Non
         "death_id": str(draft.death_id) if draft.death_id else None,
         "form_id": draft.form_id,
         "unique_id": draft.unique_id,
+        **case_fields,
         "current_section": draft.current_section,
         "status": draft.status,
         "va_sid": draft.va_sid,
@@ -358,11 +375,12 @@ def serialize_drafts(drafts: list[VaWebIntakeDraft]) -> list[dict]:
     # query, one unwrap a sealed row).
     names = {k: v["deceased_name"] for k, v in register_pii_accessor.open_register_pii(
         cases.values(), only=("deceased_name",)).items()}
+    numbers = case_number_service.draft_case_fields(drafts)
     rows = []
     for d in drafts:
         case = cases.get(d.death_id)
         rows.append(dict(
-            serialize_draft(d, sections_saved=counts.get(d.draft_id, 0)),
+            serialize_draft(d, sections_saved=counts.get(d.draft_id, 0), case_fields=numbers[d.draft_id]),
             deceased_name=names.get(d.death_id),
             deceased_sex=case.deceased_sex if case else None,
             age_years=case.age_years if case else None,

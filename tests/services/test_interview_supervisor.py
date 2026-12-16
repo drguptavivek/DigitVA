@@ -684,9 +684,12 @@ class InterviewSupervisorTests(BaseTestCase):
         self.assertNotIn(str(outside.death_id), ids)
         self.assertNotIn(str(subject.death_id), ids)
         for row in rows:
+            # case_number / interview_seq / phone_alias: the additive case-number
+            # fields (docs/policy/case-numbers.md), never contact details.
             self.assertEqual(set(row), {
                 "death_id", "unique_id", "unit_name", "state", "score",
                 "deceased_name", "date_of_death", "age_years", "sex",
+                "case_number", "interview_seq", "phone_alias",
             })
             for key in ("informant_name", "village", "previous_interviewer_name", "reported_by_name"):
                 self.assertNotIn(key, row)

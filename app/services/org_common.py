@@ -16,6 +16,7 @@ from app.models import (
     VaSites,
     VaStatuses,
 )
+from app.models.map_case_number_aliases import PHONE_CODE_SHAPE_RE
 
 # ltree labels accept [A-Za-z0-9_]; codes are stored upper-case.
 CODE_RE = re.compile(r"^[A-Z0-9_]{1,32}$")
@@ -33,6 +34,17 @@ def normalize_code(raw: object, *, what: str = "Code") -> str:
     if not CODE_RE.match(code):
         raise OrganizationError(
             f"{what} must be 1-32 characters of letters, digits or underscore (got {raw!r})."
+        )
+    return code
+
+
+def normalize_unit_code(raw: object) -> str:
+    """A new unit code: ``normalize_code``, and never one letter and 4 digits,
+    the shape of phone codes (docs/policy/case-numbers.md decision 3)."""
+    code = normalize_code(raw, what="Unit code")
+    if PHONE_CODE_SHAPE_RE.match(code):
+        raise OrganizationError(
+            f"Unit code {code!r} looks like a phone code (one letter and 4 digits); choose another."
         )
     return code
 

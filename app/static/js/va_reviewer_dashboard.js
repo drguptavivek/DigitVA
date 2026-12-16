@@ -66,7 +66,7 @@
       .toLowerCase();
     if (search) {
       const haystack = [
-        row.va_uniqueid_masked,
+        caseSearchText(row),
         row.va_sid,
         row.va_data_collector,
         row.va_form_id,
@@ -74,7 +74,8 @@
         row.site_id,
         row.va_narration_language,
       ].map(asText).join(' ').toLowerCase();
-      if (!haystack.includes(search)) {
+      // Every word must match, so "pod001 697" finds POD001-000697.
+      if (!search.split(/\s+/).every(word => haystack.includes(word))) {
         return false;
       }
     }
@@ -286,7 +287,8 @@
       { field: 'site_id', headerName: 'Project Site', width: 115 },
       { field: 'va_coded_at', headerName: 'Date Coded', width: 115 },
       { field: 'va_narration_language', headerName: 'Language', width: 115 },
-      { field: 'va_uniqueid_masked', headerName: 'VA Platform ID', width: 150 },
+      { field: 'va_uniqueid_masked', headerName: 'Case number', width: 170,
+        valueGetter: (params) => caseLabel(params.data) },
       { field: '_age_gender', headerName: 'Age / Gender', width: 115, cellRenderer: AgeGenderRenderer },
       { field: 'va_review_status', headerName: 'Review Status', width: 135, cellRenderer: StatusRenderer },
       { field: 'va_reviewed_at', headerName: 'Reviewed At', width: 115 },

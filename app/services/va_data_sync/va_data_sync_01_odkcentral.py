@@ -970,6 +970,11 @@ def _upsert_form_submissions(
             )
             db.session.flush()
             created_submission = db.session.get(VaSubmissions, va_submission_sid)
+            # Its number from the project's sequence; a case made for it below
+            # takes the same number (docs/policy/case-numbers.md, decision 7).
+            from app.services import case_number_service
+
+            case_number_service.number_submission(created_submission, va_form.project_id)
             ensure_active_payload_version(
                 created_submission,
                 payload_data=va_submission,

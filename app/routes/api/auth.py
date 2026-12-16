@@ -168,6 +168,8 @@ def _enrolment_reply(device, secret) -> dict:
     return {
         "device_id": str(device.device_id),
         "device_secret": secret,
+        # Additive: the phone code of its offline case aliases (case-numbers.md).
+        "device_code": device.device_code,
         "project": {"project_id": project.project_id, "name": project.project_name},
         "server_time": datetime.now(UTC).isoformat(),
     }

@@ -287,7 +287,7 @@ def register_death(user: VaUsers, *, project_id: str, site_id: str, org_unit_id:
     cleaned = _clean_death_fields(fields, today=_project_today(project_id))
     _require_age_info(cleaned)
     unit = db.session.get(MasOrgUnit, uuid.UUID(str(org_unit_id))) if org_unit_id else None
-    number, unique_id = _allocate_unique_id(unit.unit_code if unit else site_id)
+    number, unique_id = _allocate_unique_id(project_id)
     death = VaDeathRegister(
         project_id=project_id,
         site_id=site_id,

@@ -27,6 +27,7 @@ from app.models import (
     VaSubmissionsAuditlog,
     VaUsers,
 )
+from app.services import case_number_lookup
 from app.services.authz import effective_roles
 from app.services.authz.grants import has_tree_condition
 from app.services.coding_service import get_project_for_submission
@@ -154,7 +155,9 @@ def certificate_context(user, va_sid: str) -> dict | None:
     coded_by = coder_final.va_finassess_by if coder_final else None
     return {
         "project_name": project.project_name,
-        "case_id": submission.va_uniqueid_masked,
+        # The case number (docs/policy/case-numbers.md); the masked id until it has one.
+        "case_id": case_number_lookup.case_label(**case_number_lookup.case_fields(submission.va_sid))
+        or submission.va_uniqueid_masked,
         "age": submission.va_deceased_age,
         "sex": submission.va_deceased_gender,
         "date_of_death": admin.get("DateDeath") or "",

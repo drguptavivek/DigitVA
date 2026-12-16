@@ -14,6 +14,7 @@ from app import db
 from app.models import VaSubmissions
 from app.models.va_forms import VaForms
 from app.models.va_project_master import VaProjectMaster
+from app.services import case_number_lookup
 
 log = logging.getLogger(__name__)
 
@@ -152,7 +153,9 @@ def render_va_coding_page(submission, va_action: str, va_actiontype: str, back_d
         catcount=submission.va_catcount,
         attachment_counts=attachment_counts,
         form_type_code=form_type_code,
-        va_uniqueid=submission.va_uniqueid_masked,
+        # The case number (docs/policy/case-numbers.md); the masked id until it has one.
+        va_uniqueid=case_number_lookup.case_label(**case_number_lookup.case_fields(submission.va_sid))
+        or submission.va_uniqueid_masked,
         va_age=submission.va_deceased_age,
         va_gender=submission.va_deceased_gender,
         project_code=project_code,

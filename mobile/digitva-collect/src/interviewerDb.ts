@@ -172,9 +172,9 @@ export async function unsentWorkKinds(userId: string): Promise<UnsentWorkKinds |
  * What this interviewer has not sent (src/unsentWork.ts), or undefined while the store is locked: the
  * counts are inside the encrypted store and are never kept outside it (no plaintext index of what a store holds).
  */
-export async function unsentWork(userId: string): Promise<WorkSummary | undefined> {
+export async function unsentWork(userId: string, deviceCode?: string | null): Promise<WorkSummary | undefined> {
   const db = unlocked.get(userId);
-  return db ? summariseWork(db) : undefined;
+  return db ? summariseWork(db, deviceCode) : undefined;
 }
 
 /** Whether a PIN has been set up for this interviewer on this device. */

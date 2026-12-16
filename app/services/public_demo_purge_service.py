@@ -130,6 +130,7 @@ PLAN: tuple[tuple[str, str], ...] = (
      "death_id IN :deaths OR bundle_id IN (SELECT bundle_id FROM va_bundle_ingests "
      "WHERE uploader_user_id = :u OR device_id IN :devices)"),
     ("map_case_contact_attempts", "death_id IN :deaths"),
+    ("map_case_number_aliases", "death_id IN :deaths OR va_sid IN :sids"),
     ("map_case_transitions", "death_id IN :deaths"),
     ("map_death_identifier", "death_id IN :deaths"),
     ("va_consent_record_purposes",

@@ -20,7 +20,8 @@ import { AGE_GROUPS, EMPTY_FILTERS, NoLanguages, QueueFilterPanel, filterChips, 
 import { ApiError, type AccessProject } from "../api";
 import { sexLabel } from "../ui/CaseCard";
 import { codingLanguageLines, languageLabel, trainingQueueCounts } from "./codingLanguages";
-import { cardAge, formatCardDate, shortCaseNumber } from "./caseLabel";
+import { cardAge, formatCardDate } from "./caseLabel";
+import { formatCaseNumber, fullCaseNumber } from "../caseNumbers";
 import type { QueueView } from "./viewState";
 import { dropCached, readCached, screenKey, writeCached } from "../web/screenCache";
 import type { CodingHistoryCache, CodingHistoryIdentity } from "../codingHistoryCache";
@@ -33,6 +34,7 @@ import type {
   CoderQueue,
   CodingStats,
   ProjectOptions,
+  QueueCardKeys,
   QueueCase,
   ReviewerHistory,
   ReviewerQueue,
@@ -231,10 +233,14 @@ export function reviewedCaseSupportText(item: QueueCase | CoderAvailableCase): s
   return lines.filter((line): line is string => Boolean(line)).join("\n");
 }
 
-/** "Case 000020" for a masked id like PHC01-000020_172313647; any other shape is shown as given. */
-function caseTitle(masked: string): string {
-  const number = shortCaseNumber(masked);
-  return number ? t("queueCaseNumber", { number }) : masked;
+/**
+ * The card's full number (docs/policy/case-numbers.md): the server's case number with `/n` and the phone alias when
+ * it sends them; otherwise the masked id without its import stamp (PHC01-000020_172313647 -> PHC01-000020), or as given.
+ */
+export function caseTitle(item: { va_uniqueid_masked: string } & QueueCardKeys): string {
+  return item.case_number
+    ? formatCaseNumber(item.case_number, { interviewSeq: item.interview_seq, phoneAlias: item.phone_alias })
+    : fullCaseNumber(item.va_uniqueid_masked);
 }
 
 /** Which list a card is on: it picks the last-action pill and the dates the card shows. */
@@ -309,7 +315,7 @@ export function QueueCaseCard({ item, kind, allProjects, children }: { item: Any
   const language = "va_narration_language" in item ? item.va_narration_language : null;
   const name = item.deceased_name || null;
   const site = isInternalPlaceholderArea(item.site_id) || isInternalPlaceholderArea(item.site_name) ? null : item.site_name;
-  const place = [name ? caseTitle(item.va_uniqueid_masked) : null, item.unit_name || site, allProjects ? item.project_nickname : null]
+  const place = [name ? caseTitle(item) : null, item.unit_name || site, allProjects ? item.project_nickname : null]
     .filter((part): part is string => Boolean(part));
   const age = cardAge(item.va_deceased_age_normalized_days, item.va_deceased_age);
   const collector = "va_data_collector" in item ? item.va_data_collector : null;
@@ -323,7 +329,7 @@ export function QueueCaseCard({ item, kind, allProjects, children }: { item: Any
   return (
     <View style={[styles.card, q.caseCard]} testID={`queue-case-${item.va_sid}`}>
       <View style={q.caseHeader}>
-        <Text style={[styles.headline, q.caseTitle]}>{name || caseTitle(item.va_uniqueid_masked)}</Text>
+        <Text style={[styles.headline, q.caseTitle]}>{name || caseTitle(item)}</Text>
         <View style={q.badgeRow}>
           {language ? (
             <View style={[q.badge, q.badgeAccent]} testID={`queue-case-language-${item.va_sid}`}>
@@ -1393,14 +1399,14 @@ export function QueueScreen({
                   <Button label={t("queueViewCase")} kind="secondary" size="sm" style={q.cardBtn} disabled={busy || loading} onPress={() => openCurrent({ vaSid: item.va_sid, mode: "view" })} />
                   {item.recodeable ? <Button label={t("queueRecodeCase")} size="sm" style={q.cardBtn} disabled={busy || loading || !allocationVerified || Boolean(allocation)} loading={busy} onPress={() => void recodeCase(item.va_sid)} /> : null}
                 </> : null}
-                <CopyIcon label={t("queueCopyDetails", { case: caseTitle(item.va_uniqueid_masked) })} message={codedCaseSupportText(item)} />
+                <CopyIcon label={t("queueCopyDetails", { case: caseTitle(item) })} message={codedCaseSupportText(item)} />
               </View>
             </QueueCaseCard>
           )) : (currentData?.coderAvailable?.forms ?? []).map((item) => (
             <QueueCaseCard key={item.va_sid} item={item} kind="coding" allProjects={projectId === undefined}>
               <View style={q.cardActions}>
                 <Button label={t("queueCodeCase")} size="sm" style={q.cardBtn} disabled={busy || loading || !allocationVerified || Boolean(allocation) || coderStats?.has_pick_mode !== true} loading={busy} onPress={() => void allocatePicked(item.va_sid)} />
-                <CopyIcon label={t("queueCopyDetails", { case: caseTitle(item.va_uniqueid_masked) })} message={reviewedCaseSupportText(item)} />
+                <CopyIcon label={t("queueCopyDetails", { case: caseTitle(item) })} message={reviewedCaseSupportText(item)} />
               </View>
             </QueueCaseCard>
           ))}
@@ -1437,12 +1443,12 @@ export function QueueScreen({
               {showHistory ? (
                 <View style={q.cardActions}>
                   <Button label={t("queueViewCase")} kind="secondary" size="sm" style={q.cardBtn} disabled={busy || loading} onPress={() => openCurrent({ vaSid: item.va_sid, mode: "view" })} />
-                  <CopyIcon label={t("queueCopyDetails", { case: caseTitle(item.va_uniqueid_masked) })} message={reviewedCaseSupportText(item)} />
+                  <CopyIcon label={t("queueCopyDetails", { case: caseTitle(item) })} message={reviewedCaseSupportText(item)} />
                 </View>
               ) : (
                 <View style={q.cardActions}>
                   <Button label={t("queueReviewCase")} size="sm" style={q.cardBtn} disabled={busy || loading || !allocationVerified || Boolean(allocation)} loading={busy} onPress={() => void allocateReviewer(item.va_sid)} />
-                  <CopyIcon label={t("queueCopyDetails", { case: caseTitle(item.va_uniqueid_masked) })} message={reviewedCaseSupportText(item)} />
+                  <CopyIcon label={t("queueCopyDetails", { case: caseTitle(item) })} message={reviewedCaseSupportText(item)} />
                 </View>
               )}
             </QueueCaseCard>

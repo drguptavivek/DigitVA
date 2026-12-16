@@ -30,6 +30,7 @@ import { otherDraftWarning } from "../ui/CaseCard";
 import {
   TRAINING_CODING_CASE_ROUTE, TRAINING_INTERVIEW_FORM_ROUTE, TRAINING_ROUTES,
 } from "../training";
+import { caseNumberLabel } from "../ui/caseSupport";
 
 const CONTACT_OUTCOMES = [
   "reached",
@@ -374,10 +375,10 @@ export default function NewCaseDetailScreen() {
         <>
           <View style={styles.card}>
             <Text style={styles.headline}>
-              {deceased?.name ?? row.deceased_name ?? row.unique_id}
+              {deceased?.name ?? row.deceased_name ?? caseNumberLabel(row.unique_id, row)}
             </Text>
             <Text style={styles.muted}>
-              {row.unique_id} · {stateLabel(state)}
+              {caseNumberLabel(row.unique_id, row)} · {stateLabel(state)}
             </Text>
             {row.code_now === true && canCode && typeof row.va_sid === "string" && workspaceApi ? (
               <CodeNowButton

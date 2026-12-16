@@ -157,7 +157,7 @@
         <td>${escapeHtml(row.project_id)}</td>
         <td>${escapeHtml(row.site_id)}</td>
         <td>${escapeHtml(row.va_submission_date)}</td>
-        <td>${escapeHtml(row.va_uniqueid_masked)}</td>
+        <td>${escapeHtml(caseLabel(row))}</td>
         <td>${escapeHtml(row.va_data_collector || '-')}</td>
         <td>${escapeHtml(row.va_deceased_age || '-')} / ${escapeHtml(row.va_deceased_gender || '-')}</td>
         <td>${actionCell}</td>
@@ -234,7 +234,9 @@
         { data: 'site_id',            title: 'Site Code', render: $.fn.dataTable.render.text() },
         { data: 'va_submission_date', title: 'Submission Date', visible: false, render: $.fn.dataTable.render.text() },
         { data: 'va_sid',             title: 'SID',             visible: false, render: $.fn.dataTable.render.text() },
-        { data: 'va_uniqueid_masked', title: 'VA Form ID', render: $.fn.dataTable.render.text() },
+        // The case number; the search also matches its other forms (case_number.js).
+        { data: 'va_uniqueid_masked', title: 'Case number',
+          render: (_d, type, row) => (type === 'filter' ? caseSearchText(row) : escapeHtml(caseLabel(row))) },
         { data: 'va_deceased_age',    title: 'H1',              visible: false, render: $.fn.dataTable.render.text() },
         { data: 'va_deceased_gender', title: 'H2',              visible: false, render: $.fn.dataTable.render.text() },
         { data: null, title: 'Age / Gender',
@@ -496,6 +498,9 @@
           va_sid: a.va_sid,
           va_form_id: a.va_form_id,
           va_uniqueid_masked: a.va_uniqueid_masked,
+          case_number: a.case_number,
+          interview_seq: a.interview_seq,
+          phone_alias: a.phone_alias,
           va_deceased_age: a.va_deceased_age,
           va_deceased_gender: a.va_deceased_gender,
           va_submission_date: a.va_submission_date,

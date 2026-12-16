@@ -6,19 +6,19 @@ import uuid
 import sqlalchemy as sa
 
 from app import db
-from app.models import MasOrgUnit, VaDeathRegister, VaWebIntakeDraft
+from app.models import VaDeathRegister, VaWebIntakeDraft
 from app.models.va_web_intake import VaWebIntakeDraftSection
+from app.services import case_number_service, consent_service, public_demo_service
 from app.services import case_transition_service as cases
-from app.services import consent_service, public_demo_service
 from app.services import web_intake_service as intake
 from app.services.authz.actions import DEATH_REGISTERING_ROLES
 
-_KEYS = frozenset({"client_draft_id", "project_id", "site_id", "org_unit_id", "refusal_age_group", "refusal_sex", "who_consent", "consent"})
+_KEYS = frozenset({"client_draft_id", "project_id", "site_id", "org_unit_id", "refusal_age_group", "refusal_sex", "who_consent", "consent", "phone_case_seq"})
 _AGES = frozenset({"neonate", "child", "15_49y", "50_64y", "65_plus", "unknown"})
 _SEXES = frozenset({"male", "female", "unknown"})
 
 
-def record(user, body, project_id, site_id, channel):
+def record(user, body, project_id, site_id, channel, device_id=None):
     if set(body) - _KEYS:
         raise intake.WebIntakeError("Unexpected refusal fields.", 400)
     try:
@@ -44,11 +44,11 @@ def record(user, body, project_id, site_id, channel):
     public_demo_service.check_new_draft(user, project_id)
     form = intake.ensure_web_runtime_form(project_id, site_id)
     resolved_unit = uuid.UUID(str(unit_id)) if unit_id else None
-    unit = db.session.get(MasOrgUnit, resolved_unit) if resolved_unit else None
-    number, unique_id = intake._allocate_unique_id(unit.unit_code if unit else site_id)
+    number, unique_id = intake._allocate_unique_id(project_id)
     death = cases.open_case(VaDeathRegister(project_id=project_id, site_id=site_id, org_unit_id=resolved_unit,
         death_number=number, unique_id=unique_id, source="direct", registered_by=user.user_id,
         started_by_user_id=user.user_id), actor=user)
+    case_number_service.attach_phone_alias(death, device_id, body.get("phone_case_seq"))
     draft = VaWebIntakeDraft(project_id=project_id, site_id=site_id, org_unit_id=resolved_unit,
         death_id=death.death_id, form_id=form.form_id, user_id=user.user_id, unique_id=unique_id,
         client_draft_id=client_id, meta={"registration_refusal_sha256": fingerprint}, prefill={})

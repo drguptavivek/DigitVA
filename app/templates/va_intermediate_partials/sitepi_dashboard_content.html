@@ -157,7 +157,7 @@
         <table id="sitepiWorkflowTable" class="table table-hover align-middle table-striped nowrap" style="width: 100%; min-width: 1300px;">
           <thead class="table-light">
             <tr>
-              <th>VA SID</th>
+              <th>Case number</th>
               <th>Current State</th>
               <th>Authority</th>
               <th class="text-center">Coder Finals</th>
@@ -174,7 +174,8 @@
           <tbody>
             {% for row in site_data.submission_rows %}
               <tr>
-                <td>{{ row.va_sid }}</td>
+                {# The case number (docs/policy/case-numbers.md), else va_sid; data-search feeds the table's search. #}
+                <td data-search="{{ row.case_search }}">{{ row.case_label or row.va_sid }}</td>
                 <td><span class="badge bg-light text-dark border">{{ row.workflow_state }}</span></td>
                 <td><span class="badge {% if row.authority_source == 'reviewer' %}bg-info text-dark{% elif row.authority_source == 'coder' %}bg-success{% else %}bg-secondary{% endif %}">{{ row.authority_source }}</span></td>
                 <td class="text-center">{{ row.coder_finalized_count }}</td>

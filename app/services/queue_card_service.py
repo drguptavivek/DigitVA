@@ -11,6 +11,9 @@ page's size:
   2026-11-27; docs/policy/case-list-views.md); absent otherwise, so the card
   draws no place line.
 - ``va_deceased_age_normalized_days`` (a number or null): the age chip.
+- ``case_number``, ``interview_seq`` and ``phone_alias`` (each null until
+  set): the case title, ``POD001-000697/2 [K4821-003]``
+  (docs/policy/case-numbers.md); the alias is the case's register row's.
 - ``date_of_death`` (ISO date or null): the earliest date of death of the
   case's live register rows (not duplicate, not cancelled), the rule of
   ``cod_bucket_mapping_service``'s ``event_date``. An ODK submission has one
@@ -116,6 +119,7 @@ def add_card_keys(user, rows: list[dict], *, names: bool = False, coder_id=None)
         rank = (bool(active), last)
         if sid not in coding_of or rank > coding_of[sid][3]:
             coding_of[sid] = (first, last, count, rank)
+    case_death = aliased(VaDeathRegister)
     found = {
         r.va_sid: r
         for r in db.session.execute(
@@ -130,8 +134,13 @@ def add_card_keys(user, rows: list[dict], *, names: bool = False, coder_id=None)
                 sa.cast(VaSubmissions.va_deceased_age_normalized_days, sa.Float).label("age_days"),
                 deaths.c.died,
                 deaths.c.died_year_only,
+                VaSubmissions.case_number,
+                VaSubmissions.interview_seq,
+                case_death.phone_alias,
             )
             .join(VaForms, VaForms.form_id == VaSubmissions.va_form_id)
+            # The case by its unique number: one row at most, so rows do not multiply.
+            .outerjoin(case_death, case_death.unique_id == VaSubmissions.case_number)
             .outerjoin(MasOrgUnit, MasOrgUnit.org_unit_id == VaSubmissions.org_unit_id)
             .outerjoin(VaSiteMaster, VaSiteMaster.site_id == VaForms.site_id)
             .outerjoin(VaProjectMaster, VaProjectMaster.project_id == VaForms.project_id)
@@ -155,6 +164,9 @@ def add_card_keys(user, rows: list[dict], *, names: bool = False, coder_id=None)
             for key in _PLACE_KEYS:
                 row.pop(key, None)
         row["va_deceased_age_normalized_days"] = found_row.age_days if found_row else None
+        row["case_number"] = found_row.case_number if found_row else None
+        row["interview_seq"] = found_row.interview_seq if found_row else None
+        row["phone_alias"] = found_row.phone_alias if found_row else None
         row["date_of_death"] = found_row.died.isoformat() if found_row and found_row.died else None
         year_only = found_row.died_year_only if found_row and found_row.died else None
         if year_only is None:

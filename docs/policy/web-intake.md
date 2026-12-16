@@ -3,7 +3,7 @@ title: Web Intake Policy (WHO VA 2022 questionnaire in DigitVA)
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-11-27
+last_updated: 2026-12-16
 ---
 
 # Web Intake Policy
@@ -78,10 +78,13 @@ submission enters the workflow. Plan:
   birth date or stand alone when birth date is unknown. WHO prefill uses
   `dob_precision`, `dob_month_year` or `dob_year` for partial values; WHO
   sentinel days stay confined to those precision fields, never `Id10021`.
-- **Unique id**: a PostgreSQL sequence (`va_death_register_number_seq`)
-  assigns the human-readable id `<unit_code or site_id>-<6 digits>` when a
-  death is registered, or when a direct-mode draft is first started. Gaps
-  are accepted. Internally every draft and submission uses a UUID.
+- **Unique id**: the human-readable case number `<project_id>-<6 digits>`
+  (for example `POD001-000697`), drawn from the project's own sequence
+  `case_number_seq_<project_id>` when a death is registered, or when a
+  direct-mode draft is first started. It is stored in `unique_id`. Gaps are
+  accepted. The scheme, aliases (old ids, phone alias) and interview numbers
+  are in `docs/policy/case-numbers.md`. Internally every draft and submission
+  uses a UUID.
 - **Drafts** (`va_web_intake_drafts` + `va_web_intake_draft_sections`): the
   package's draft envelope is stored as metadata plus one JSON row per
   questionnaire section. The page sends only the sections whose answers

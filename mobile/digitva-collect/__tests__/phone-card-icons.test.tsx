@@ -36,8 +36,8 @@ describe("caseSupportText", () => {
     expect(text).not.toContain("Asha");
     expect(text).not.toMatch(/\d{10}/);
   });
-  it("shortens a masked id and leaves other shapes", () => {
-    expect(caseNumberLabel("PHC01-000274_172313647")).toBe("Case 000274");
+  it("shows the full number of a masked id (no import stamp) and leaves other shapes (docs/policy/case-numbers.md)", () => {
+    expect(caseNumberLabel("PHC01-000274_172313647")).toBe("PHC01-000274");
     expect(caseNumberLabel("A-1")).toBe("A-1");
   });
 });
@@ -66,7 +66,7 @@ describe("InterviewCard icons", () => {
   it("has a copy icon whose text omits the name, and a call icon only for a death with a phone", async () => {
     const onCall = jest.fn(async () => undefined);
     await render(<InterviewCard item={item({ has_informant_phone: true })} onAction={noop} onRetryDemo={noop} onCall={onCall} />);
-    const copy = tree.root.findAll((n) => n.props.accessibilityLabel === "Copy details of Case 000274" && typeof n.props.onPress === "function");
+    const copy = tree.root.findAll((n) => n.props.accessibilityLabel === "Copy details of PHC01-000274_1" && typeof n.props.onPress === "function");
     expect(copy).toHaveLength(1);
     expect(icon("Call informant")).toHaveLength(1);
     await act(async () => { icon("Call informant")[0].props.onPress(); });

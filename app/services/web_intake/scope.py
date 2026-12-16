@@ -26,9 +26,6 @@ from app.models import (
     VaUsers,
     VaWebIntakeDraft,
 )
-from app.models.va_web_intake import (
-    DEATH_NUMBER_SEQUENCE,
-)
 from app.services import (
     org_grant_service,
     training_scope,
@@ -361,9 +358,15 @@ def _require_scope(user: VaUsers, project_id: str, site_id: str, org_unit_id: ob
     return entry
 
 
-def _allocate_unique_id(prefix: str) -> tuple[int, str]:
-    number = db.session.execute(sa.text(f"SELECT nextval('{DEATH_NUMBER_SEQUENCE}')")).scalar_one()
-    return int(number), f"{prefix}-{int(number):06d}"
+def _allocate_unique_id(project_id: str, connection=None) -> tuple[int, str]:
+    """A new case's ``(death_number, unique_id)``: the next number of
+    *project_id*'s own sequence as ``<project_id>-<6+ digits>``
+    (docs/policy/case-numbers.md). Callers look up an existing case by its
+    client id first, so a resend never draws a second number. *connection*
+    is a caller's own transaction (default: ``db.session``'s)."""
+    from app.services import case_number_service
+
+    return case_number_service.allocate(project_id, connection)
 
 
 def _unit_context(org_unit_id: object | None) -> dict:

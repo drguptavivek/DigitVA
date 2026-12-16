@@ -55,6 +55,11 @@ class VaSubmissions(db.Model):
             "org_unit_id",
             "org_unit_resolution",
         ),
+        # The interview number: <case_number>, then /2, /3 for later
+        # interviews of one case (docs/policy/case-numbers.md).
+        sa.UniqueConstraint(
+            "case_number", "interview_seq", name="uq_va_submissions_case_number_interview_seq"
+        ),
     )
     va_sid: so.Mapped[str] = so.mapped_column(
         sa.String(64), primary_key=True, index=True
@@ -96,6 +101,11 @@ class VaSubmissions(db.Model):
     va_instance_name: so.Mapped[str] = so.mapped_column(sa.String(128), nullable=True)
     va_uniqueid_real: so.Mapped[Optional[str]] = so.mapped_column(sa.String(128), nullable=True)
     va_uniqueid_masked: so.Mapped[Optional[str]] = so.mapped_column(sa.String(128), nullable=False)    
+    # The case's number (copied from its register row, or drawn from the
+    # project's sequence for a submission without one) and the interview's
+    # place in it, 1 for the first. NULL until numbered.
+    case_number: so.Mapped[Optional[str]] = so.mapped_column(sa.String(64), nullable=True)
+    interview_seq: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, nullable=True)
     va_consent: so.Mapped[str] = so.mapped_column(
         sa.String(32), nullable=False, index=True
     )

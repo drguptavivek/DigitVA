@@ -520,7 +520,7 @@ class IntakeApiTests(BaseTestCase):
         )
         self.assertEqual(response.status_code, 201, response.get_json())
         death = response.get_json()["case"]
-        self.assertTrue(death["unique_id"].startswith(f"{self.SITE_ID}-"))
+        self.assertRegex(death["unique_id"], rf"^{self.PROJECT_ID}-[0-9]{{6,}}$")
         self.assertEqual(death["state"], "registered")
 
         listed = self.client.get(
@@ -1821,7 +1821,8 @@ class IntakeApiTests(BaseTestCase):
     # 77 before the interviewer context and the locked case were passed down;
     # 72 with the project-country stamp on the web form and the submission.
     # 80 with the collection-hold check at first upload (gate rows and project clock, digitva-nuy9).
-    DEVICE_SUBMIT_MAX_STATEMENTS = 80  # Includes the locked consent lookup and checking existing draft answers.
+    # 84 with the interview number (next place of the case, under a savepoint: digitva-awv5d).
+    DEVICE_SUBMIT_MAX_STATEMENTS = 84  # Includes the locked consent lookup and checking existing draft answers.
 
     def test_a_device_submit_issues_no_more_statements_than_the_recorded_ceiling(self):
         death_id = self._case()

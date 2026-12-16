@@ -311,7 +311,20 @@ class OrganizationServiceTests(BaseTestCase):
         self.assertIsNone(org.get_level_cadre_permission(s.org_level_id, cadres["CHO"].cadre_id))
         self.assertFalse(db.session.get(type(worker), worker.worker_id).is_active)
 
-    # -- allowed roles (digitva-4650) -------------------------------------------
+    def test_unit_codes_shaped_like_phone_codes_are_refused(self):
+        """docs/policy/case-numbers.md decision 3: one letter and 4 digits is a phone code."""
+        d, c, p, s = self._seed_tree()
+        lv = self._levels()
+        with self.assertRaises(org.OrganizationError):
+            org.create_unit(self.PROJECT, org_level_id=lv["district"].org_level_id, unit_code="K4821", unit_name="X")
+        with self.assertRaises(org.OrganizationError):
+            org.update_unit(self.PROJECT, d.org_unit_id, unit_code="K4821")
+        self.assertEqual(org.update_unit(self.PROJECT, d.org_unit_id, unit_code="D02").unit_code, "D02")
+        sheets = org.export_organization_rows(self.PROJECT)
+        sheets["units"].append({**sheets["units"][0], "unit_code": "K4821", "parent_code": "", "unit_name": "New"})
+        plan = org.import_organization(self.PROJECT, sheets, dry_run=True)
+        self.assertTrue(any("phone code" in e for e in plan.errors), plan.errors)
+
 
     def _allowed(self):
         return {

@@ -65,6 +65,8 @@ SUPERVISOR_ROW_KEYS = [
     "can_edit_death",
     "can_edit_identifiers",
     "can_record_consent_withdrawal",
+    # Additive (digitva-awv5d): the case number and the interview's place in it.
+    "case_number",
     "consent_withdrawn",
     "created_at",
     "date_of_death",
@@ -76,6 +78,7 @@ SUPERVISOR_ROW_KEYS = [
     "details_pending",
     "duplicate_of_death_id",
     "identifiers",
+    "interview_seq",
     "last_contact_at",
     "last_edited_at",
     "last_edited_by_name",
@@ -83,6 +86,8 @@ SUPERVISOR_ROW_KEYS = [
     "org_unit_id",
     "other_complete_interview",
     "pending_flag",
+    # Additive (digitva-awv5d): the phone's own label of the case.
+    "phone_alias",
     "project_id",
     "registered_by_me",
     "registered_by_name",

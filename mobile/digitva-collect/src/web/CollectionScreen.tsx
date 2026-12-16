@@ -14,6 +14,8 @@ import { TRAINING_CODING_CASE_ROUTE, TRAINING_INTERVIEW_FORM_ROUTE, TRAINING_REP
 import { Button, useUiStyles } from "../ui";
 import { registrationTargets } from "../registrationTargets";
 import { ProjectSelect } from "../ui/ProjectSelect";
+import { matchesCaseNumber } from "../caseNumbers";
+import { caseNumberLabel } from "../ui/caseSupport";
 import { browserErrorText, WebShell } from "./common";
 import { ContextualHelpBanner } from "./ContextualHelp";
 import { CaseFilterBar, EMPTY_ADVANCED, isInternalPlaceholderUnit, matchesAdvanced, useAreaFilter, type AdvancedFilters } from "./caseFilters";
@@ -356,7 +358,8 @@ export function CollectionPanel({ training: trainingProp = false }: { training?:
       if (!unitMatches(unitFilter, row.org_unit_id, rowUnit)) return false;
       if (!matchesAdvanced(row, advanced)) return false;
       if (!normalizedQuery) return true;
-      const haystack = [row.deceased_name, row.unique_id, rowUnit, unitInfo?.breadcrumb, unitInfo?.code, row.site_name, projectNames.get(row.project_id), row.date_of_death]
+      if (matchesCaseNumber([row.unique_id, row.phone_alias], searchQuery)) return true;
+      const haystack = [row.deceased_name, row.unique_id, row.phone_alias, rowUnit, unitInfo?.breadcrumb, unitInfo?.code, row.site_name, projectNames.get(row.project_id), row.date_of_death]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -511,8 +514,8 @@ export function CollectionPanel({ training: trainingProp = false }: { training?:
                   <CaseCard
                     key={`${row.kind}:${row.draft_id}`}
                     testID={`interview-card-${row.kind}-${row.draft_id}`}
-                    title={row.deceased_name || row.unique_id || row.draft_id}
-                    caseId={row.deceased_name ? row.unique_id : undefined}
+                    title={row.deceased_name || (row.unique_id ? caseNumberLabel(row.unique_id, row) : row.draft_id)}
+                    caseId={row.deceased_name && row.unique_id ? caseNumberLabel(row.unique_id, row) : undefined}
                     ageYears={row.age_years}
                     sex={row.deceased_sex}
                     dateOfDeath={row.date_of_death}

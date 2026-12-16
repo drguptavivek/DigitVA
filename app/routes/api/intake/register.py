@@ -26,12 +26,12 @@ from app.routes.api.request_helpers import (
     request_project_id,
     require_project,
 )
+from app.services import case_number_service, register_pii_accessor, training_scope
 from app.services import consent_service as consent_svc
 from app.services import death_identifier_service as identifiers_svc
 from app.services import death_identifier_write as identifier_write_svc
 from app.services import device_auth_service as devices
 from app.services import identifier_type_service as identifier_types_svc
-from app.services import register_pii_accessor, training_scope
 from app.services import registration_refusal_service as service
 from app.services import web_intake_service as intake_svc
 from app.services.authz import resolve_grants
@@ -200,6 +200,9 @@ def register_death():
                 **{k: p.get(k) for k in _REGISTER_FIELDS},
             )
         db.session.flush()
+        if client_death_id is not None and (session := g.get("device_session")) is not None:
+            # A phone's offline registration: its alias <device code>-<phone_case_seq>.
+            case_number_service.attach_phone_alias(death, session.device_id, p.get("phone_case_seq"))
         consent_svc.apply_registration_consent(
             current_user, death, p.get("consent"), fields=p, channel=_consent_channel())
         db.session.commit()
@@ -301,12 +304,14 @@ def registration_refusal():
     body = parse_body()
     project = request_project_id(body, roles=DEATH_REGISTERING_ROLES)
     site = _site_id(body)
-    channel = "device" if g.get("device_session") is not None else "web"
+    session = g.get("device_session")
+    channel = "device" if session is not None else "web"
+    device_id = session.device_id if session is not None else None
     try:
-        created = service.record(current_user, body, project, site, channel)
+        created = service.record(current_user, body, project, site, channel, device_id)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        created = service.record(current_user, body, project, site, channel)
+        created = service.record(current_user, body, project, site, channel, device_id)
         db.session.commit()
     return jsonify({"client_draft_id": body["client_draft_id"]}), 201 if created else 200

@@ -10,6 +10,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import VaAccessRoles, VaAccessScopeTypes, VaStatuses
+from app.services import case_number_lookup
 from app.services.duplicate_exclusion import not_confirmed_duplicate_sql
 from app.services.odk_retirement_service import IN_ODK_BIND, in_odk_sql
 from app.services.workflow.revision_request_sql import (
@@ -369,6 +370,8 @@ def _dashboard_data(
         WITH site_submissions AS (
             SELECT
                 s.va_sid,
+                s.case_number,
+                s.interview_seq,
                 COALESCE(w.workflow_state, :default_ready_state) AS workflow_state
             FROM va_submissions s
             JOIN va_forms f ON f.form_id = s.va_form_id
@@ -422,10 +425,21 @@ def _dashboard_data(
             COALESCE(ec.recode_finalized_count, 0) AS recode_finalized_count,
             COALESCE(ec.reviewer_started_count, 0) AS reviewer_started_count,
             COALESCE(ec.reviewer_finalized_count, 0) AS reviewer_finalized_count,
-            ec.last_workflow_event_at
+            ec.last_workflow_event_at,
+            -- Case numbers (docs/policy/case-numbers.md): the case by its unique
+            -- number (one row at most), and its old ids for the table's search.
+            ss.case_number,
+            ss.interview_seq,
+            cr.phone_alias,
+            (
+                SELECT string_agg(a.alias, ' ' ORDER BY a.alias)
+                FROM map_case_number_aliases a
+                WHERE a.death_id = cr.death_id AND a.kind <> 'phone'
+            ) AS old_ids
         FROM site_submissions ss
         JOIN authority ON authority.va_sid = ss.va_sid
         LEFT JOIN event_counts ec ON ec.va_sid = ss.va_sid
+        LEFT JOIN va_death_register cr ON cr.unique_id = ss.case_number
         ORDER BY ec.last_workflow_event_at DESC NULLS LAST, ss.va_sid
         LIMIT :row_limit
         """
@@ -451,6 +465,24 @@ def _dashboard_data(
     return {
         **kpis,
         "coder_kpis": list(coder_rows),
-        "submission_rows": list(submission_rows),
+        "submission_rows": _with_case_numbers(submission_rows),
         "submission_row_limit": row_limit,
     }
+
+
+
+def _with_case_numbers(rows) -> list[dict]:
+    """*rows* (with ``case_number``, ``interview_seq``, ``phone_alias`` and
+    ``old_ids`` from the report query) plus ``case_label`` (the case number,
+    else none: the table shows ``va_sid``) and ``case_search`` (the words the
+    table's search matches): docs/policy/case-numbers.md. No query."""
+    out = []
+    for row in rows:
+        fields = {key: row[key] for key in ("case_number", "interview_seq", "phone_alias")}
+        words = case_number_lookup.search_text(fields, (row["old_ids"] or "").split())
+        out.append({
+            **row,
+            "case_label": case_number_lookup.case_label(**fields),
+            "case_search": " ".join(filter(None, (words, row["va_sid"]))),
+        })
+    return out

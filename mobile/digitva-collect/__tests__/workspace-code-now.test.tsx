@@ -153,7 +153,7 @@ describe("CodeNowButton", () => {
     await act(async () => { button(screen.renderer.root, "Release my other case and continue")?.props.onPress(); });
     const actions = alert.mock.calls[0]?.[2];
     expect(alert.mock.calls[0]?.[1]).toContain("unfinished Step 1 work");
-    expect(alert.mock.calls[0]?.[1]).toContain("case 000020");
+    expect(alert.mock.calls[0]?.[1]).toContain("case PHC01-000020");
     expect(actions?.[0]).toMatchObject({ text: "Keep my case", style: "cancel" });
     await act(async () => { actions?.find((action) => action.text === "Release case")?.onPress?.(); await Promise.resolve(); await Promise.resolve(); });
     await settle();

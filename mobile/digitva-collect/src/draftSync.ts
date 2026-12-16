@@ -603,10 +603,11 @@ export async function syncDraftSnapshot(userId: string, db: Db, item: DraftSyncI
     savedAt = server.updated_at;
   }
 
+  // The server's case number replaces the stored one (renumbered at the case-number cutover); matched by draft id only.
   const persisted = await db.runAsync(`UPDATE drafts SET envelope = ?, updated_at = ?,
-      server_draft_id = ?, base_updated_at = ?, draft_sync_dirty = 0
+      server_draft_id = ?, base_updated_at = ?, draft_sync_dirty = 0, unique_id = COALESCE(?, unique_id)
     WHERE id = ? AND envelope = ? AND updated_at = ? AND completed = 0 AND draft_sync_blocked = 0`,
-  [envelope, savedAt, server.draft_id, server.updated_at, item.id, item.envelope, item.updated_at]);
+  [envelope, savedAt, server.draft_id, server.updated_at, server.unique_id, item.id, item.envelope, item.updated_at]);
   const applied = resultChanges(persisted);
   if (applied && body.kept === "incoming" && resumeRefused) await db.runAsync("DELETE FROM meta WHERE key = ?", [`consent:resume-who:${item.id}`]);
   return {
@@ -661,10 +662,11 @@ async function storeServerWinner(
     await refusedCovered(db, local)
   );
   const result = await db.runAsync(`UPDATE drafts SET envelope = ?, updated_at = ?,
-      server_draft_id = ?, base_updated_at = ?, draft_sync_dirty = 0, prefill = COALESCE(?, prefill)
+      server_draft_id = ?, base_updated_at = ?, draft_sync_dirty = 0, prefill = COALESCE(?, prefill),
+      unique_id = COALESCE(?, unique_id)
     WHERE id = ? AND envelope = ? AND updated_at = ? AND completed = 0 AND draft_sync_blocked = 0`,
   [JSON.stringify(merged), fetched.draft.updated_at, fetched.draft.draft_id, fetched.draft.updated_at,
-    serverPrefill ? JSON.stringify(serverPrefill) : null,
+    serverPrefill ? JSON.stringify(serverPrefill) : null, fetched.draft.unique_id,
     local.id, local.envelope, local.updated_at]);
   if (!resultChanges(result)) return false;
   await setServerAttachments(db, local.id, fetched.serverAttachments ?? []);

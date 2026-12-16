@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import _rate_limit_key, db, limiter
 from app.models import VaAccessRoles, VaForms, VaSubmissions
+from app.services import case_number_lookup
 from app.services import device_auth_service as devices
 from app.services import web_intake_service as intake_svc
 from app.services.authz import subtree_select
@@ -243,7 +244,8 @@ def queue_filter_args(list_kind: str) -> QueueFilters:
     - ``interviewer`` and the interviewer part of ``q`` match only in projects
       where the caller sees personal data (``pii_scope``), else nothing, so
       narrowing never reveals a hidden interviewer. The case-id part of ``q``
-      (``va_uniqueid_masked``) matches for everyone. The deceased's name is
+      (``va_uniqueid_masked``, and a case number, phone alias or old id
+      through ``case_number_lookup``) matches for everyone. The deceased's name is
       not searched (owner 2026-11-27): it can be sealed at rest
       (``REGISTER_PII_SPLIT_ENABLED``), so SQL cannot match it.
     - ``state`` (repeatable): the list's own pill words (``QUEUE_STATES``);
@@ -294,8 +296,10 @@ def queue_filter_args(list_kind: str) -> QueueFilters:
         if interviewer:
             conditions.append(sa.and_(sees_staff, VaSubmissions.va_data_collector.icontains(interviewer, autoescape=True)))
         if q:
+            by_number = case_number_lookup.submission_condition(q)
             conditions.append(sa.or_(
                 VaSubmissions.va_uniqueid_masked.icontains(q, autoescape=True),
+                *((by_number,) if by_number is not None else ()),
                 sa.and_(sees_staff, VaSubmissions.va_data_collector.icontains(q, autoescape=True)),
             ))
     return QueueFilters(conditions=tuple(conditions), sort=sort, states=states, recodeable=recodeable)

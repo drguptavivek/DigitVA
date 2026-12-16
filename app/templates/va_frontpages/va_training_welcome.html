@@ -28,9 +28,6 @@
         {% for label, url in card.links %}
         <p class="mb-1"><a href="{{ url }}">{{ label }}</a></p>
         {% endfor %}
-        {% if card.role == 'coder' and card.coder_slot %}
-        <p class="small text-muted">You hold coder slot {{ card.coder_slot }}: ten cases are yours to code.</p>
-        {% endif %}
       </div>
     </div>
     {% endfor %}

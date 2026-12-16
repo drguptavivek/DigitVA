@@ -64,11 +64,12 @@ describe("Training overview", () => {
     mockBootstrap = { user: { user_id: "u", name: "U" }, csrf: { header: "X-CSRFToken", token: "csrf" }, access: { training: { areas: ["coding"], pending: true } } };
   });
 
-  test("shows the confidentiality notice, the session and the coder slot, with Start while pending", async () => {
+  test("shows the confidentiality notice and the session, with Start while pending, and no coder slot line", async () => {
     mockGetMe.mockResolvedValue(me([part("coder", { coder_slot: 4 })]));
     const renderer = await render(<TrainingOverviewScreen />);
     const shown = text(renderer);
-    for (const key of ["trainingConfidentialCases", "trainingConfidentialMedia", "trainingSession", "S001", "Training one", "trainingCoderSlot"]) expect(shown).toContain(key);
+    for (const key of ["trainingConfidentialCases", "trainingConfidentialMedia", "trainingSession", "S001", "Training one"]) expect(shown).toContain(key);
+    expect(shown).not.toContain("trainingCoderSlot"); // digitva-m3ony
     expect(button(renderer, "trainingStart")).toHaveLength(1);
     expect(mockGetMe).toHaveBeenCalledWith(mockBootstrap.csrf);
     await act(async () => { renderer.unmount(); });

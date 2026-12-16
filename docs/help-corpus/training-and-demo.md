@@ -3,7 +3,7 @@ title: How-Do-I Corpus - Training and Demo
 doc_type: help-corpus
 status: draft
 owner: engineering
-last_updated: 2026-11-06
+last_updated: 2026-12-16
 ---
 
 # How-Do-I Corpus - Training and Demo
@@ -54,11 +54,11 @@ the public demo. Format and truth rules: `docs/policy/help-chatbot.md`.
 - roles: coder
 - surfaces: web
 - steps:
-  1. Open **Training**, then **Coding**. The screen names your coder slot.
+  1. Open **Training**, then **Coding**. Your queue lists your 10 cases.
   2. Pick one of your 10 cases, read it and assign the cause of death.
-- notes: "You hold coder slot N: ten cases are yours to code." Coders see only their own 10; reviewers and data managers see the whole session. Your coding languages must include the narration language of your slot's cases (for example Hindi), or you cannot be added.
-- sources: `mobile/digitva-collect/src/strings/en.json` (`trainingCoderSlot`, `trainingCodingStep`); docs/policy/training-demo-project.md
-- checked: 2026-11-06
+- notes: Coders see only their own 10; reviewers and data managers see the whole session. Your coding languages must include the narration language of your slot's cases (for example Hindi), or you cannot be added.
+- sources: `mobile/digitva-collect/src/strings/en.json` (`trainingCodingStep`); docs/policy/training-demo-project.md
+- checked: 2026-12-16
 
 ### How long can I recode a training case?
 

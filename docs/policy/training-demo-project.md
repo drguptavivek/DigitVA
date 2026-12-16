@@ -239,7 +239,7 @@ Its sub-items follow the training roles the user holds:
 | Sub-item | Roles that open it | Route |
 | --- | --- | --- |
 | Interview | `death_reporter`, `interviewer`, `interview_supervisor` | `/app/training/interview` |
-| Coding | `coder` (the screen names the coder slot) | `/app/training/coding` |
+| Coding | `coder` | `/app/training/coding` |
 | Review | `reviewer_data_manager` | `/app/training/reviewing` |
 
 - `/app/training` is the overview: the confidentiality notice (cases are

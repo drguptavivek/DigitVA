@@ -245,7 +245,8 @@ class PublicAndWelcomeTests(TrainingDemoTestBase):
         with export(False):
             text = self.client.get("/demo/welcome").get_data(as_text=True)
         self.assertIn("Coder", text)
-        self.assertIn("coder slot 1", text.lower())
+        # The slot line is gone (digitva-m3ony: it sat under the wrong session for a trainee in two).
+        self.assertNotIn("coder slot", text.lower())
         self.assertIn('href="/app/training"', text)  # training is done in the DigitVA app
         for flask_work_link in ("Open your coding list", "Open your worklist", "Open the reviewer list"):
             self.assertNotIn(flask_work_link, text)

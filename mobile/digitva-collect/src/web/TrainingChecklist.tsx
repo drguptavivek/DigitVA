@@ -52,7 +52,7 @@ const INTERVIEW_STEPS: Array<[string, StringKey]> = [
   ["interview_supervisor", "trainingInterviewSupervisor"],
 ];
 
-/** One area's checklist: a line per training role held there, the coder slot, and the report links for review. */
+/** One area's checklist: a line per training role held there and the report links for review. */
 export function TrainingChecklist({ area }: { area: TrainingArea }) {
   const { me, error } = useTrainingMe();
   return <TrainingChecklistView area={area} me={me} error={error} />;
@@ -63,7 +63,6 @@ export function TrainingChecklistView({ area, me, error = "" }: { area: Training
   const styles = useUiStyles();
   const { bootstrap } = useAppState();
   const roles = new Set((me?.participations ?? []).map((part) => part.role));
-  const slot = me?.participations.find((part) => part.role === "coder")?.coder_slot;
   const steps: StringKey[] = area === "interview"
     ? INTERVIEW_STEPS.filter(([role]) => roles.has(role)).map(([, key]) => key)
     : area === "coding" ? ["trainingCodingStep"] : ["trainingReviewStep"];
@@ -73,7 +72,6 @@ export function TrainingChecklistView({ area, me, error = "" }: { area: Training
       <Text style={styles.muted}>{t("trainingOnlyHere")}</Text>
       {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
       {steps.map((key) => <BulletItem key={key} textStyle={styles.text}>{t(key)}</BulletItem>)}
-      {area === "coding" && slot ? <Text style={styles.muted}>{t("trainingCoderSlot", { slot })}</Text> : null}
       {area === "review" && bootstrap ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
           <Button kind="secondary" size="sm" label={t("trainingReadReport")} onPress={() => openServerPage(bootstrap.user.user_id, "/data-management/training")} />

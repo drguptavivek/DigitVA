@@ -35,7 +35,6 @@ export function TrainingOverviewScreen() {
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState("");
   const sessions = Array.from(new Map((me?.participations ?? []).map((part) => [part.session_code, part])).values());
-  const slot = me?.participations.find((part) => part.role === "coder")?.coder_slot;
 
   async function start() {
     if (!bootstrap) return;
@@ -66,7 +65,6 @@ export function TrainingOverviewScreen() {
                 {sessionTypeLabel(part.session_type) ? <Text style={styles.muted}>{t("trainingSessionType", { type: sessionTypeLabel(part.session_type)! })}</Text> : null}
               </View>
             ))}
-            {slot ? <Text style={styles.muted}>{t("trainingCoderSlot", { slot })}</Text> : null}
             {me.pending ? (
               <View style={{ flexDirection: "row", gap: spacing.xs }}>
                 <Button label={t("trainingStart")} loading={busy} onPress={() => void start()} />

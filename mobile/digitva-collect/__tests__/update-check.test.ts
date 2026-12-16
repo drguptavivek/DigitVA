@@ -1,4 +1,4 @@
-/** Update check (digitva-2vrs): server first, GitHub fallback, once a day, silent when nothing is reachable. */
+/** Update check (digitva-2vrs): server first, GitHub fallback, offered after unlock at most 4 times a day, silent when nothing is reachable. */
 const mockPrefs: Record<string, string> = {};
 jest.mock("../src/preferences", () => ({
   getUiPreference: async (key: string) => mockPrefs[key] ?? null,
@@ -15,7 +15,7 @@ jest.mock("expo", () => ({
 }));
 
 import { Platform } from "react-native";
-import { checkForUpdate, checkForUpdateDaily, checkServerCompatibility, GITHUB_RELEASES_URL, versionCode } from "../src/updateCheck";
+import { checkForUpdate, checkServerCompatibility, GITHUB_RELEASES_URL, updateToPromptAfterUnlock, versionCode } from "../src/updateCheck";
 
 const SERVER = "https://va.example.org/";
 const SERVER_URL = "https://va.example.org/api/v1/app/android/latest";
@@ -91,19 +91,74 @@ test("both unreachable is unknown, not an error", async () => {
   await expect(checkForUpdate(SERVER)).resolves.toEqual({ status: "unknown" });
 });
 
-test("the start-up check runs once a day and is retried after an unreachable try", async () => {
-  const t0 = 1_800_000_000_000;
-  routes[SERVER_URL] = new Error("offline");
-  routes[GITHUB_RELEASES_URL] = new Error("offline");
-  expect(await checkForUpdateDaily(SERVER, t0)).toEqual({ status: "unknown" });
-  expect(mockPrefs.update_check_at).toBeUndefined();
+describe("unlock prompt (owner 2026-12-15): at most 4 offers a local day", () => {
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0, 0);
 
-  routes[SERVER_URL] = serverReply("0.3.4");
-  expect((await checkForUpdateDaily(SERVER, t0 + 1000))?.status).toBe("available");
-  fetchMock.mockClear();
-  expect(await checkForUpdateDaily(SERVER, t0 + 3_600_000)).toBeUndefined();
-  expect(fetchMock).not.toHaveBeenCalled();
-  expect((await checkForUpdateDaily(SERVER, t0 + 1000 + 24 * 3_600_000))?.status).toBe("available");
+  test("offers a newer release on each unlock until 4 were shown, then stops checking", async () => {
+    routes[SERVER_URL] = serverReply("0.3.4");
+    for (let i = 0; i < 4; i += 1) {
+      expect(await updateToPromptAfterUnlock(SERVER, at(15, 9 + i))).toEqual({ version: "0.3.4", url: "https://va.example.org/download/android" });
+    }
+    // The known pending update is offered again without a new network check inside 6 hours.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockClear();
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 20))).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("the count starts again at local midnight", async () => {
+    routes[SERVER_URL] = serverReply("0.3.4");
+    for (let i = 0; i < 4; i += 1) await updateToPromptAfterUnlock(SERVER, at(15, 10));
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 23))).toBeUndefined();
+    expect(await updateToPromptAfterUnlock(SERVER, new Date(2026, 11, 16, 0, 0, 1))).toEqual(expect.objectContaining({ version: "0.3.4" }));
+  });
+
+  test("at most one network check in 6 hours; nothing to offer counts no prompt", async () => {
+    routes[SERVER_URL] = serverReply("0.3.2");
+    for (let i = 0; i < 6; i += 1) expect(await updateToPromptAfterUnlock(SERVER, at(15, 10))).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    routes[SERVER_URL] = serverReply("0.3.4");
+    // Still inside the window: the last answer ("current") stands, no fetch.
+    expect(await updateToPromptAfterUnlock(SERVER, new Date(2026, 11, 15, 15, 59, 0))).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 16))).toEqual(expect.objectContaining({ version: "0.3.4" }));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test("the 6-hour window spans local midnight; the count still resets", async () => {
+    routes[SERVER_URL] = serverReply("0.3.4");
+    for (let i = 0; i < 4; i += 1) await updateToPromptAfterUnlock(SERVER, at(15, 23));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await updateToPromptAfterUnlock(SERVER, new Date(2026, 11, 16, 0, 30, 0))).toEqual(expect.objectContaining({ version: "0.3.4" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("an unanswered check does not start the 6-hour window", async () => {
+    routes[SERVER_URL] = new Error("offline");
+    routes[GITHUB_RELEASES_URL] = new Error("offline");
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 10))).toBeUndefined();
+    routes[SERVER_URL] = serverReply("0.3.4");
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 11))).toEqual(expect.objectContaining({ version: "0.3.4" }));
+  });
+
+  test("an offline unlock uses the day's last answer, and nothing without one", async () => {
+    routes[SERVER_URL] = new Error("offline");
+    routes[GITHUB_RELEASES_URL] = new Error("offline");
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 8))).toBeUndefined();
+    routes[SERVER_URL] = serverReply("0.3.4");
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 9))).toEqual(expect.objectContaining({ version: "0.3.4" }));
+    routes[SERVER_URL] = new Error("offline");
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 10))).toEqual({ version: "0.3.4", url: "https://va.example.org/download/android" });
+    // Yesterday's answer is not used the next day.
+    expect(await updateToPromptAfterUnlock(SERVER, at(16, 9))).toBeUndefined();
+  });
+
+  test("a cached release no newer than the installed app is not offered", async () => {
+    mockPrefs.update_prompt = JSON.stringify({ day: "2026-12-15", shown: 1, result: { status: "available", version: "0.3.2", url: "https://va.example.org/x" } });
+    routes[SERVER_URL] = new Error("offline");
+    routes[GITHUB_RELEASES_URL] = new Error("offline");
+    expect(await updateToPromptAfterUnlock(SERVER, at(15, 12))).toBeUndefined();
+  });
 });
 
 test("a non-https download link is never offered", async () => {
@@ -163,9 +218,9 @@ test("iOS never fetches an APK update and reports nothing", async () => {
   fetchMock.mockClear();
   Platform.OS = "ios";
   expect(await checkForUpdate(SERVER)).toEqual({ status: "unknown" });
-  expect(await checkForUpdateDaily(SERVER)).toBeUndefined();
+  expect(await updateToPromptAfterUnlock(SERVER)).toBeUndefined();
   expect(fetchMock).not.toHaveBeenCalled();
-  expect(mockPrefs.update_check_at).toBeUndefined();
+  expect(mockPrefs.update_prompt).toBeUndefined();
 });
 
 test("a 32-bit-only phone skips the server's arm64 APK and is offered the GitHub armeabi-v7a asset", async () => {

@@ -8,7 +8,7 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
-export type PreferenceKey = "ui_locale" | "ui_theme" | "ui_text_size" | "ui_high_contrast" | "update_check_at";
+export type PreferenceKey = "ui_locale" | "ui_theme" | "ui_text_size" | "ui_high_contrast" | "update_prompt";
 export type ThemePreference = "system" | "light" | "dark";
 /** Settings > Display > Text size; device-local, never sent to the server. */
 export type TextSizePreference = "small" | "medium" | "large";
@@ -29,7 +29,7 @@ function browserStorage(): Storage | undefined {
 }
 
 function isPreferenceKey(value: string): value is PreferenceKey {
-  return value === "ui_locale" || value === "ui_theme" || value === "ui_text_size" || value === "ui_high_contrast" || value === "update_check_at";
+  return value === "ui_locale" || value === "ui_theme" || value === "ui_text_size" || value === "ui_high_contrast" || value === "update_prompt";
 }
 
 const asTextSize = (value: string | null): TextSizePreference => (value === "small" || value === "large" ? value : "medium");

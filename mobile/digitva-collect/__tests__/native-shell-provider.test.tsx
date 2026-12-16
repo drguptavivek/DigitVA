@@ -18,15 +18,23 @@ let mockAccounts: Array<{ user_id: string; name: string; server?: string; standa
 
 jest.mock("expo-router", () => ({ usePathname: () => mockPathname, useGlobalSearchParams: () => mockParams, useRouter: () => ({}) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+let mockUnlockListeners: Array<() => void> = [];
+const mockUnlock = () => mockUnlockListeners.forEach((listener) => listener());
 jest.mock("../src/AppState", () => ({
+  subscribeUnlocks: (listener: () => void) => {
+    mockUnlockListeners.push(listener);
+    return () => { mockUnlockListeners = mockUnlockListeners.filter((item) => item !== listener); };
+  },
   useAppState: () => ({ ready: true, accounts: mockAccounts, lockVersion: 0, offline: false, dataChanged: mockDataChanged, syncAccount: mockSync, reload: mockReload, device: mockDevice, slot: mockSlot }),
 }));
 let mockDevice: { server: string } | undefined;
 let mockSlot: "active" | "demo" | undefined;
 let mockPlay = false;
 jest.mock("../src/appVariant", () => ({ isPlayDistribution: () => mockPlay }));
-const mockDailyCheck = jest.fn(async (_server?: string) => ({ status: "available", version: "9.9.9", url: "https://example.org/digitva.apk" }));
-jest.mock("../src/updateCheck", () => ({ checkForUpdateDaily: (server?: string) => mockDailyCheck(server) }));
+const mockUnlockCheck = jest.fn(async (_server?: string): Promise<{ version: string; url: string } | undefined> => ({ version: "9.9.9", url: "https://example.org/digitva.apk" }));
+jest.mock("../src/updateCheck", () => ({ updateToPromptAfterUnlock: (server?: string) => mockUnlockCheck(server) }));
+let mockDialog: { title: string; message: string; confirmLabel: string; cancelLabel?: string | null; onConfirm(): void; onCancel(): void } | undefined;
+jest.mock("../src/ConfirmDialog", () => ({ ConfirmDialog: (props: NonNullable<typeof mockDialog>) => { mockDialog = props; return null; } }));
 jest.mock("../src/interviewerDb", () => ({
   isUnlocked: () => true,
   openInterviewerDb: async () => ({ db: true }),
@@ -47,6 +55,7 @@ jest.mock("../src/ui", () => ({ errorText: (e: unknown) => `err:${String(e)}\nRe
 let mockOffline = false;
 jest.mock("../src/network", () => ({ ...jest.requireActual("../src/network"), isOffline: () => mockOffline }));
 
+import { Linking } from "react-native";
 import { ShellProvider } from "../src/nativeShell/shell";
 import { useShell, type Shell } from "../src/nativeShell/shellContext";
 
@@ -69,22 +78,56 @@ beforeEach(() => {
   mockSlot = undefined;
   mockPlay = false;
   mockAccounts = [{ user_id: "u1", name: "Asha", server: "https://digitvav3.causeofdeathindia.com" }];
+  mockUnlockListeners = [];
+  mockDialog = undefined;
 });
 afterEach(async () => { await act(async () => tree.unmount()); });
 
-it("sideloaded build: the start-up update check offers the hosted APK download", async () => {
+it("sideloaded build: an unlock checks once and offers the download in a dialog; Download opens the URL", async () => {
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
   mockDevice = { server: "https://digitvav3.causeofdeathindia.com" };
   await mount();
-  expect(mockDailyCheck).toHaveBeenCalledWith("https://digitvav3.causeofdeathindia.com");
-  expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ text: "Update available: 9.9.9", action: expect.objectContaining({ label: "Download" }) }));
+  expect(mockUnlockCheck).not.toHaveBeenCalled(); // never at start
+  await act(async () => mockUnlock());
+  expect(mockUnlockCheck).toHaveBeenCalledTimes(1);
+  expect(mockUnlockCheck).toHaveBeenCalledWith("https://digitvav3.causeofdeathindia.com");
+  expect(mockDialog).toEqual(expect.objectContaining({ title: "App update available", confirmLabel: "Download", cancelLabel: "Later" }));
+  expect(mockDialog?.message).toContain("9.9.9");
+  await act(async () => mockDialog!.onConfirm());
+  expect(openURL).toHaveBeenCalledWith("https://example.org/digitva.apk");
+  expect(mockToast).not.toHaveBeenCalled();
+  openURL.mockRestore();
 });
 
-it("Google Play build: no start-up update check and no Download toast", async () => {
+it("Later dismisses the prompt; a screen change without an unlock never checks again", async () => {
+  mockDevice = { server: "https://digitvav3.causeofdeathindia.com" };
+  await mount();
+  await act(async () => mockUnlock());
+  expect(mockDialog).toBeDefined();
+  await act(async () => mockDialog!.onCancel());
+  mockPathname = "/coding";
+  await act(async () => tree.update(<ShellProvider><Probe /></ShellProvider>));
+  expect(mockUnlockCheck).toHaveBeenCalledTimes(1);
+  await act(async () => mockUnlock());
+  expect(mockUnlockCheck).toHaveBeenCalledTimes(2);
+});
+
+it("no prompt when the check has nothing to offer", async () => {
+  mockDevice = { server: "https://digitvav3.causeofdeathindia.com" };
+  mockUnlockCheck.mockResolvedValueOnce(undefined);
+  await mount();
+  await act(async () => mockUnlock());
+  expect(mockUnlockCheck).toHaveBeenCalledTimes(1);
+  expect(mockDialog).toBeUndefined();
+});
+
+it("Google Play build: an unlock never checks and never prompts", async () => {
   mockDevice = { server: "https://digitvav3.causeofdeathindia.com" };
   mockPlay = true;
   await mount();
-  expect(mockDailyCheck).not.toHaveBeenCalled();
-  expect(mockToast).not.toHaveBeenCalled();
+  await act(async () => mockUnlock());
+  expect(mockUnlockCheck).not.toHaveBeenCalled();
+  expect(mockDialog).toBeUndefined();
 });
 
 it.each(["https://active.example.org", "https://demo.example.org"])("exposes only the selected server account's matching enrolment: %s", async (server) => {
@@ -92,7 +135,8 @@ it.each(["https://active.example.org", "https://demo.example.org"])("exposes onl
   mockDevice = { server };
   await mount();
   expect(shell.server).toBe(server);
-  expect(mockDailyCheck).toHaveBeenCalledWith(server);
+  await act(async () => mockUnlock());
+  expect(mockUnlockCheck).toHaveBeenCalledWith(server);
 });
 
 it.each(["standalone", "signed out", "unknown account", "no account", "missing server", "different server", "unknown server"])("does not check updates or expose a retained device server for %s", async (context) => {
@@ -109,8 +153,9 @@ it.each(["standalone", "signed out", "unknown account", "no account", "missing s
   }
   await mount();
   expect(shell.server).toBeUndefined();
-  expect(mockDailyCheck).not.toHaveBeenCalled();
-  expect(mockToast).not.toHaveBeenCalled();
+  await act(async () => mockUnlock());
+  expect(mockUnlockCheck).not.toHaveBeenCalled();
+  expect(mockDialog).toBeUndefined();
 });
 
 it("resolves the interviewer from the route, counts unsent work and files the screen for the error log", async () => {

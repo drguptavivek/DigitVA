@@ -14,7 +14,6 @@ export type UpdateResult = { status: "available"; version: string; url: string }
 export type CompatibilityResult = { status: "compatible" | "mismatch"; buildRevision: string | null } | { status: "unknown" };
 
 export const GITHUB_RELEASES_URL = "https://api.github.com/repos/drguptavivek/DigitVA/releases?per_page=10";
-export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 8_000;
 
 /** Base server code; Plus release counters affect ordering only when equal versions are compared. */
@@ -108,12 +107,60 @@ export async function checkForUpdate(server?: string): Promise<UpdateResult> {
   return hosted > installed ? { status: "available", version: latest.version, url: latest.url } : { status: "current" };
 }
 
-/** The start-up check: at most once a day after an answer; an unreachable check is tried again at the next start. */
-export async function checkForUpdateDaily(server: string | undefined, now = Date.now()): Promise<UpdateResult | undefined> {
+/** The unlock prompt shows at most this many times per calendar day (device local time), across accounts. */
+export const UNLOCK_PROMPTS_PER_DAY = 4;
+
+/** A network check runs at most once in this window; unlocks in between reuse its answer. */
+export const UNLOCK_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+interface UnlockPromptState {
+  day: string;
+  shown: number;
+  result?: { status: "available"; version: string; url: string } | { status: "current" };
+  /** When the last answered check ran (ms since epoch). */
+  checkedAt?: number;
+}
+
+function localDay(now: Date): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+async function readPromptState(day: string, now: Date): Promise<UnlockPromptState> {
+  try {
+    const stored = JSON.parse((await getUiPreference("update_prompt")) ?? "null") as UnlockPromptState | null;
+    if (stored && Number.isInteger(stored.shown)) {
+      if (stored.day === day) return stored;
+      // A new day resets the count; an answer still inside the check window carries over.
+      const age = stored.checkedAt === undefined ? Infinity : now.getTime() - stored.checkedAt;
+      if (age >= 0 && age < UNLOCK_CHECK_INTERVAL_MS) return { day, shown: 0, result: stored.result, checkedAt: stored.checkedAt };
+    }
+  } catch {
+    // An unreadable record is a new day.
+  }
+  return { day, shown: 0 };
+}
+
+/**
+ * Called after each successful unlock: the release to offer, or undefined. At most UNLOCK_PROMPTS_PER_DAY offers a
+ * day; once they are used no check runs. A network check runs only when none answered in the last
+ * UNLOCK_CHECK_INTERVAL_MS (across midnight too); otherwise, or when it gets no answer, the last answer is used.
+ * A cached release is compared with the installed version again, so an update installed today is not offered.
+ */
+export async function updateToPromptAfterUnlock(server: string | undefined, now = new Date()): Promise<{ version: string; url: string } | undefined> {
   if (Platform.OS === "ios") return undefined;
-  const last = Number(await getUiPreference("update_check_at")) || 0;
-  if (now - last < CHECK_INTERVAL_MS && now >= last) return undefined;
-  const result = await checkForUpdate(server);
-  if (result.status !== "unknown") await setUiPreference("update_check_at", String(now));
-  return result;
+  const state = await readPromptState(localDay(now), now);
+  if (state.shown >= UNLOCK_PROMPTS_PER_DAY) return undefined;
+  const age = state.checkedAt === undefined ? Infinity : now.getTime() - state.checkedAt;
+  if (!(age >= 0 && age < UNLOCK_CHECK_INTERVAL_MS)) {
+    const checked = await checkForUpdate(server);
+    if (checked.status !== "unknown") {
+      state.result = checked;
+      state.checkedAt = now.getTime();
+    }
+  }
+  const offer = state.result?.status === "available" ? state.result : undefined;
+  const newer = offer && (versionCode(offer.version) ?? 0) > (versionCode(APP_VERSION) ?? Infinity);
+  if (newer) state.shown += 1;
+  await setUiPreference("update_prompt", JSON.stringify(state));
+  return offer && newer ? { version: offer.version, url: offer.url } : undefined;
 }

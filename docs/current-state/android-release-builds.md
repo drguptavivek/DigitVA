@@ -550,8 +550,8 @@ build; any other value fails the config) changes three things:
 - `app.config.js` sets `extra.digitvaDistribution` to `play` (otherwise
   `sideload`). The app reads it through `isPlayDistribution()` in
   `src/appVariant.ts`: Settings > About shows "App updates come from Google
-  Play." in place of the update check and Download button, and the start-up
-  update check does not run, so no screen offers the hosted APK (Play's Device
+  Play." in place of the update check and Download button, and the
+  after-unlock update check does not run, so no screen offers the hosted APK (Play's Device
   and Network Abuse policy forbids self-update).
 - `plugins/with-android-abi-splits.js` stands aside: one universal AAB, which
   Play splits per device itself.

@@ -35,6 +35,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }) }));
 jest.mock("../src/AppState", () => ({
+  subscribeUnlocks: () => () => undefined,
   useAppState: () => ({
     ready: true,
     accounts: [mockAccount],
@@ -62,7 +63,7 @@ jest.mock("../src/network", () => ({ isOffline: () => false, OfflineError: class
 jest.mock("../src/errorLogDb", () => ({ installErrorLog: jest.fn() }));
 jest.mock("../src/errorLog", () => ({ dropBufferedDebug: jest.fn(), flushErrors: jest.fn(), setErrorRoute: jest.fn() }));
 jest.mock("../src/notificationState", () => ({ readNotificationState: jest.fn(async () => undefined) }));
-jest.mock("../src/updateCheck", () => ({ checkForUpdateDaily: jest.fn(async () => undefined) }));
+jest.mock("../src/updateCheck", () => ({ updateToPromptAfterUnlock: jest.fn(async () => undefined) }));
 const mockToast = jest.fn();
 const mockToastClearance = jest.fn();
 jest.mock("../src/toast", () => ({ useToast: () => ({ show: mockToast }), useToastClearance: (height: number) => mockToastClearance(height) }));
@@ -503,8 +504,8 @@ describe("help", () => {
         expect([help.what, ...help.todo]).toHaveLength(4);
         for (const line of [help.what, ...help.todo]) expect(line).not.toMatch(/^help_/);
         const key = `help_${screen}_what` as keyof typeof en;
-        expect(help.what).toBe(locale === "hi" ? hi[key] : en[key]);
-        if (locale === "hi") expect(hi[key]).not.toBe(en[key]);
+        expect(help.what).toBe(locale === "hi" ? (hi as Record<string, string>)[key] : en[key]);
+        if (locale === "hi") expect((hi as Record<string, string>)[key]).not.toBe(en[key]);
       }
     }
     expect(Object.keys(hi).filter((k) => k.startsWith("help_")).sort()).toEqual(Object.keys(en).filter((k) => k.startsWith("help_")).sort());

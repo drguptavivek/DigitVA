@@ -3,7 +3,7 @@ title: Expo Web Client Boundary
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-30
+last_updated: 2026-12-16
 ---
 
 # Expo Web Client Boundary
@@ -722,18 +722,28 @@ instead of raising errors.
   releases page when the server has none or is unreachable. It only tells the
   user and links to the download; it never installs anything by itself
   (`digitva-2vrs`). Phone (`mobile/digitva-collect/src/updateCheck.ts`): the
-  check runs on app start at most once a day (the time is stored only after an
-  answer, so an offline start is retried at the next start) and on Settings >
-  About "Check for updates". The fallback is the newest non-draft `android-v*`
+  check runs after each successful unlock (PIN, biometric, screen lock, or
+  first PIN setup) and on Settings > About "Check for updates" (owner,
+  2026-12-15). The unlock prompt shows at most 4 times per calendar day
+  (device local time), counted per device across accounts; once 4 have shown
+  that day, no further unlock check runs. The network is asked at most once
+  in 6 hours (across midnight too); in between, and when a check cannot get
+  an answer, the last answer of the same day (or of the last 6 hours) is
+  used, else nothing is shown. A cached
+  answer is compared with the installed version again, so a phone just
+  updated is not prompted for its own version. It never runs at app start or
+  at any other time. The fallback is the newest non-draft `android-v*`
   release of `drguptavivek/DigitVA` (unauthenticated GitHub releases API; its
   arm64 APK is the download). The base `version_code`
   (`major*10000 + minor*100 + patch`) is compared with the installed version
-  (the app config `version`). A newer one shows a toast "Update available" with
-  a Download button that opens the URL in the browser; when both sources are
-  unreachable nothing is said at start and Settings shows "Couldn't check".
+  (the app config `version`). A newer one shows a dialog on the screen the
+  user lands on after unlocking: the new version, a Download button that opens
+  the URL in the browser, and Later. When both sources are unreachable and no
+  answer is held for the day, nothing is shown and Settings shows "Couldn't
+  check".
 - The Google Play build (`DIGITVA_DISTRIBUTION=play`, `digitva-6o4b`) has no
   update check and no APK download anywhere: Settings > About says app
-  updates come from Google Play, and the start-up check does not run. Play's
+  updates come from Google Play, and the unlock check does not run. Play's
   Device and Network Abuse policy forbids an app updating itself outside
   Play. The sideloaded build keeps the check above unchanged.
 

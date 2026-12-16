@@ -3,7 +3,7 @@ title: How-Do-I Corpus - Mobile App (DigitVA Collect and Collect Plus)
 doc_type: help-corpus
 status: draft
 owner: engineering
-last_updated: 2026-11-06
+last_updated: 2026-12-16
 ---
 
 # How-Do-I Corpus - Mobile App
@@ -455,7 +455,7 @@ collection only; coding and review are done in the web app.
   1. Open **Settings**, About, and tap **Check for updates**.
   2. If "Update available: <version>" shows, tap **Download** and install it from your browser's download.
   3. "The app is up to date." means you have the newest version.
-- notes: The app also checks once a day at start. It never installs by itself. If the check says "Couldn't check", you are offline. Builds from Google Play update through Google Play ("App updates come from Google Play."). Settings also shows **Server compatibility**: "This server may not support this app version" means update or ask your administrator.
+- notes: The app also offers an update after you unlock it with your PIN, at most 4 times a day. The offer shows the new version with **Download** and **Later**; **Download** opens the file in your browser and **Later** closes the offer. It never installs by itself. If the check says "Couldn't check", you are offline. Builds from Google Play update through Google Play ("App updates come from Google Play."). Settings also shows **Server compatibility**: "This server may not support this app version" means update or ask your administrator.
 - sources: mobile/digitva-collect/src/nativeRoutes/settings.tsx; mobile/digitva-collect/src/updateCheck.ts; docs/policy/expo-client.md ("Update check")
 - checked: 2026-11-06
 

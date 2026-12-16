@@ -132,6 +132,13 @@ interface AppState {
 
 const Context = createContext<AppState | undefined>(undefined);
 
+/** Told after every successful unlock (PIN, biometric, screen lock, first PIN setup): the update prompt's only trigger. */
+const unlockListeners = new Set<() => void>();
+export function subscribeUnlocks(listener: () => void): () => void {
+  unlockListeners.add(listener);
+  return () => void unlockListeners.delete(listener);
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [device, setDevice] = useState<Device | undefined>();
@@ -241,6 +248,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const activity = useCallback(() => autoLock.current?.activity(), []);
   const unlocked = useCallback(() => {
     recordDebug("unlock");
+    for (const listener of unlockListeners) listener();
     autoLock.current?.activity();
     setLockVersion((v) => v + 1);
     void foregroundNotificationRefresh.current?.();

@@ -7,7 +7,8 @@ import { useGlobalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Linking } from "react-native";
 
-import { useAppState } from "../AppState";
+import { subscribeUnlocks, useAppState } from "../AppState";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { UNKNOWN_SERVER } from "../accountServer";
 import { isPlayDistribution } from "../appVariant";
 import { installErrorLog } from "../errorLogDb";
@@ -18,7 +19,7 @@ import { isOffline, OfflineError } from "../network";
 import { readNotificationState } from "../notificationState";
 import { refreshAuthorizedProjectDefinitions, refreshCases, refreshReferenceData } from "../sync";
 import { useToast } from "../toast";
-import { checkForUpdateDaily } from "../updateCheck";
+import { updateToPromptAfterUnlock } from "../updateCheck";
 import { errorText } from "../ui";
 import type { WorkSummary } from "../unsentWork";
 import { isPreLoginRoute, showNativeBackTitle, showNativeHeader, showNativeTabs } from "./navAdapter";
@@ -64,21 +65,20 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const server = account && !standalone && !account.signed_out && account.server !== UNKNOWN_SERVER && account.server === device?.server ? account.server : undefined;
   const unlocked = userId ? isUnlocked(userId) : false;
 
-  // Once per app start (and at most once a day, src/updateCheck.ts): tell, never install. Silent when nothing is known.
-  // The Google Play build never checks: Play updates it and forbids offering the hosted APK.
-  const updateAsked = useRef(false);
+  // After each successful unlock (at most 4 offers a day, src/updateCheck.ts): tell, never install. Silent when
+  // nothing is known. An unlock seen before the screen knows its account waits for it; one for an account that may
+  // not check (standalone, signed out, unknown server) is dropped. The Google Play build never checks: Play updates
+  // it and forbids offering the hosted APK.
+  const [unlockSeq, setUnlockSeq] = useState(0);
+  const handledUnlock = useRef(0);
+  const [updateOffer, setUpdateOffer] = useState<{ version: string; url: string }>();
+  useEffect(() => subscribeUnlocks(() => setUnlockSeq((seq) => seq + 1)), []);
   useEffect(() => {
-    if (!server || updateAsked.current || isPlayDistribution()) return;
-    updateAsked.current = true;
-    void checkForUpdateDaily(server).then((result) => {
-      if (result?.status !== "available") return;
-      toast.show({
-        kind: "info",
-        text: t("updateAvailable", { version: result.version }),
-        action: { label: t("updateDownload"), onPress: () => void Linking.openURL(result.url).catch(() => undefined) },
-      });
-    }).catch(() => undefined);
-  }, [server, toast]);
+    if (unlockSeq === handledUnlock.current || !userId || !unlocked) return;
+    handledUnlock.current = unlockSeq;
+    if (!server || isPlayDistribution()) return;
+    void updateToPromptAfterUnlock(server).then((offer) => { if (offer) setUpdateOffer(offer); }).catch(() => undefined);
+  }, [unlockSeq, userId, unlocked, server]);
 
   useEffect(() => installErrorLog(), []);
   useEffect(() => setErrorRoute(pathname), [pathname]);
@@ -195,6 +195,19 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       <AccountSheet />
       <HelpSheet />
       <SyncSheet />
+      {updateOffer ? (
+        <ConfirmDialog
+          title={t("updatePromptTitle")}
+          message={t("updatePromptMessage", { version: updateOffer.version })}
+          confirmLabel={t("updateDownload")}
+          cancelLabel={t("updatePromptLater")}
+          onConfirm={() => {
+            void Linking.openURL(updateOffer.url).catch(() => undefined);
+            setUpdateOffer(undefined);
+          }}
+          onCancel={() => setUpdateOffer(undefined)}
+        />
+      ) : null}
     </ShellContext.Provider>
   );
 }

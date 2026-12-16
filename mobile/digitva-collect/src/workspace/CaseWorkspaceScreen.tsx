@@ -441,15 +441,22 @@ export function CaseWorkspaceScreen({
   if (selectedCode === "vacodassessment" && category) codShownFor.current = identityKey;
   const reviewing = identity.mode === "reviewing";
   // Reviewers get the COD entry form right under the coder's COD, above the long reference content.
+  // Where the SmartVA result shows; with none yet (web coding), the status and Run SmartVA stand in, and the
+  // lifecycle's reload on completion swaps in the result (digitva-k0fty). Not in masked DORIS (blind Step 1).
+  const smartvaCard = workspace.smartva !== null
+    ? <SmartVaReference value={workspace.smartva} />
+    : browser && identity.mode === "coding" && !workspace.case.project_mode.startsWith("masked") && smartvaLifecycle.status !== "done"
+      ? <SmartvaStatusPanel api={api} identity={identity} status={workspace.smartva_status} canRun={workspace.smartva_can_run} lifecycle={smartvaLifecycle} onChanged={smartvaChanged} placeholder />
+      : null;
   const codEditor = selectedCode === "vacodassessment" && identity.mode !== "view" ? (
     <View key={`${identityKey}:cod`}>
       {/* The API serves smartva only when this caller may see it (unmasked, or masked after Step 1); the
           masked DORIS final step renders it inside its own card. */}
-      {workspace.case.project_mode.endsWith("_doris") && workspace.smartva !== null && !(workspace.case.project_mode === "masked_doris" && workspace.step === "final") ? <SmartVaReference value={workspace.smartva} /> : null}
+      {workspace.case.project_mode.endsWith("_doris") && !(workspace.case.project_mode === "masked_doris" && workspace.step === "final") ? smartvaCard : null}
       {workspace.case.project_mode.endsWith("_doris") ? (
         renderDoris ? renderDoris(workspace, reloadAfterCodSave, scopedCallbacks.finish, guardedApi) : <Text style={styles.muted}>DORIS coding editor is not available.</Text>
       ) : (
-        <SimpleCodPanel workspace={workspace} smartva={workspace.smartva !== null ? <SmartVaReference value={workspace.smartva} /> : null} identity={{ vaSid: identity.vaSid, mode: identity.mode }} api={guardedApi} onSaved={reloadAfterCodSave} onAllocationLost={scopedCallbacks.loseAllocation} onDone={scopedCallbacks.finish} />
+        <SimpleCodPanel workspace={workspace} smartva={smartvaCard} identity={{ vaSid: identity.vaSid, mode: identity.mode }} api={guardedApi} onSaved={reloadAfterCodSave} onAllocationLost={scopedCallbacks.loseAllocation} onDone={scopedCallbacks.finish} />
       )}
     </View>
   ) : null;

@@ -24,6 +24,8 @@ export type SmartvaStatusPanelProps = {
   onChanged?: () => void | Promise<void>;
   /** Screen-owned lifecycle state; standalone callers retain the legacy manual behavior. */
   lifecycle?: SmartvaLifecycleState;
+  /** Stands in for the SmartVA Analysis card while there is no result (digitva-k0fty). */
+  placeholder?: boolean;
 };
 
 /** Status-only SmartVA controls; result details remain in the assessment steps. */
@@ -36,6 +38,7 @@ export function SmartvaStatusPanel({
   visible = true,
   onChanged,
   lifecycle,
+  placeholder = false,
 }: SmartvaStatusPanelProps) {
   const styles = useUiStyles();
   const contextKey = `${identity.vaSid}:${identity.mode}`;
@@ -123,8 +126,9 @@ export function SmartvaStatusPanel({
   };
 
   return (
-    <View nativeID="smartva-status-panel" style={styles.card}>
-      <Text accessibilityRole="header" style={styles.headline}>SmartVA</Text>
+    <View nativeID={placeholder ? "smartva-result-placeholder" : "smartva-status-panel"} style={styles.card}>
+      <Text accessibilityRole="header" style={styles.headline}>{placeholder ? "SmartVA Analysis" : "SmartVA"}</Text>
+      {placeholder ? <Text style={styles.muted}>No SmartVA result yet. It appears here when it is ready.</Text> : null}
       <Text nativeID="smartva-status-text" style={styles.text}>
         Status: <Text style={styles.headline}>{STATUS_LABELS[currentStatus]}</Text>
         {currentStatus === "done" ? <Text style={styles.muted}>{resultVisible ? " (result shown in the assessment steps)" : " (result not displayed in this assessment step)"}</Text> : null}

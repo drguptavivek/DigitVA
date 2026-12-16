@@ -31,6 +31,7 @@ from app.models import (
     VaDeathRegister,
     VaFinalAssessments,
     VaStatuses,
+    VaSubmissions,
     VaSubmissionWorkflow,
     VaUsers,
     VaWebIntakeDraft,
@@ -207,6 +208,8 @@ def training_session_report(session_ref, viewer) -> dict:
             MapTrainingCase.case_number, MapTrainingCase.coder_slot, MapTrainingCase.source_final_cod,
             VaFinalAssessments.va_conclusive_cod, VaFinalAssessments.icd11_provenance,
             VaFinalAssessments.va_finassess_createdat, VaSubmissionWorkflow.workflow_state, VaSubmissionWorkflow.workflow_updated_at,
+            # The copy's TRN01 case number (docs/policy/case-numbers.md), in the same query.
+            VaSubmissions.case_number,
         )
         .outerjoin(
             VaFinalAssessments,
@@ -217,6 +220,7 @@ def training_session_report(session_ref, viewer) -> dict:
             ),
         )
         .outerjoin(VaSubmissionWorkflow, VaSubmissionWorkflow.va_sid == MapTrainingCase.va_sid)
+        .outerjoin(VaSubmissions, VaSubmissions.va_sid == MapTrainingCase.va_sid)
         .where(MapTrainingCase.training_session_id == row.training_session_id)
         .order_by(MapTrainingCase.case_number)
     ).all()
@@ -227,7 +231,7 @@ def training_session_report(session_ref, viewer) -> dict:
     show_key = not any(p.role == "coder" and p.user_id == viewer.user_id for p, _ in participants)
     slots: dict = {}
     cases = []
-    for number, slot, source_cod, trainee_cod, provenance, final_at, state, state_at in case_rows:
+    for number, slot, source_cod, trainee_cod, provenance, final_at, state, state_at, case_number in case_rows:
         # The trainee's recorded primary stem; the reference text has none.
         trainee_item = provenance.get("conclusive") if isinstance(provenance, dict) else None
         stat = slots.setdefault(slot, {
@@ -256,7 +260,9 @@ def training_session_report(session_ref, viewer) -> dict:
         code, title = _cause_view(trainee_cod, trainee_item)
         coder = coder_of.get(slot)
         cases.append({
-            "case_number": number, "coder_slot": slot,
+            # session_case: the copy's place in the session (1..n); case_number:
+            # its TRN01 case number, the label every other screen shows.
+            "session_case": number, "case_number": case_number, "coder_slot": slot,
             "coder_name": coder.name if coder else None,
             "trainee_code": code, "trainee_title": title,
             "trainee_group": trainee_group, "trainee_group_title": va_cause_title(trainee_group),
@@ -354,9 +360,9 @@ def coders_csv(report: dict) -> str:
 
 def cases_csv(report: dict) -> str:
     return _csv(
-        ("case_number", "slot", "coder", "trainee_code", "trainee_title", "trainee_va_cause",
+        ("session_case", "case_number", "slot", "coder", "trainee_code", "trainee_title", "trainee_va_cause",
          "reference_cause", "reference_va_cause", "match"),
-        [(c["case_number"], c["coder_slot"], c["coder_name"], c["trainee_code"], c["trainee_title"],
+        [(c["session_case"], c["case_number"], c["coder_slot"], c["coder_name"], c["trainee_code"], c["trainee_title"],
           c["trainee_group"], c["reference_cause"], c["reference_group"], c["match"])
          for c in report["cases"]],
     )

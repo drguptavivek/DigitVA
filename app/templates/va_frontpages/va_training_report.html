@@ -61,14 +61,14 @@
     <table class="table table-sm align-middle">
       <caption class="visually-hidden">Coded cases</caption>
       <thead><tr>
-        <th scope="col">Case</th><th scope="col">Coder</th><th scope="col">Trainee cause</th>
+        <th scope="col">Session case</th><th scope="col">Case number</th><th scope="col">Coder</th><th scope="col">Trainee cause</th>
         <th scope="col">Trainee VA cause</th><th scope="col">Reference cause</th>
         <th scope="col">Reference VA cause</th><th scope="col">Match</th>
       </tr></thead>
       <tbody>
         {% for c in report.cases %}
         <tr>
-          <td>{{ c.case_number }}</td><td>{{ c.coder_name or '' }}</td>
+          <td>{{ c.session_case }}</td><td>{{ c.case_number or '' }}</td><td>{{ c.coder_name or '' }}</td>
           <td>{{ c.trainee_code or '' }} {{ c.trainee_title or '' }}</td>
           <td>{% if c.trainee_group %}{{ c.trainee_group }} {{ c.trainee_group_title or '' }}{% endif %}</td>
           <td>{{ c.reference_cause or '' }}</td>
@@ -76,7 +76,7 @@
           <td>{{ c.match }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="text-muted">No case has been coded yet.</td></tr>
+        <tr><td colspan="8" class="text-muted">No case has been coded yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

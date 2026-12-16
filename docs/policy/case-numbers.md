@@ -74,7 +74,9 @@ replaces the unit-prefixed id described in `docs/policy/web-intake.md`
        recorded permanently (owner, 2026-12-16).
      - Codes are never reused, and a code never matches a unit code or a
        project id. No unit code has this shape on dev or staging
-       (2026-12-15), and new unit codes of this shape are refused.
+       (2026-12-15), and a new unit code that a phone could be issued is
+       refused. Codes starting with I, L, O or S (such as the 1000th training
+       session's `S1000`) are never issued, so they stay allowed.
    - **Phone counter** (owner, 2026-12-15): shown with at least 3 digits
      after the hyphen, for example `K4821-003`. It grows to 4 digits after
      999. Search ignores the leading zeros, so `K4821-3` also finds it.
@@ -95,6 +97,11 @@ replaces the unit-prefixed id described in `docs/policy/web-intake.md`
    - The SmartVA results and likelihoods exports and `/cases/export.csv`
      carry the three columns case number, interview number and phone
      alias (owner, 2026-12-16). The SmartVA input file does not.
+   - The Collect coding workspace names the case by this label, as "Case
+     number" (no longer "VA Form ID"), in its header, details, Notes panel,
+     held-case line and Code now release prompt; only a case without a
+     number shows the masked form id (owner, 2026-12-16). Help pages ask
+     people to quote the case number.
    - The phone alias is shown to everyone who can see the case, including
      viewers without staff-identity access: it names a phone enrolment,
      not a person (owner, 2026-12-16).
@@ -201,6 +208,10 @@ reused, and gaps are accepted.
     sequence when the session creates it, not only through the backfill
     (owner, 2026-12-16). Its `<session code>-<nnn>` stays searchable as an
     alias.
+  - The trainer report (page and `cases.csv`) shows each copy's place in
+    the session as `session_case` and its case number as `case_number`
+    (owner, 2026-12-16). The CSV's first column was `case_number` (the
+    place in the session) and is now `session_case`.
   - Synthetic demo rows (`synthetic_demo_service.py`) also get a case number
     when they are created.
 - **Collect Plus, stations and standalone mode**
@@ -301,6 +312,9 @@ The switch happens in one go, during announced downtime (owner,
      - Sequences are set above each project's highest existing number.
      - Submissions without a case then draw numbers from those sequences,
        project by project, in order of submission date (decision 7).
+       Training copies are the exception: they are numbered in session
+       order, by session code (`S999` before `S1000`) and then copy number,
+       so copy 1, 2 and 3 of `S001` get rising numbers (owner, 2026-12-16).
      - Device codes are assigned.
      - Where one death has two interviews, `/1` and `/2` follow submission
        time.

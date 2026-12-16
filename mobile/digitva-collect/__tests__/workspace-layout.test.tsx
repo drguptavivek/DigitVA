@@ -255,3 +255,18 @@ test("the case strip leads with the deceased's name when the server sent one, el
   expect(await render(null)).not.toContain("Asha Rao");
   expect(await render()).toContain(layoutWorkspace.case.instance_name);
 });
+
+test("the case is named by its case number, labelled Case number, when the server sends one", async () => {
+  let renderer!: ReactTestRenderer;
+  const workspace = { ...layoutWorkspace, case: { ...layoutWorkspace.case, case_number: "XMP001-000123", interview_seq: 2, phone_alias: "K4821-003" } };
+  await act(async () => {
+    renderer = create(<WorkspaceLayout identity={{ vaSid: "sid-1", mode: "coding" }} workspace={workspace} categories={workspace.categories} selectedCode="one" categoryLoading={false} onSelectCategory={jest.fn()} onExit={jest.fn()}><Text>category content</Text></WorkspaceLayout>);
+    await Promise.resolve();
+  });
+  const output = JSON.stringify(renderer.toJSON());
+  act(() => renderer.unmount());
+  expect(output).toContain("XMP001-000123/2 [K4821-003]");
+  expect(output).toContain("Case number");
+  expect(output).not.toContain(layoutWorkspace.case.instance_name);
+  expect(output).not.toContain("VA Form ID");
+});

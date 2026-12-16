@@ -163,4 +163,22 @@ describe("CodeNowButton", () => {
     alert.mockRestore();
     await act(async () => { screen.renderer.unmount(); });
   });
+
+  test("names the held case by its case number when the server sends one", async () => {
+    const api = makeApi({
+      getCodingAllocation: jest.fn().mockResolvedValue({
+        va_sid: "held", va_uniqueid_masked: "PHC01-000020_172313647", case_number: "XMP001-000123", interview_seq: 2, phone_alias: "K4821-003",
+      }),
+      codeOwnSubmission: jest.fn().mockRejectedValueOnce(new ApiError(403, "allocation_exists")),
+    });
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const screen = await render(api);
+    await act(async () => { button(screen.renderer.root, "Code this case now")?.props.onPress(); await Promise.resolve(); });
+    await settle();
+    await act(async () => { button(screen.renderer.root, "Release my other case and continue")?.props.onPress(); });
+    expect(alert.mock.calls[0]?.[1]).toContain("case XMP001-000123/2 [K4821-003]");
+    expect(alert.mock.calls[0]?.[1]).not.toContain("PHC01-000020");
+    alert.mockRestore();
+    await act(async () => { screen.renderer.unmount(); });
+  });
 });

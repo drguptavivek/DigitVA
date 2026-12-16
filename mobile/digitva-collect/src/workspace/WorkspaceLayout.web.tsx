@@ -8,6 +8,7 @@ import { useWebStyles, type WebPalette } from "./webPalette";
 import { useScrollMemory } from "./useScrollMemory";
 import type { WorkspaceLayoutProps } from "./WorkspaceLayout";
 import { NotesCloseContext } from "./notesClose";
+import { caseLabel } from "../caseNumbers";
 
 // react-dom ships without types here (no @types/react-dom); same hand-typed call as AppHeader.web.tsx.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -102,7 +103,7 @@ function hintText(mode: WorkspaceLayoutProps["identity"]["mode"]): string[] {
   ];
   return [
     'Utilize the "Notes" panel on the right edge for maintaining observations.',
-    'Please mention the "VA Form ID" or "SID" while reporting technical issues to the Central Admin Team (AIIMS, New Delhi), if any.',
+    'Please mention the "Case number" or "SID" while reporting technical issues to the Central Admin Team (AIIMS, New Delhi), if any.',
   ];
 }
 
@@ -204,6 +205,8 @@ export function WorkspaceLayout({
 }: WebWorkspaceLayoutProps) {
   const [webStyles, w] = useWebStyles(makeStyles);
   const themeUi = useTheme().ui;
+  // The case number (with /n and [alias]) when the reply carries one, else the masked id.
+  const label = caseLabel(workspace.case, workspace.case.instance_name);
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_BREAKPOINT;
   const phone = width < PHONE_BREAKPOINT;
@@ -345,7 +348,7 @@ export function WorkspaceLayout({
     {caseSummary}
     <View style={webStyles.rule} />
     <View style={[webStyles.detailsGrid, !wide && { flexDirection: "column" }]}>
-      <DetailsItem icon="fa-fingerprint" label="VA Form ID" value={workspace.case.instance_name} flex={2} />
+      <DetailsItem icon="fa-fingerprint" label="Case number" value={label} flex={2} />
       <DetailsItem icon="fa-code-branch" label="Project / Site" value={projectLabel} demo={workspace.case.is_demo_project} flex={2} />
       <DetailsItem icon="fa-user-clock" label="Age" value={age} flex={1} />
       <DetailsItem icon="fa-venus-mars" label="Gender" value={genderLabel} flex={1} />
@@ -384,7 +387,7 @@ export function WorkspaceLayout({
           <View style={webStyles.desktopTopActions}>
             <View nativeID="digitva-case-strip" style={webStyles.caseStrip}>
               {workspace.case.deceased_name ? <Text numberOfLines={1} style={webStyles.caseStripId}>{workspace.case.deceased_name}</Text> : null}
-              <Text numberOfLines={1} style={workspace.case.deceased_name ? webStyles.caseStripText : webStyles.caseStripId}>{workspace.case.instance_name}</Text>
+              <Text numberOfLines={1} style={workspace.case.deceased_name ? webStyles.caseStripText : webStyles.caseStripId}>{label}</Text>
               <Text numberOfLines={1} accessibilityLabel={infoLabel} style={webStyles.caseStripText}>{infoLine}</Text>
               <Text numberOfLines={1} accessibilityLabel={`Project / Site ${projectSite}`} style={webStyles.caseStripText}>{projectSite}</Text>
               {workspace.case.is_demo_project ? <Text style={webStyles.demo}>DEMO</Text> : null}
@@ -395,7 +398,7 @@ export function WorkspaceLayout({
         )}
 
       <View style={[webStyles.workspaceGrid, !wide && webStyles.workspaceGridNarrow]}>
-          <CategoryNavigation categories={categories} formId={workspace.case.instance_name} smartvaAvailable={workspace.smartva_status === "done" || workspace.smartva !== null} icdClassification={workspace.case.icd_classification} selectedCode={selectedCode} onSelectCategory={onSelectCategory} open={categoriesOpen} narrow={!wide} phone={phone} setOpen={setCategoriesOpen} smartvaPanel={smartvaPanel} />
+          <CategoryNavigation categories={categories} formId={label} smartvaAvailable={workspace.smartva_status === "done" || workspace.smartva !== null} icdClassification={workspace.case.icd_classification} selectedCode={selectedCode} onSelectCategory={onSelectCategory} open={categoriesOpen} narrow={!wide} phone={phone} setOpen={setCategoriesOpen} smartvaPanel={smartvaPanel} />
           <View style={webStyles.mainColumn}>
             <View style={[webStyles.mainCard, phone && webStyles.mainCardPhone]}>
               {categoryLoading ? <Text style={webStyles.muted}>Loading category…</Text> : null}
@@ -420,7 +423,7 @@ export function WorkspaceLayout({
       </Pressable>
       <View nativeID="digitva-notes-panel" {...((wide ? { role: "complementary", "aria-label": "Notes panel" } : { role: "dialog", "aria-modal": true, "aria-label": "Notes panel" }) as any)} style={[webStyles.notesPanel, { boxShadow: themeUi.shadow } as any, !wide && webStyles.notesPanelMobile, notesOpen ? webStyles.notesPanelOpen : webStyles.notesPanelClosed]}>
         <View style={webStyles.notesHeader}><Text style={webStyles.notesTitle}><FaIcon name="fa-sticky-note" color={w.onBar} /> Notes / Observations</Text><Pressable nativeID="digitva-notes-close" accessibilityRole="button" accessibilityLabel="Close Notes" onPress={() => setNotesOpen(false)}><FaIcon name="fa-times" color={w.onBar} /></Pressable></View>
-        <Text style={webStyles.noteFormId}>VA Form ID: {workspace.case.instance_name}</Text>
+        <Text style={webStyles.noteFormId}>Case number: {label}</Text>
         <View style={webStyles.notesBody}><NotesCloseContext.Provider value={() => setNotesOpen(false)}>{notes}</NotesCloseContext.Provider></View>
       </View>
     </> : null}
@@ -439,7 +442,7 @@ export function WorkspaceLayout({
       <ScrollView keyboardDismissMode="on-drag" style={webStyles.infoPanelScroll} contentContainerStyle={webStyles.infoPanelContent}>
         <View style={webStyles.mobileCaseHeader}>
           {workspace.case.deceased_name ? <Text style={webStyles.mobileCaseId}>{workspace.case.deceased_name}</Text> : null}
-          <Text style={workspace.case.deceased_name ? webStyles.mobileCaseMetaText : webStyles.mobileCaseId}>{workspace.case.instance_name}</Text>
+          <Text style={workspace.case.deceased_name ? webStyles.mobileCaseMetaText : webStyles.mobileCaseId}>{label}</Text>
           <View style={webStyles.mobileCaseMeta} accessibilityLabel={`Age ${age}, ${gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : "-"}${workspace.case.is_demo_project ? ", DEMO" : ""}`}>
             <Text style={webStyles.mobileCaseMetaText}>Age {age}</Text>
             <Text style={webStyles.mobileCaseMetaText}>{gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : "-"}</Text>

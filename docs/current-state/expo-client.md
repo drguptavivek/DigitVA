@@ -1605,7 +1605,15 @@ Phase 3 of `digitva-awv5d` (`docs/policy/case-numbers.md`).
     `src/workspace/QueueScreen.tsx`). It uses the item's additive
     `case_number`, `interview_seq` and `phone_alias` when sent, else the masked
     id without its stamp.
-  - The Code now release message.
+  - The coding workspace (`caseLabel`, `src/caseNumbers.ts`): the header
+    and case strip, the details item and the Notes panel, now labelled
+    "Case number" instead of "VA Form ID", the categories drawer title, and
+    the held-case line of the queue. `parseWorkspace` keeps the additive
+    `case_number`, `interview_seq` and `phone_alias` of `workspace.case`. A
+    case without a number (an older server, or a case from before the
+    numbers) shows the masked `instance_name` as before.
+  - The Code now release message (`case_number` of the held allocation,
+    kept by `parseOptionalAllocation`, else the masked id without its stamp).
   - The Sync sheet's unsent list (`summariseWork(db, deviceCode)`).
   - The superseded and server-kept notices (built from the upload ack in
     `src/sync.ts`).

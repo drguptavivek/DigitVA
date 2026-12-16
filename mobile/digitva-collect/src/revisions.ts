@@ -160,7 +160,10 @@ export async function fetchSubmittedRevisions(userId: string): Promise<Submitted
   const trainingProjectId = trainingProjectFor(userId);
   if (!trainingProjectId) return normal;
   // Only an interviewing training account may list training interviews; coding-only and review-only accounts get a 403.
-  if (!trainingAreas(await accessSummaryForDisplay(userId)).includes("interview")) return normal;
+  // Skip the request only when access is known and has no interview area; unknown access (offline, an older server)
+  // asks anyway and reads a 4xx as no training interviews.
+  const access = await accessSummaryForDisplay(userId);
+  if (access !== undefined && !trainingAreas(access).includes("interview")) return normal;
   const training = await read(trainingProjectId).catch((error: unknown) => {
     if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401) return [];
     throw error;

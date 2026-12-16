@@ -21,7 +21,7 @@ import { ApiError, type AccessProject } from "../api";
 import { sexLabel } from "../ui/CaseCard";
 import { codingLanguageLines, languageLabel, trainingQueueCounts } from "./codingLanguages";
 import { cardAge, formatCardDate } from "./caseLabel";
-import { formatCaseNumber, fullCaseNumber } from "../caseNumbers";
+import { caseLabel, formatCaseNumber, fullCaseNumber } from "../caseNumbers";
 import type { QueueView } from "./viewState";
 import { dropCached, readCached, screenKey, writeCached } from "../web/screenCache";
 import type { CodingHistoryCache, CodingHistoryIdentity } from "../codingHistoryCache";
@@ -958,7 +958,7 @@ export function QueueScreen({
     void Promise.resolve()
       .then(() => api.getWorkspace(allocationSid, mode))
       .then((workspace) => {
-        if (active) setHeldCase({ api, mode, vaSid: allocationSid, formId: workspace.case.instance_name, deceasedName: workspace.case.deceased_name ?? null, projectCode: workspace.case.project_code ?? null, siteCode: workspace.case.site_code ?? null, orgProject: workspace.case.is_org_project === true });
+        if (active) setHeldCase({ api, mode, vaSid: allocationSid, formId: caseLabel(workspace.case, workspace.case.instance_name), deceasedName: workspace.case.deceased_name ?? null, projectCode: workspace.case.project_code ?? null, siteCode: workspace.case.site_code ?? null, orgProject: workspace.case.is_org_project === true });
       })
       .catch(() => undefined);
     return () => { active = false; };

@@ -135,7 +135,7 @@ class ReportTests(ReportTestBase):
         self.assertEqual(report["totals"]["coders_completed"], 1)
         self.assertEqual((report["totals"]["compared"], report["totals"]["unmappable"]), (12, 1))
         self.assertEqual(report["totals"]["agreement_pct"], round(100 * 11 / 12, 1))
-        by_case = {c["case_number"]: c for c in report["cases"]}
+        by_case = {c["session_case"]: c for c in report["cases"]}
         self.assertEqual(len(by_case), 13)
         self.assertEqual(
             (by_case[1]["match"], by_case[1]["trainee_code"], by_case[1]["trainee_group"],
@@ -154,7 +154,7 @@ class ReportTests(ReportTestBase):
                    provenance={"conclusive": {"code": "5A11/CA40.0", "primary_stem": "CA40.0"}})
         db.session.flush()
         case = next(c for c in reports.training_session_report("S001", self.admin)["cases"]
-                    if c["case_number"] == 1)
+                    if c["session_case"] == 1)
         self.assertEqual(
             (case["match"], case["trainee_code"], case["trainee_group"], case["trainee_title"]),
             ("yes", "CA40.0", "VAs-01.02", "Diabetes with pneumonia"),
@@ -259,8 +259,11 @@ class ReportTests(ReportTestBase):
         self.assertEqual(coders[0][:6], ["name", "email", "slot", "status", "coded", "target"])
         self.assertEqual((coders[1][1], coders[1][4], coders[1][5]), (coder.email, "1", "10"))
         cases = list(csv.reader(io.StringIO(reports.cases_csv(report))))
-        self.assertEqual(cases[0][0], "case_number")
-        self.assertEqual((cases[1][0], cases[1][8]), ("1", "yes"))
+        self.assertEqual(cases[0][:3], ["session_case", "case_number", "slot"])
+        self.assertEqual((cases[1][0], cases[1][9]), ("1", "yes"))
+        # The TRN01 case number of that copy, next to its place in the session.
+        self.assertEqual(cases[1][1], report["cases"][0]["case_number"])
+        self.assertRegex(cases[1][1], r"^TRN01-[0-9]{6,}$")
         self.assertNotIn("src-", reports.coders_csv(report) + reports.cases_csv(report) + str(report))
 
     def test_csv_cells_cannot_become_formulas(self):

@@ -25,9 +25,9 @@ ALIAS_KINDS = ("old_unique_id", "moved_project", "phone")
 #: Letters a phone code may start with: I, L and O read as 1 or 0, and S is
 #: the training session codes' letter (S001, S1000), owner 2026-12-16.
 DEVICE_CODE_LETTERS = "ABCDEFGHJKMNPQRTUVWXYZ"
+#: A code that can be issued; new unit codes of this shape are refused. S1000
+#: (a training session's unit) and I0001 are never issued, so they are allowed.
 DEVICE_CODE_RE = re.compile(r"^[A-HJKMNP-RT-Z][0-9]{4}$")
-#: The wider shape refused for new unit codes: any letter.
-PHONE_CODE_SHAPE_RE = re.compile(r"^[A-Z][0-9]{4}$")
 _DEVICE_CODE_TRIES = 50
 
 

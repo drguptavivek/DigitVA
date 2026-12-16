@@ -218,7 +218,12 @@ export interface WorkspacePayload {
     /** Opaque recovery discriminator; never grants access. Old servers may omit it. */
     doris_draft_context?: string | null;
     payload_version_id?: string | null;
+    /** The masked id; screens show `caseLabel(case, instance_name)`, which prefers the case number. */
     instance_name: string;
+    /** Additive (docs/policy/case-numbers.md); absent from older servers. */
+    case_number?: string | null;
+    interview_seq?: number | null;
+    phone_alias?: string | null;
     // The deceased's name, sent only to a coder who may see it (coding mode); null/absent otherwise.
     deceased_name?: string | null;
     form_type_code: string;
@@ -448,8 +453,11 @@ export interface AllocationReply {
 
 export interface AllocationSnapshot {
   va_sid: string;
-  /** Masked case id, for naming the case in a dialog (never required). */
+  /** Masked case id, for naming the case in a dialog when it has no case number (never required). */
   va_uniqueid_masked?: string;
+  case_number?: string | null;
+  interview_seq?: number | null;
+  phone_alias?: string | null;
 }
 
 export interface CodingWriteReply {
@@ -706,6 +714,7 @@ export function parseWorkspace(value: unknown, mode: WorkspaceMode): WorkspacePa
       ...(caseSource.doris_draft_context !== undefined ? { doris_draft_context: nullableString(caseSource.doris_draft_context, "workspace.case.doris_draft_context") } : {}),
       ...(caseSource.payload_version_id !== undefined ? { payload_version_id: nullableString(caseSource.payload_version_id, "workspace.case.payload_version_id") } : {}),
       instance_name: string(caseSource.instance_name, "workspace.case.instance_name"),
+      ...caseNumberFields(caseSource),
       ...(caseSource.deceased_name !== undefined ? { deceased_name: nullableString(caseSource.deceased_name, "workspace.case.deceased_name") } : {}),
       form_type_code: string(caseSource.form_type_code, "workspace.case.form_type_code"),
       ...(caseSource.project_code !== undefined ? { project_code: nullableString(caseSource.project_code, "workspace.case.project_code") } : {}),
@@ -826,6 +835,18 @@ function coderAvailableCase(value: unknown, field: string): CoderAvailableCase {
 /** The additive card pill: kept when a string, else left out (display only, never a refusal of the page). */
 function narrationLanguage(source: Record<string, unknown>): { va_narration_language?: string } {
   return typeof source.va_narration_language === "string" ? { va_narration_language: source.va_narration_language } : {};
+}
+
+/** The additive case-number keys when well-formed; a malformed one is left out (display only, never a refusal). */
+function caseNumberFields(source: Record<string, unknown>): { case_number?: string | null; interview_seq?: number | null; phone_alias?: string | null } {
+  const keys: { case_number?: string | null; interview_seq?: number | null; phone_alias?: string | null } = {};
+  for (const key of ["case_number", "phone_alias"] as const) {
+    const value = source[key];
+    if (typeof value === "string" || value === null) keys[key] = value;
+  }
+  const seq = source.interview_seq;
+  if (seq === null || (typeof seq === "number" && Number.isInteger(seq) && seq >= 1)) keys.interview_seq = seq;
+  return keys;
 }
 
 const CARD_TEXT_KEYS = ["case_number", "phone_alias", "unit_name", "site_name", "project_nickname", "date_of_death", "first_coded_at", "last_coded_at", "deceased_name"] as const;
@@ -978,6 +999,7 @@ export function parseOptionalAllocation(value: unknown): AllocationSnapshot | nu
   return {
     va_sid: string(row.va_sid, "allocation.response.allocation.va_sid"),
     ...(typeof row.va_uniqueid_masked === "string" ? { va_uniqueid_masked: row.va_uniqueid_masked } : {}),
+    ...caseNumberFields(row),
   };
 }
 

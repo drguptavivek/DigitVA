@@ -8,6 +8,7 @@ import { SkeletonCards } from "../ui/StateView";
 import { PhoneSectionRail, SectionRows } from "./PhoneSectionRail";
 import { WorkspaceScrollContext } from "./scrollTarget";
 import type { WorkspaceCategoryNav, WorkspaceIdentity, WorkspacePayload } from "./contracts";
+import { caseLabel } from "../caseNumbers";
 
 /** Same phone breakpoint as WorkspaceLayout.web and Screen. */
 const PHONE_BREAKPOINT = 768;
@@ -84,9 +85,11 @@ export function WorkspaceLayout({
       <SectionRows categories={categories} selectedCode={selectedCode} onSelect={onSelectCategory} />
     </ScrollView>
   );
+  // The case number (with /n and [alias]) when the reply carries one, else the masked id.
+  const label = caseLabel(workspace.case, workspace.case.instance_name);
   // On a phone the categories are an icon rail floating over the page (PhoneSectionRail): a row sidebar would take most of the width.
   const screen = (
-    <Screen title={workspace.case.deceased_name ? `${workspace.case.deceased_name} · ${workspace.case.instance_name}` : workspace.case.instance_name} sidebar={phone ? undefined : nav} scrollRef={scroller}>
+    <Screen title={workspace.case.deceased_name ? `${workspace.case.deceased_name} · ${label}` : label} sidebar={phone ? undefined : nav} scrollRef={scroller}>
       {/* The next section's title and placeholder cards while it loads: a one-line "Loading" collapsed the page and
           pulled Previous / Next up under the finger, then the content pushed them down again (digitva-2rm2). */}
       <CaseSummary workspace={workspace} />

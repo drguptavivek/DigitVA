@@ -14,7 +14,6 @@ from sqlalchemy.exc import IntegrityError
 from app import db
 from app.models import AuthDevice, VaDeathRegister, VaSubmissions
 from app.models.map_case_number_aliases import (
-    PHONE_CODE_SHAPE_RE,
     MapCaseNumberAlias,
     ensure_case_number_sequence,
     new_device_code,
@@ -31,11 +30,6 @@ BACKFILL_BATCH = 500
 
 def format_case_number(project_id: str, number: int) -> str:
     return f"{project_id}-{int(number):06d}"
-
-
-def is_phone_code_shaped(code: str) -> bool:
-    """One letter and 4 digits: the shape unit and session codes may not take."""
-    return bool(PHONE_CODE_SHAPE_RE.match(code or ""))
 
 
 def allocate(project_id: str, connection=None) -> tuple[int, str]:
@@ -222,6 +216,9 @@ _TRAINING_ALIAS = """
 
 _UNLINKED = """
     FROM va_submissions s JOIN va_forms f ON f.form_id = s.va_form_id
+    -- A training copy's session and place (at most one row: va_sid is the key).
+    LEFT JOIN map_training_cases tc ON tc.va_sid = s.va_sid
+    LEFT JOIN mas_training_sessions tcs ON tcs.training_session_id = tc.training_session_id
     WHERE s.case_number IS NULL
       AND NOT EXISTS (SELECT 1 FROM va_web_intake_drafts d WHERE d.va_sid = s.va_sid AND d.death_id IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM va_death_register r WHERE r.va_sid = s.va_sid)
@@ -237,7 +234,8 @@ def backfill(*, apply: bool = False, batch_size: int = BACKFILL_BATCH, actor: st
     carrying the old id follow), open drafts, sequences above each project's
     highest number, submissions of a case (``/1``, ``/2`` by submission
     time), submissions without a case (numbers from their project's
-    sequence, by submission date), training copies' ``<session>-<nnn>``
+    sequence; training copies in session and copy order, the rest by
+    submission date), training copies' ``<session>-<nnn>``
     aliases, device codes. Submitted payloads, ODK
     content and ``va_uniqueid_masked`` are never touched. The training
     project is numbered like any other (owner, 2026-12-16).
@@ -334,7 +332,10 @@ def _number_unlinked_submissions(batch_size: int) -> None:
         while True:
             sids = list(db.session.scalars(sa.text(
                 f"SELECT s.va_sid {_UNLINKED} AND f.project_id = :p "
-                "ORDER BY s.va_submission_date NULLS LAST, s.va_sid LIMIT :n"),
+                # Training copies in session order (S001 copy 1, 2, 3, ... then
+                # S002; S1000 after S999), the rest by submission date.
+                "ORDER BY length(tcs.session_code) NULLS LAST, tcs.session_code, tc.case_number,"
+                " s.va_submission_date NULLS LAST, s.va_sid LIMIT :n"),
                 {"p": project_id, "n": batch_size}))
             if not sids:
                 break

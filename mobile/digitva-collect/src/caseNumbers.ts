@@ -26,6 +26,18 @@ export function formatCaseNumber(
   return base ? `${base} [${alias}]` : alias;
 }
 
+/**
+ * The label naming a case on a screen: its case number with `/n` and `[alias]` when the reply carries one, else
+ * `fallback` (the masked id of a case from before case numbers, or of an older server).
+ */
+export function caseLabel(
+  fields: { case_number?: string | null; interview_seq?: number | null; phone_alias?: string | null },
+  fallback: string,
+): string {
+  if (!fields.case_number) return fallback;
+  return formatCaseNumber(fields.case_number, { interviewSeq: fields.interview_seq, phoneAlias: fields.phone_alias });
+}
+
 /** A coding-queue masked id without its import stamp: `XMP001-000123_172313647` -> `XMP001-000123`; else as given. */
 export function fullCaseNumber(masked: string): string {
   return /^([A-Za-z0-9]+-\d{4,})_\d+$/.exec(masked)?.[1] ?? masked;

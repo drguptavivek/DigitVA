@@ -108,6 +108,19 @@ describe("native submitted interview revisions", () => {
       expect(await fetchSubmittedRevisions(USER)).toEqual([summary(), training]);
       expect(request.mock.calls.map((call) => call[2])).toEqual([undefined, { projectId: "TRN01" }]);
 
+      // Access unknown (offline or an older server): ask as before, and a 4xx is no training interviews.
+      accessSummaryForDisplay.mockResolvedValueOnce(undefined);
+      request.mockClear();
+      expect(await fetchSubmittedRevisions(USER)).toEqual([summary(), training]);
+      expect(request.mock.calls.map((call) => call[2])).toEqual([undefined, { projectId: "TRN01" }]);
+      accessSummaryForDisplay.mockResolvedValueOnce(undefined);
+      request.mockImplementationOnce(async () => ({ body: { drafts: [summary()] } }))
+        .mockImplementationOnce(async () => { throw new ApiError(403, "forbidden"); });
+      expect(await fetchSubmittedRevisions(USER)).toEqual([summary()]);
+      request.mockImplementation(async (_userId, _path, init) => ({
+        body: { drafts: (init as { projectId?: string } | undefined)?.projectId ? [summary(), training] : [summary()] },
+      }));
+
       request.mockImplementation(async (_userId, _path, init) => {
         if ((init as { projectId?: string } | undefined)?.projectId) throw new ApiError(403, "forbidden");
         return { body: { drafts: [summary()] } };

@@ -1,4 +1,4 @@
-import { parseCategory, parseCoderHistory, parseCoderProjects, parseVaDefinition, parseWorkspace, WorkspaceContractError } from "../src/workspace/contracts";
+import { parseCategory, parseCoderHistory, parseCoderProjects, parseOptionalAllocation, parseVaDefinition, parseWorkspace, WorkspaceContractError } from "../src/workspace/contracts";
 
 function payload(overrides: Record<string, unknown> = {}) {
   return {
@@ -13,6 +13,16 @@ function payload(overrides: Record<string, unknown> = {}) {
     smartva: null, other_conditions_options: null, doris: null, narrative_qa: null, social_autopsy: null,
   };
 }
+
+test("keeps the additive case-number keys of the workspace and the held allocation, dropping malformed ones", () => {
+  const result = parseWorkspace(payload({ case_number: "XMP001-000123", interview_seq: 2, phone_alias: "K4821-003" }), "coding");
+  expect(result.case).toMatchObject({ instance_name: "form-1", case_number: "XMP001-000123", interview_seq: 2, phone_alias: "K4821-003" });
+  const older = parseWorkspace(payload({ case_number: 7, interview_seq: 0 }), "coding");
+  expect(older.case.case_number).toBeUndefined();
+  expect(older.case.interview_seq).toBeUndefined();
+  expect(parseOptionalAllocation({ allocation: { va_sid: "held", va_uniqueid_masked: "M-1", case_number: "XMP001-000123", interview_seq: null, phone_alias: null } }))
+    .toEqual({ va_sid: "held", va_uniqueid_masked: "M-1", case_number: "XMP001-000123", interview_seq: null, phone_alias: null });
+});
 
 test("accepts optional browser workspace metadata and configured category badges", () => {
   const result = parseWorkspace({

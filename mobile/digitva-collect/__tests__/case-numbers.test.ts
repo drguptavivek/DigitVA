@@ -2,7 +2,7 @@
 import { DatabaseSync } from "node:sqlite";
 import type { WhoVaDraft } from "@drguptavivek/who-2022-va";
 
-import { caseNumberKey, caseNumberKeys, formatCaseNumber, fullCaseNumber, phoneAlias } from "../src/caseNumbers";
+import { caseLabel, caseNumberKey, caseNumberKeys, formatCaseNumber, fullCaseNumber, phoneAlias } from "../src/caseNumbers";
 import { saveRegistration, type CaseDetail, type Registration } from "../src/cases";
 import { createDraftStore, getDraftRow, markCompleted, migrate, type Db } from "../src/drafts";
 import { caseNumberLabel } from "../src/ui/caseSupport";
@@ -26,6 +26,13 @@ const draft = (id: string): WhoVaDraft => ({
 });
 
 describe("display", () => {
+  test("caseLabel prefers the case number with /n and [alias], and falls back without one", () => {
+    expect(caseLabel({ case_number: "XMP001-000123", interview_seq: 2, phone_alias: "K4821-003" }, "MASK-1")).toBe("XMP001-000123/2 [K4821-003]");
+    expect(caseLabel({ case_number: "XMP001-000123", interview_seq: 1, phone_alias: null }, "MASK-1")).toBe("XMP001-000123");
+    expect(caseLabel({ case_number: null, phone_alias: "K4821-003" }, "MASK-1")).toBe("MASK-1");
+    expect(caseLabel({}, "MASK-1")).toBe("MASK-1");
+  });
+
   test("phone alias: code and counter padded to 3 digits, growing to 4 after 999; nothing without a code", () => {
     expect(phoneAlias("K4821", 3)).toBe("K4821-003");
     expect(phoneAlias("K4821", 999)).toBe("K4821-999");

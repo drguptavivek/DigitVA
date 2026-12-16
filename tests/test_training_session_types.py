@@ -90,6 +90,15 @@ class TrainingCopyNumberTests(SessionTypeTestBase):
             sa.select(VaSubmissions.va_sid).where(case_number_lookup.submission_condition(alias))).all()
         self.assertEqual(found, [first.va_sid])
 
+    def test_the_thousandth_session_code_is_a_valid_unit(self):
+        """S1000 is one letter and 4 digits but never a phone code (S is not
+        issued), so its unit is created (docs/policy/case-numbers.md)."""
+        session_row, slot_units = svc._create_units_and_session("S1000", "Session 1000", self.admin, 2, "coder")
+        self.assertEqual(session_row.session_code, "S1000")
+        root = db.session.get(MasOrgUnit, session_row.org_unit_id)
+        self.assertEqual(root.unit_code, "S1000")
+        self.assertEqual(len(slot_units), 2)
+
     def test_legacy_session_copies_are_numbered_with_an_alias(self):
         self._assert_numbered("S001", self._cases("S001"))
 
@@ -128,6 +137,29 @@ class TrainingCopyNumberTests(SessionTypeTestBase):
             MapCaseNumberAlias.alias == "S001-100")).all())
         self._assert_numbered("S001", copies)
         self.assertEqual(case_number_service.backfill()["training_aliases_added"], 0)
+
+    def test_backfill_numbers_existing_copies_in_session_order(self):
+        """Copy 1, 2, 3 of S001 get rising TRN01 numbers, even when their
+        sources were submitted in the opposite order."""
+        from datetime import datetime, timedelta
+
+        from app.services import case_number_service
+
+        copies = sorted(self._cases("S001"), key=lambda c: c.case_number)
+        sids = [c.va_sid for c in copies]
+        start = datetime(2026, 1, 1)
+        for c in copies:
+            # Later copies carry earlier dates: date order would reverse them.
+            db.session.execute(sa.update(VaSubmissions).where(VaSubmissions.va_sid == c.va_sid).values(
+                case_number=None, interview_seq=None, va_submission_date=start - timedelta(days=c.case_number)))
+        db.session.commit()
+
+        case_number_service.backfill(apply=True, actor="test")
+        db.session.expire_all()
+        numbers = [int(db.session.get(VaSubmissions, sid).case_number.rsplit("-", 1)[1]) for sid in sids]
+        self.assertTrue(all(numbers), numbers)
+        self.assertEqual(numbers, sorted(numbers))
+        self.assertEqual(len(set(numbers)), len(numbers))
 
     def test_typed_slot_copies_are_numbered_with_an_alias(self):
         summary = self._typed("coder", slots=2)

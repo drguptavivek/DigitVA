@@ -161,6 +161,31 @@ and `/cases/export.csv`: each must end with the three new columns.
 - Then upgrade and backfill again, as the real "roll forward after rollback"
   path.
 
+### 6b. Web export pin
+
+The server serves Collect web from the pinned `EXPO_WEB_TAG` in
+`docker-compose.yml`. On 2026-12-16 that was `expo-web-v2026.12.14.1`, which
+predates the case-number screens, so browser queues still show masked ids
+even though the API sends `case_number`. The cutover image must pin a web
+export built after the case-number commits. Follow the release order in
+`docs/current-state/android-release-builds.md`: web export and APKs first,
+then the pin, then the server image. In the rehearsal, serve a web export
+built from HEAD and check the browser queue shows `TRN01-…` / `XMP…` labels.
+
+### 6c. Training case lists outside git
+
+`app/services/training_corpus/UNSW01NC0101.txt` and `english_v1.txt` are real
+staging data, kept out of git (owner 2026-12-16). Staging bind-mounts its
+checkout. So the deploy that removes `UNSW01NC0101.txt` from git would
+**delete it from the staging checkout**, and legacy sessions would then fall
+back to the first 200 eligible cases without any warning.
+
+Runbook:
+- Before the deploy, copy both files out of `/data/DigitVA/app/services/training_corpus/`.
+- After the checkout moves, put them back.
+- Keep both paths in `/data/DigitVA/.git/info/exclude`. Otherwise
+  `deploy-staging.sh` refuses to run on a checkout that isn't clean.
+
 ### 7. Write the real runbook
 
 - Measured times:

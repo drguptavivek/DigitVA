@@ -23,6 +23,9 @@ Collect Plus `0.3.37` (not device-checked; rollback: rename the two files in
 `private/android-hosted` to `.off`). Release files:
 `docs/current-state/android-release-builds.md`. Release order: APKs and web
 export, pin, then the server image (dispatch when `HEAD == origin/main`).
+**Case numbers (`digitva-awv5d`, open) are built and landed but NOT cut over:**
+staging still shows old ids. Staging app role CREATE on schema public was
+verified 2026-12-16. Runbook: `docs/policy/case-numbers.md`.
 Signed-in staging pages and Export MIS are unchecked. Watch `demo.log` size.
 Demo runs `eeb8e4815` (`0.3.33`); the `0.3.33` Play AAB has expired.
 Dev holds all 133 Odia edits plus 13 earlier staging human rows (local backup
@@ -62,30 +65,40 @@ in `private/`).
 
 ## Ranked next steps
 
-1. `digitva-jadff` (owner-approved, next up): form guidance that names only ODK
+1. **Case-number cutover** (`digitva-awv5d`): rehearse
+   `flask case-numbers backfill` on a staging copy, with old-APK 0.3.15
+   checks (unsent work uploads, old ids in `/outstanding`); then, on the
+   owner's go, one downtime: `scripts/deploy-staging.sh <sha>` and
+   `flask case-numbers backfill --apply --backup-verified --actor <name>`.
+   Server first, then a new APK (alias, `/n`, update prompt); no forced
+   upgrade. The DEMOHP-to-POD001 copy scripts stay local and on the server,
+   never on GitHub.
+2. `digitva-jadff` (owner-approved): form guidance that names only ODK
    should also name DigitVA.
-2. Odia reviewer: confirm seven likely entry slips on staging (`time_unit`
+3. Odia reviewer: confirm seven likely entry slips on staging (`time_unit`
    months, language guidance in English, `SOCIAL_GROUP` general, `legal_war`
    neither, `RESIDENCE_TYPE` urban, `injury_place` 7,
    `doris_autopsy_requested`) under `digitva-uquj7` / `digitva-4vvhi`.
-3. Signed-in staging page check (workbench, Translations under More, Export MIS).
-4. Age-repair dry run (`digitva-rgr0u`), per-case report; apply only on owner's go.
-5. Drop `minerva_test_x2qo`, `minerva_test_agerepair`, `minerva_test_pdf`;
+4. Signed-in staging page check (workbench, Translations under More, Export MIS).
+5. Age-repair dry run (`digitva-rgr0u`), per-case report; apply only on owner's go.
+6. Drop `minerva_test_x2qo`, `minerva_test_agerepair`, `minerva_test_pdf`,
+   `minerva_test_casenum`, `_casenum2`, `_fix_train`, `_fix_review`, `_full`;
    remove the `x2qo` worktree (`.claude/worktrees/agent-a9591e64cb07ed2b0`).
-6. Staging operations, each its own go
+7. Staging operations, each its own go
    (`docs/kb/staging-s3-operations-runbook.md`): archive sweep `ns2y`;
    `flask smartva scrub-runs --apply` then `--s3 --apply`; `cwff` `audit.csv`
    re-fetch; `01sf` count submissions skipped by `ctj9`.
-7. Device-check `0.3.37`: install over `0.3.35` with drafts, lock and resume
+8. Device-check `0.3.37`: install over `0.3.35` with drafts, lock and resume
    (`xokm`), `6sty` heap, `9cll.5` offline coding journey.
-8. Bugs: hidden-answer DM SmartVA-input export decides after the PII filter (P2);
+9. Bugs: hidden-answer DM SmartVA-input export decides after the PII filter (P2);
    flaky tests `x4wyz` (engine vitest UI under parallel runs) and
    `test_odk_sync_memory_bounds` (P3).
-9. P1 not started: `9cll.18`, `9cll.22`, `7amd.27`, `ddfx`, `1b50`, `bx43`,
+10. P1 not started: `9cll.18`, `9cll.22`, `7amd.27`, `ddfx`, `1b50`, `bx43`,
    `65fr`, `209f`, `77v5`; `f41g.1`–`.4` ("dont fix for now"); `povs`, `9qer`,
    `q3iu`; waiting on owner's build order: `8wct`, `vg9c`, `hwxy`
    (`docs/policy/data-manager-project-setup-exports-and-2fa.md`); refactor epic
    `r8nh` (ask first; bd memory `refactor-behaviour-preservation`).
+
 
 ## Boundaries still true
 
@@ -108,4 +121,5 @@ in `private/`).
 - The hidden-answer fixer session holds uncommitted `68b7u` review follow-ups
   in its worktree; check them against `main` before closing it.
 - Test DBs: `minerva_test_codeapp`, `_consent`, `_pii`, `_cadre`, `_tst002`,
-  `_sup`, `_x2qo`, `_agerepair`, `_pdf` (and `_gw*`).
+  `_sup`, `_x2qo`, `_agerepair`, `_pdf`, `_casenum`, `_casenum2`, `_fix_train`,
+  `_fix_review`, `_full` (and `_gw*`).

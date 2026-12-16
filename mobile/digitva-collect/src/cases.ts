@@ -89,6 +89,8 @@ export interface CaseRow {
   /** The phone alias (`K4821-003`) and interview number (docs/policy/case-numbers.md); absent from older servers. */
   phone_alias?: string | null;
   interview_seq?: number | null;
+  /** Old ids and earlier-project numbers of the case, so a search finds it by them; absent from older servers. */
+  old_ids?: string[];
 }
 
 export interface CaseDetail

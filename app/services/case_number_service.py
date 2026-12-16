@@ -146,6 +146,28 @@ def interview_seqs(va_sids) -> dict[str, int | None]:
     ).all())
 
 
+def old_ids_by_death(deaths) -> dict:
+    """``{death_id: [old id, ...]}`` for a page of cases, one query: the
+    non-phone aliases (old ids, earlier-project numbers) keyed by the case or
+    by its submission. Every death has a key; a phone searches on these."""
+    deaths = list(deaths)
+    found = {d.death_id: [] for d in deaths}
+    if not deaths:
+        return found
+    by_sid = {d.va_sid: d.death_id for d in deaths if d.va_sid}
+    rows = db.session.execute(
+        sa.select(MapCaseNumberAlias.alias, MapCaseNumberAlias.death_id, MapCaseNumberAlias.va_sid)
+        .where(MapCaseNumberAlias.kind != "phone")
+        .where(sa.or_(MapCaseNumberAlias.death_id.in_(list(found)), MapCaseNumberAlias.va_sid.in_(list(by_sid))))
+        .order_by(MapCaseNumberAlias.alias)
+    ).all()
+    for alias, death_id, va_sid in rows:
+        key = death_id if death_id in found else by_sid.get(va_sid)
+        if key is not None and alias not in found[key]:
+            found[key].append(alias)
+    return found
+
+
 def draft_case_fields(drafts) -> dict:
     """``{draft_id: {case_number, interview_seq, phone_alias}}`` for drafts,
     one query: the case's number and alias, and the place of the draft's own

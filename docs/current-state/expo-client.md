@@ -1596,6 +1596,10 @@ Phase 3 of `digitva-awv5d` (`docs/policy/case-numbers.md`).
     interview, the alias (`K4821-3`) and old ids. `matchesSearch`
     (`src/ui/caseSearch.ts`) matches on them as well as on words. So do the
     browser Deaths and Collection lists.
+  - The server adds `old_ids` (a list, `[]` when none) to each case row of the
+    worklist and the case detail. `interviewRows.ts` appends it to the search
+    fields, so Interviews finds a renumbered case by its old id. It also holds
+    earlier-project numbers (`moved_project`). Older servers omit it.
 - **Where it shows.**
   - Phone Interviews cards (`src/ui/interviewRows.ts`, `caseLabel`).
   - Reported deaths and case details (`caseNumberLabel`,

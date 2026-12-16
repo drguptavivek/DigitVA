@@ -16,6 +16,7 @@ from app.models import (
     VaProjectSites,
     VaSiteMaster,
     VaStatuses,
+    VaSubmissions,
     VaUserAccessGrants,
 )
 from app.services.runtime_form_sync_service import _ensure_legacy_project_site_rows
@@ -92,6 +93,43 @@ class IntakeWorklistApiTests(BaseTestCase):
         self.assertNotIn("informant_phone", row)
         self.assertGreaterEqual(body["counts"]["registered"], 1)
         self.assertIn("next_cursor", body)
+
+    def test_list_and_detail_carry_old_ids_for_the_phone_search(self):
+        from uuid import UUID, uuid4
+
+        from app.models.map_case_number_aliases import MapCaseNumberAlias
+
+        self._login(self.interviewer_id)
+        renumbered, plain = self._register("Old Id"), self._register("No Alias")
+        db.session.add_all([
+            MapCaseNumberAlias(alias="SC01-000285", kind="old_unique_id", death_id=UUID(renumbered["death_id"])),
+            MapCaseNumberAlias(alias="K4821-003", kind="phone", death_id=UUID(renumbered["death_id"])),
+        ])
+        # An alias keyed only by the submission (as the backfill writes them),
+        # and an earlier-project number.
+        sid = f"uuid:oldid-{uuid4()}"
+        now = datetime.now(UTC).replace(tzinfo=None)
+        db.session.add(VaSubmissions(
+            va_sid=sid, va_form_id="WLA01WA1101", va_submission_date=now, va_odk_updatedat=now,
+            va_data_collector="oldid", va_odk_reviewstate="reviewed", va_instance_name=sid,
+            va_uniqueid_real=sid, va_uniqueid_masked=f"masked-{sid}", va_consent="yes",
+            va_narration_language="English", va_deceased_age=50, va_deceased_gender="Female",
+            va_summary=[], va_catcount={}, va_category_list=[],
+        ))
+        db.session.flush()
+        db.session.get(VaDeathRegister, UUID(renumbered["death_id"])).va_sid = sid
+        db.session.add_all([
+            MapCaseNumberAlias(alias="SC01-000286", kind="old_unique_id", va_sid=sid),
+            MapCaseNumberAlias(alias="OLDP-000007", kind="moved_project", death_id=UUID(renumbered["death_id"])),
+        ])
+        db.session.commit()
+
+        expected = ["OLDP-000007", "SC01-000285", "SC01-000286"]
+        rows = {r["death_id"]: r for r in self.client.get("/api/v1/intake/cases?mine=true&state=registered").get_json()["cases"]}
+        self.assertEqual(rows[renumbered["death_id"]]["old_ids"], expected)
+        self.assertEqual(rows[plain["death_id"]]["old_ids"], [])
+        detail = self.client.get(f"/api/v1/intake/cases/{renumbered['death_id']}").get_json()["case"]
+        self.assertEqual(detail["old_ids"], expected)
 
     def test_list_row_updated_at_moves_when_the_case_detail_changes(self):
         # The app skips a case's detail download while this stamp is unchanged.

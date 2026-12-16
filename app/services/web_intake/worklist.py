@@ -377,10 +377,13 @@ def worklist_page(user: VaUsers, args, *, project_id: str | None = None,
                  and (pii.sees(d.project_id) or d.registered_by == user.user_id)]
     fixes = register_pii_accessor.open_register_pii(shows_fix, only=("latitude", "longitude"))
     seqs = case_number_service.interview_seqs(d.va_sid for d in deaths)
+    old_ids = case_number_service.old_ids_by_death(deaths)
     rows = []
     for row in result["cases"]:
         serialized = serialize_worklist_row(user, *row, register=names[row[0].death_id],
                                             interview_seq=seqs.get(row[0].va_sid))
+        # Additive: old ids, so the phone's search finds a renumbered case.
+        serialized["old_ids"] = old_ids[row[0].death_id]
         serialized["identifiers"] = identifiers[row[0].death_id]
         serialized["can_edit_identifiers"] = editable[row[0].death_id]
         if row[0].project_id in org_projects and (pii.sees(row[0].project_id) or serialized["registered_by_me"]):

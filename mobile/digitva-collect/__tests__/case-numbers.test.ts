@@ -138,6 +138,20 @@ describe("Interviews list rows", () => {
     expect(filterInterviews(items, "all", "xmp001 125").map((item) => item.title)).toEqual(["XMP001-000125/2"]);
   });
 
+  test("the search finds a renumbered case by its old id in any spelling, and a draft of it too", () => {
+    const case_ = { death_id: "d1", project_id: "P1", unique_id: "XMP001-000123", state: "registered", deceased_name: "Asha", updated_at: "", old_ids: ["SC01-000285"] } as never;
+    const items = buildInterviewItems(sources({
+      onlineCases: [case_, { ...(case_ as object), death_id: "d2", unique_id: "XMP001-000124", old_ids: undefined } as never],
+      drafts: [localDraft({ death_id: "d2", unique_id: "XMP001-000124" })],
+    }));
+    for (const query of ["SC01-000285", "sc01-000285", "SC01 285", "000285"]) {
+      expect(filterInterviews(items, "all", query).map((item) => item.deathId)).toEqual(["d1"]);
+    }
+    expect(filterInterviews(items, "all", "SC01-000999")).toEqual([]);
+    const withDraft = buildInterviewItems(sources({ onlineCases: [case_], drafts: [localDraft({ death_id: "d1", unique_id: "XMP001-000123" })] }));
+    expect(filterInterviews(withDraft, "drafts", "sc01 285")).toHaveLength(1);
+  });
+
   test("a draft waiting on a registration made here shows that registration's alias", () => {
     const items = buildInterviewItems(sources({
       drafts: [localDraft({ client_death_id: "bbbbbbbb-0000-4000-8000-000000000001" })], registrations: [registration(4)], deviceCode: "K4821",

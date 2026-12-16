@@ -96,7 +96,7 @@ interface FlatCase {
   other_complete_interview?: boolean; code_now?: boolean; my_draft_id: string | null;
   /** The register stored only the year (1 July placeholder): show just the year. Absent from older servers. */
   diedYearOnly?: boolean; hasPhone?: boolean; phone?: string;
-  phone_alias?: string | null; interview_seq?: number | null;
+  phone_alias?: string | null; interview_seq?: number | null; old_ids?: string[];
 }
 
 /** A case or submitted interview's shown number: `XMP001-000123`, `/n` from the second interview, `[alias]` after. */
@@ -245,7 +245,7 @@ export function buildInterviewItems(src: InterviewSources): InterviewItem[] {
       retryDemo: draft.upload_issue === "demo_limit" || draft.upload_issue === "case_conflict" ? draft : undefined,
       retryLabel: draft.upload_issue === "case_conflict" ? t("retryHeld") : undefined,
       deletable: !ready && !draft.server_draft_id && !draft.base_updated_at && draft.upload_issue == null && !src.refusals?.get(draft.id) ? draft : undefined,
-      search: [known?.name, draft.deceased_name, draft.unique_id, known?.unique_id, known?.phone_alias, pending, known?.unit_name, known?.village],
+      search: [known?.name, draft.deceased_name, draft.unique_id, known?.unique_id, known?.phone_alias, pending, known?.unit_name, known?.village, ...(known?.old_ids ?? [])],
       updatedAt: draft.updated_at,
     });
   }
@@ -295,7 +295,7 @@ export function buildInterviewItems(src: InterviewSources): InterviewItem[] {
       // Only a finished case has a key time: the server's last change is when it was accepted.
       timeText: terminal ? whenText("interviewSubmittedAt", row.updated_at) : undefined,
       lines: caseLines(row, src.sync),
-      search: [row.name, row.unique_id, label, row.unit_name, row.village], updatedAt: row.updated_at,
+      search: [row.name, row.unique_id, label, row.unit_name, row.village, ...(row.old_ids ?? [])], updatedAt: row.updated_at,
     });
   }
   const casedDeaths = new Set(cases.keys());

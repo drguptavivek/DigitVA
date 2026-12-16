@@ -67,6 +67,7 @@ def _case_body(death, unit_name, my_draft_id, other_draft_started_at=None, my_su
         other_complete_interview, ready_for_coding, other_draft_started_by,
         interview_seq=case_number_service.interview_seqs([death.va_sid]).get(death.va_sid),
     )
+    body["old_ids"] = case_number_service.old_ids_by_death([death])[death.death_id]
     # Registration numbers: values for a viewer who may see them, else a badge.
     body["identifiers"] = identifiers_svc.identifier_payloads(current_user, [death])[death.death_id]
     body["can_edit_identifiers"] = intake_svc.can_edit_identifiers(current_user, [death])[death.death_id]

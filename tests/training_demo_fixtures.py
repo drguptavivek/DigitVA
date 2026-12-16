@@ -6,6 +6,7 @@ import os
 import tempfile
 import uuid
 from datetime import datetime
+from pathlib import Path
 from unittest import mock
 
 import sqlalchemy as sa
@@ -88,6 +89,10 @@ class TrainingDemoTestBase(BaseTestCase):
             cls.app.config, DIGITVA_TRAINING_PROJECT_ID="TRN01", APP_DATA=cls._tmp.name
         )
         cls._config.start()
+        # The shipped corpus lists real staging cases; tests see an empty
+        # corpus dir unless they supply one (``fixture_corpus``).
+        cls._corpus_dir = mock.patch.object(svc, "CORPUS_DIR", Path(cls._tmp.name, "corpus"))
+        cls._corpus_dir.start()
         cls.admin = cls.base_admin_user
         cls._build_source()
         svc.setup_training_project()
@@ -96,6 +101,7 @@ class TrainingDemoTestBase(BaseTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls._corpus_dir.stop()
         cls._config.stop()
         cls._split.stop()
         cls._tmp.cleanup()

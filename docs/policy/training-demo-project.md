@@ -3,7 +3,7 @@ title: Training and Demo Project (TRN01)
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-23
+last_updated: 2026-12-16
 ---
 
 # Training and demo project (TRN01)
@@ -78,7 +78,9 @@ Creating a session builds, in one transaction:
 - a fresh copy, for each slot, of 10 cases taken from the real, consented ODK form
   `UNSW01NC0101` (project UNSW01, site NC01): the owner's frozen list of 200
   consented cases chosen at random on 2026-10-22,
-  `app/services/training_corpus/UNSW01NC0101.txt` (one `va_sid` per line). A listed case must still have an active payload
+  `app/services/training_corpus/UNSW01NC0101.txt` (one `va_sid` per line). Both case lists are real staging data,
+  so they are kept out of git and copied to each server's checkout by hand (owner, 2026-12-16;
+  listed in `.git/info/exclude` there). A listed case must still have an active payload
   version and valid consent, or the session is refused. A form without a list
   takes the first 200 eligible cases by `va_sid`. Each session first shuffles
   the source list in its own order, seeded by the session id (reproducible),

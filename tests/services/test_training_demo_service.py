@@ -6,6 +6,7 @@ ODK form.
 
 import hashlib
 import os
+from pathlib import Path
 from unittest import mock
 
 import sqlalchemy as sa
@@ -537,10 +538,26 @@ class CorpusListTests(TrainingDemoTestBase):
                     svc._load_source_rows(SRC_FORM)
 
     def test_real_corpus_list_has_200_distinct_ids(self):
-        sids = svc._corpus_sids("UNSW01NC0101")
+        if not (Path(svc.__file__).parent / "training_corpus" / "UNSW01NC0101.txt").exists():
+            # The list is real staging cases and is placed on servers outside git.
+            self.skipTest("UNSW01NC0101.txt is not in this checkout")
+        with mock.patch.object(svc, "CORPUS_DIR", Path(svc.__file__).parent / "training_corpus"):
+            sids = svc._corpus_sids("UNSW01NC0101")
         self.assertIsNotNone(sids)
         self.assertEqual(len(sids), 200)
         self.assertEqual(len(set(sids)), len(sids))
+
+    def test_real_english_corpus_has_200_distinct_cases(self):
+        path = Path(svc.__file__).parent / "training_corpus" / f"{svc.CORPUS_NAME}.txt"
+        if not path.exists():
+            # The list is real staging cases and is placed on servers outside git.
+            self.skipTest(f"{path.name} is not in this checkout")
+        lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+        entries = [tuple(line.split(",")) for line in lines if line and not line.startswith("#")]
+        self.assertEqual(len(entries), svc.CORPUS_SIZE)
+        self.assertEqual(len(set(entries)), len(entries))
+        for form_id, sid in entries:
+            self.assertTrue(sid.startswith("uuid:") and sid.endswith(form_id.lower()), sid)
 
 
 class CoderSlotsTests(TrainingDemoTestBase):

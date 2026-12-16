@@ -672,11 +672,11 @@ class ProjectSetupPanelTests(BaseTestCase):
         worker, phcs = self._two_phc_worker()
         before = self._access_changed_count(self.base_coder_id)
         unit_ids = [phc.org_unit_id for phc in phcs]
-        org.sync_worker_unit_scope_grants(self.ORG_PROJECT, worker, coding_unit_ids=unit_ids,
+        org.sync_worker_unit_scope_grants(self.ORG_PROJECT, worker, coding_unit_changes={"coder": {"add": [str(u) for u in unit_ids], "remove": []}},
                                           actor=self.base_admin_user)
         db.session.commit()
         self.assertEqual(self._access_changed_count(self.base_coder_id), before + 1)
-        org.sync_worker_unit_scope_grants(self.ORG_PROJECT, worker, coding_unit_ids=unit_ids,
+        org.sync_worker_unit_scope_grants(self.ORG_PROJECT, worker, coding_unit_changes={"coder": {"add": [str(u) for u in unit_ids], "remove": []}},
                                           actor=self.base_admin_user)
         db.session.commit()
         self.assertEqual(self._access_changed_count(self.base_coder_id), before + 1)

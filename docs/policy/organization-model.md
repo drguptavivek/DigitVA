@@ -3,7 +3,7 @@ title: Organization Model Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-30
+last_updated: 2026-12-16
 ---
 
 # Organization Model Policy
@@ -1191,18 +1191,43 @@ account. An empty default-role mapping still creates only a roster worker.
   QR and the app download link ([mobile-sign-in.md](mobile-sign-in.md),
   section 6). A worker row's **Resend enrolment email** action sends a fresh
   one.
-- **Per-worker multi-unit coding & supervision grants (`coding_unit_ids`, `supervision_unit_ids`):**
-  when creating or updating a worker linked to a `VaUsers` account whose
-  `level × cadre` allowed roles include coding (`coder`) or interview
-  supervision (`interview_supervisor` / `site_pi`), the payload may optionally pass
-  `coding_unit_ids` (units at the worker's level where the worker's coding
-  roles apply — own unit for within-tree, sibling units for cross-tree, or a
-  custom subset) and `supervision_unit_ids` (units at the worker's level where
-  the worker's supervision roles apply). Each selected unit must belong to the
-  same project and active level as the worker's home unit, and grants are
-  validated through `access_grant_service` and the `level × cadre` allowed
-  roles (`validate_org_unit_grant`). Omitting `coding_unit_ids` or `supervision_unit_ids` preserves existing
-  grants on edit and defaults to the worker's home unit on create.
+- **Per-worker multi-unit coding & supervision grants (`coding_unit_changes`, `supervision_unit_changes`):**
+  the Edit worker panel lists, for a worker linked to a `VaUsers` account, one
+  tick list per role: `coder`, `reviewer`, `coding_tester` and
+  `interview_supervisor`, over the units at the worker's level in the same
+  project. Grants are validated through `access_grant_service` and the
+  `level × cadre` allowed roles (`validate_org_unit_grant`) and written
+  through `authz.can_grant`. Owner rule 2026-12-16 (digitva-v84xl): an
+  existing unit grant is dropped only when its tick is removed on screen.
+  - **The panel sends changes only**, never the full list: per role
+    `{"add": [unit ids], "remove": [unit ids]}` (`coding_unit_changes` maps
+    each coding role to one; `supervision_unit_changes` is one such object),
+    relative to what the panel loaded. A grant someone else added after the
+    panel loaded therefore survives the save.
+  - An added unit creates that role's grant (the worker's cadre) only if none
+    is active there. Nothing is pre-ticked for a role the worker does not
+    hold, and no role is added because another is ticked.
+  - A removed unit revokes only that role's active grant at that unit, with
+    the `can_grant` check; with no active grant it is a no-op.
+  - Units in neither list are never touched; an empty or absent change set
+    writes nothing; a unit in both lists of one role is refused (400).
+  - Cadreless grants (mentoring-institute grants) are not listed in the unit
+    lists, not re-cadred and not revoked here, even on a same-level unit; they
+    are managed in Mentoring institutes and the users grid. They still count
+    in the row's role badges. An add over an existing inactive cadreless grant
+    is refused (400, "A grant without a cadre exists here; manage it in
+    Mentoring institutes or the users grid.", after the `can_grant` check) and the row is not reactivated or re-cadred.
+  - A malformed payload (changes not an object, `add` or `remove` not lists) is
+    refused with 400. A body still carrying the old `coding_unit_ids` or
+    `supervision_unit_ids` is refused with 400 "This page is out of date;
+    reload it.". Unit changes and a relink of the account (`user`) in one save
+    are refused ("Change the linked account and the placement or unit ticks in
+    separate saves."). A project-scope data manager may not send unit changes (403).
+  - On create, an empty change is not sent, so the account's default grants
+    stand.
+  The old `coding_unit_ids` and `supervision_unit_ids` payload keys are gone;
+  the worker row still returns `coding_unit_ids_by_role` and
+  `supervision_unit_ids` as the loaded state.
 
 ## Project-scoped mentoring institutes and bulk VA mortality presets
 

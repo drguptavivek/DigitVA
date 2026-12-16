@@ -1438,8 +1438,8 @@ class AdminOrganizationApiTests(BaseTestCase):
                 "phone": "9123456780",
                 "phone_confirm": "9123456780",
                 "language_codes": "en",
-                "coding_unit_ids": [str(phc1.org_unit_id), str(phc2.org_unit_id)],
-                "supervision_unit_ids": [str(phc1.org_unit_id), str(phc2.org_unit_id)],
+                "coding_unit_changes": {"coder": {"add": [str(phc1.org_unit_id), str(phc2.org_unit_id)], "remove": []}},
+                "supervision_unit_changes": {"add": [str(phc1.org_unit_id), str(phc2.org_unit_id)], "remove": []},
             },
             headers=headers,
         )
@@ -1451,7 +1451,7 @@ class AdminOrganizationApiTests(BaseTestCase):
         worker_id = worker_payload["worker_id"]
         user_id = worker_payload["user_id"]
 
-        # Add an independent site_pi grant on PHC2 and ensure narrowing supervision_unit_ids preserves it.
+        # Add an independent site_pi grant on PHC2 and ensure narrowing supervision units preserves it.
         site_pi_grant = VaUserAccessGrants(
             user_id=user_id,
             role=VaAccessRoles.site_pi,
@@ -1465,8 +1465,8 @@ class AdminOrganizationApiTests(BaseTestCase):
         patched = self.client.patch(
             self._url(f"/workers/{worker_id}"),
             json={
-                "coding_unit_ids": [str(phc2.org_unit_id)],
-                "supervision_unit_ids": [str(phc1.org_unit_id)],
+                "coding_unit_changes": {"coder": {"add": [], "remove": [str(phc1.org_unit_id)]}},
+                "supervision_unit_changes": {"add": [], "remove": [str(phc2.org_unit_id)]},
             },
             headers=headers,
         )

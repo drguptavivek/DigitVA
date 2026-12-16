@@ -3,7 +3,7 @@ title: Health-System Organization Model — Implementation Report
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-30
+last_updated: 2026-12-16
 ---
 
 # Health-System Organization Model — Implementation Report
@@ -137,7 +137,13 @@ validation and onboarding services. Permission flags alone do not create a
 role; empty defaults keep a roster-only worker. Administrators may create a
 new account using an email or valid mobile number and active languages;
 project PIs may link existing active accounts only. Existing profiles and
-passwords are preserved. Editing a worker does not automatically change grants.
+passwords are preserved. Editing a worker does not automatically change grants, except through the
+panel's unit tick lists (`sync_worker_unit_scope_grants`, `app/services/org_workers.py`):
+one list per role (coder, reviewer, coding_tester, interview_supervisor); the
+panel sends only the units added and removed since it loaded, an add creates
+that role's grant, a remove revokes it, a unit in neither list is not touched,
+and cadreless mentoring-institute grants are not
+listed or touched (digitva-v84xl; `docs/policy/organization-model.md`).
 
 New email accounts get a verification invitation queued after commit, with
 delivery configuration and queue failures reported to the operator. The holder

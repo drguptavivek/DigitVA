@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable
 
 import sqlalchemy as sa
 
@@ -43,6 +42,7 @@ def serialize_worker(
     user_email: str | None,
     coding_unit_ids: list[str] | None = None,
     coding_unit_codes: list[str] | None = None,
+    coding_unit_ids_by_role: dict[str, list[str]] | None = None,
     supervision_unit_ids: list[str] | None = None,
     supervision_unit_codes: list[str] | None = None,
     active_roles: list[str] | None = None,
@@ -64,6 +64,9 @@ def serialize_worker(
         "is_active": worker.is_active,
         "coding_unit_ids": list(coding_unit_ids or []),
         "coding_unit_codes": list(coding_unit_codes or []),
+        "coding_unit_ids_by_role": {
+            r.value: list((coding_unit_ids_by_role or {}).get(r.value, [])) for r in _CODING_ROLE_ORDER
+        },
         "supervision_unit_ids": list(supervision_unit_ids or []),
         "supervision_unit_codes": list(supervision_unit_codes or []),
         "active_roles": list(active_roles or []),
@@ -75,6 +78,9 @@ _WORKER_CODING_ROLES = frozenset({
     VaAccessRoles.reviewer,
     VaAccessRoles.coding_tester,
 })
+
+
+_CODING_ROLE_ORDER = (VaAccessRoles.coder, VaAccessRoles.reviewer, VaAccessRoles.coding_tester)
 
 
 _WORKER_SUPERVISION_ROLES = frozenset({
@@ -96,7 +102,7 @@ def list_workers(project_id: str, *, include_inactive: bool = False, org_unit_id
         stmt = stmt.where(MasOrgUnitWorker.is_active.is_(True))
     rows = db.session.execute(stmt.order_by(MasOrgUnit.path, MasOrgUnitWorker.worker_code)).all()
     user_ids = {worker.user_id for worker, _, _, _ in rows if worker.user_id is not None}
-    grants_by_user: dict[uuid.UUID, list[tuple[VaAccessRoles, uuid.UUID, str, uuid.UUID]]] = {}
+    grants_by_user: dict[uuid.UUID, list[tuple[VaAccessRoles, uuid.UUID, str, uuid.UUID, uuid.UUID | None]]] = {}
     if user_ids:
         grant_rows = db.session.execute(
             sa.select(
@@ -105,6 +111,7 @@ def list_workers(project_id: str, *, include_inactive: bool = False, org_unit_id
                 MasOrgUnit.org_unit_id,
                 MasOrgUnit.unit_code,
                 MasOrgUnit.org_level_id,
+                VaUserAccessGrants.cadre_id,
             )
             .join(MasOrgUnit, MasOrgUnit.org_unit_id == VaUserAccessGrants.org_unit_id)
             .where(
@@ -116,24 +123,29 @@ def list_workers(project_id: str, *, include_inactive: bool = False, org_unit_id
             )
             .order_by(MasOrgUnit.path)
         ).all()
-        for uid, role, u_id, u_code, u_level_id in grant_rows:
-            grants_by_user.setdefault(uid, []).append((role, u_id, u_code, u_level_id))
+        for uid, role, u_id, u_code, u_level_id, g_cadre_id in grant_rows:
+            grants_by_user.setdefault(uid, []).append((role, u_id, u_code, u_level_id, g_cadre_id))
 
     result = []
     for worker, unit, cadre, email in rows:
         coding_ids: list[str] = []
         coding_codes: list[str] = []
+        by_role: dict[str, list[str]] = {}
         sup_ids: list[str] = []
         sup_codes: list[str] = []
         roles_set: set[str] = set()
         if worker.user_id and worker.user_id in grants_by_user:
-            for role, u_id, u_code, u_level_id in grants_by_user[worker.user_id]:
+            for role, u_id, u_code, u_level_id, g_cadre_id in grants_by_user[worker.user_id]:
                 roles_set.add(role.value if hasattr(role, "value") else str(role))
                 u_id_str = str(u_id)
-                if u_level_id == unit.org_level_id:
-                    if role in _WORKER_CODING_ROLES and u_id_str not in coding_ids:
-                        coding_ids.append(u_id_str)
-                        coding_codes.append(u_code)
+                # Cadreless grants are mentoring-institute grants: they count as
+                # roles but are not this panel's to list, change or drop.
+                if u_level_id == unit.org_level_id and g_cadre_id is not None:
+                    if role in _WORKER_CODING_ROLES:
+                        by_role.setdefault(role.value, []).append(u_id_str)
+                        if u_id_str not in coding_ids:
+                            coding_ids.append(u_id_str)
+                            coding_codes.append(u_code)
                     if role in _WORKER_SUPERVISION_ROLES and u_id_str not in sup_ids:
                         sup_ids.append(u_id_str)
                         sup_codes.append(u_code)
@@ -145,6 +157,7 @@ def list_workers(project_id: str, *, include_inactive: bool = False, org_unit_id
                 user_email=email,
                 coding_unit_ids=coding_ids,
                 coding_unit_codes=coding_codes,
+                coding_unit_ids_by_role=by_role,
                 supervision_unit_ids=sup_ids,
                 supervision_unit_codes=sup_codes,
                 active_roles=sorted(roles_set),
@@ -443,32 +456,62 @@ def worker_data_collector_user(project_id: str, worker_id: object) -> VaUsers:
     return user
 
 
+def _unit_change(raw: object, *, what: str) -> tuple[list[uuid.UUID], list[uuid.UUID]]:
+    if raw is None:
+        return [], []
+    if not isinstance(raw, dict) or set(raw) - {"add", "remove"}:
+        raise OrganizationError(f"{what} changes must be an object with add and remove lists.")
+    if not all(isinstance(raw.get(k) or [], list) for k in ("add", "remove")):
+        raise OrganizationError(f"{what} changes must be an object with add and remove lists.")
+    add = [_uuid(x, what="Unit id") for x in raw.get("add") or []]
+    remove = [_uuid(x, what="Unit id") for x in raw.get("remove") or []]
+    if set(add) & set(remove):
+        raise OrganizationError(f"{what}: a unit cannot be both added and removed.")
+    return add, remove
+
+
 def sync_worker_unit_scope_grants(
     project_id: str,
     worker: MasOrgUnitWorker,
     *,
-    coding_unit_ids: Iterable[object] | None = None,
-    supervision_unit_ids: Iterable[object] | None = None,
+    coding_unit_changes: dict[str, object] | None = None,
+    supervision_unit_changes: object | None = None,
     actor: VaUsers,
 ) -> list[tuple[dict, str]]:
-    """Sync a worker's multi-unit coding and/or supervision grants at their level.
+    """Apply the changes the worker panel made to its unit tick lists.
 
-    Allows configuring within-tree (own unit), cross-tree (other units at the
-    same level), all units at the level, or a custom selection of units at the
-    worker's level (e.g. 2 PHCs for one MO and 10 PHCs for another).
-    Omitting ``coding_unit_ids`` or ``supervision_unit_ids`` leaves that bucket
-    unchanged.
+    ``coding_unit_changes`` maps coder, reviewer or coding_tester to
+    ``{"add": [unit ids], "remove": [unit ids]}``; ``supervision_unit_changes``
+    is the same for interview_supervisor. The panel sends only what the user
+    ticked or unticked since it loaded, never the full list, so a grant added
+    meanwhile is not dropped. An added unit gets a grant (the worker's cadre)
+    only if none is active there; a removed unit has that role's grant revoked
+    only if it is active and has a cadre; units in neither list, and
+    cadreless mentoring-institute grants, are never touched. Creates, revives
+    and revokes go through ``authz.can_grant``. No changes write nothing.
     """
     from app.services.org_grant_service import validate_org_unit_grant
 
-    if coding_unit_ids is None and supervision_unit_ids is None:
+    if coding_unit_changes is not None and not isinstance(coding_unit_changes, dict):
+        raise OrganizationError("Coding unit changes must be an object keyed by role.")
+    wanted: dict[VaAccessRoles, tuple[list[uuid.UUID], list[uuid.UUID]]] = {}
+    for key, raw in (coding_unit_changes or {}).items():
+        try:
+            role = VaAccessRoles(key)
+        except ValueError:
+            role = None
+        if role not in _WORKER_CODING_ROLES:
+            raise OrganizationError(f"{key!r} is not a coding role.")
+        wanted[role] = _unit_change(raw, what=key)
+    if supervision_unit_changes is not None:
+        wanted[VaAccessRoles.interview_supervisor] = _unit_change(supervision_unit_changes, what="Supervision")
+    wanted = {r: ch for r, ch in wanted.items() if ch[0] or ch[1]}
+    if not wanted:
         return []
     if worker.user_id is None:
-        if (coding_unit_ids and list(coding_unit_ids)) or (supervision_unit_ids and list(supervision_unit_ids)):
-            raise OrganizationError(
-                "Link this worker to a DigitVA account (email or mobile) before assigning coding or supervision units."
-            )
-        return []
+        raise OrganizationError(
+            "Link this worker to a DigitVA account (email or mobile) before assigning coding or supervision units."
+        )
 
     unit = _get_unit(project_id, worker.org_unit_id)
     cadre = _get_cadre(project_id, worker.cadre_id)
@@ -478,138 +521,93 @@ def sync_worker_unit_scope_grants(
             f"Cadre {cadre.cadre_code!r} is not active at level {unit.level.level_code!r}."
         )
 
-    level_units = {
-        u.org_unit_id: u
-        for u in db.session.scalars(
-            sa.select(MasOrgUnit).where(
-                MasOrgUnit.project_id == project_id,
-                MasOrgUnit.org_level_id == unit.org_level_id,
-                MasOrgUnit.is_active.is_(True),
+    level_units = set(db.session.scalars(
+        sa.select(MasOrgUnit.org_unit_id).where(
+            MasOrgUnit.project_id == project_id,
+            MasOrgUnit.org_level_id == unit.org_level_id,
+            MasOrgUnit.is_active.is_(True),
+        )
+    ).all())
+    for add, remove in wanted.values():
+        if not set(add) | set(remove) <= level_units:
+            raise OrganizationError(
+                "Selected coding or supervision units must be active units at the worker's level in this project."
             )
-        ).all()
-    }
+    touched = {uid for add, remove in wanted.values() for uid in (*add, *remove)}
     existing_grants = {
         (g.role, g.org_unit_id): g
         for g in db.session.scalars(
             sa.select(VaUserAccessGrants).where(
                 VaUserAccessGrants.user_id == worker.user_id,
                 VaUserAccessGrants.scope_type == VaAccessScopeTypes.org_unit,
-                VaUserAccessGrants.org_unit_id.in_(list(level_units.keys())),
+                VaUserAccessGrants.role.in_(list(wanted)),
+                VaUserAccessGrants.org_unit_id.in_(list(touched)),
             )
         ).all()
     }
     actor_grants = authz.resolve_grants(actor)
     changed: list[tuple[dict, str]] = []
 
-    def _sync_bucket(
-        raw_ids: Iterable[object] | None,
-        bucket_roles: frozenset[VaAccessRoles],
-        fallback_role: VaAccessRoles,
-    ) -> None:
-        if raw_ids is None:
-            return
-        target_ids: list[uuid.UUID] = []
-        for raw in raw_ids:
-            uid = _uuid(raw, what="Unit id")
-            if uid not in level_units:
+    def _record(g: VaUserAccessGrants, action: str) -> None:
+        changed.append((
+            {
+                "user_id": worker.user_id,
+                "grant_id": g.grant_id,
+                "role": g.role.value,
+                "scope_type": VaAccessScopeTypes.org_unit.value,
+                "org_unit_id": g.org_unit_id,
+                "cadre_id": g.cadre_id,
+            },
+            action,
+        ))
+
+    def _check(role: VaAccessRoles, uid: uuid.UUID, *, validate: bool) -> None:
+        if validate:
+            validate_org_unit_grant(
+                role=role, org_unit_id=uid, cadre_id=cadre.cadre_id, user_id=worker.user_id,
+            )
+        if not authz.can_grant(
+            actor,
+            authz.GrantTarget(
+                role=role, scope_type=VaAccessScopeTypes.org_unit, project_id=None, org_unit_id=uid,
+            ),
+            grantee_id=worker.user_id,
+            _grants=actor_grants,
+        ):
+            raise OrganizationError("You are not permitted to grant this role on the selected unit.")
+
+    for role, (add, remove) in wanted.items():
+        for uid in dict.fromkeys(add):
+            g = existing_grants.get((role, uid))
+            if g is not None and g.grant_status == VaStatuses.active:
+                continue  # held already (worker's or a mentor's): not this save's to touch
+            if g is not None and g.cadre_id is None:
+                _check(role, uid, validate=False)  # permission first, then the refusal
                 raise OrganizationError(
-                    "Selected coding or supervision units must be active units at the worker's level in this project."
+                    "A grant without a cadre exists here; manage it in Mentoring institutes or the users grid."
                 )
-            if uid not in target_ids:
-                target_ids.append(uid)
-
-        active_bucket_roles = {
-            r for (r, _), g in existing_grants.items()
-            if r in bucket_roles and g.grant_status == VaStatuses.active
-        }
-        default_bucket_roles = {
-            VaAccessRoles(r) for r in (permission.default_roles or ())
-            if r in {br.value for br in bucket_roles}
-        }
-        roles_to_sync = sorted(
-            active_bucket_roles or default_bucket_roles or ({fallback_role} if target_ids else set()),
-            key=lambda r: r.value,
-        )
-
-        for role in roles_to_sync:
-            for uid in target_ids:
-                validate_org_unit_grant(
-                    role=role,
-                    org_unit_id=uid,
-                    cadre_id=cadre.cadre_id,
-                    user_id=worker.user_id,
+            _check(role, uid, validate=True)
+            if g is None:
+                g = VaUserAccessGrants(
+                    user_id=worker.user_id, role=role, scope_type=VaAccessScopeTypes.org_unit,
+                    project_id=None, org_unit_id=uid, cadre_id=cadre.cadre_id,
+                    grant_status=VaStatuses.active, created_by_user_id=actor.user_id,
                 )
-                if not authz.can_grant(
-                    actor,
-                    authz.GrantTarget(
-                        role=role,
-                        scope_type=VaAccessScopeTypes.org_unit,
-                        project_id=None,
-                        org_unit_id=uid,
-                    ),
-                    grantee_id=worker.user_id,
-                    _grants=actor_grants,
-                ):
-                    raise OrganizationError("You are not permitted to grant this role on the selected unit.")
-                g = existing_grants.get((role, uid))
-                if g is None:
-                    g = VaUserAccessGrants(
-                        user_id=worker.user_id,
-                        role=role,
-                        scope_type=VaAccessScopeTypes.org_unit,
-                        project_id=None,
-                        org_unit_id=uid,
-                        cadre_id=cadre.cadre_id,
-                        grant_status=VaStatuses.active,
-                        created_by_user_id=actor.user_id,
-                    )
-                    db.session.add(g)
-                    db.session.flush()
-                    existing_grants[(role, uid)] = g
-                    changed.append((
-                        {
-                            "user_id": worker.user_id,
-                            "grant_id": g.grant_id,
-                            "role": role.value,
-                            "scope_type": VaAccessScopeTypes.org_unit.value,
-                            "org_unit_id": uid,
-                            "cadre_id": cadre.cadre_id,
-                        },
-                        "grant_created",
-                    ))
-                elif g.grant_status != VaStatuses.active or g.cadre_id != cadre.cadre_id:
-                    was_active = g.grant_status == VaStatuses.active
-                    g.grant_status = VaStatuses.active
-                    g.cadre_id = cadre.cadre_id
-                    changed.append((
-                        {
-                            "user_id": worker.user_id,
-                            "grant_id": g.grant_id,
-                            "role": role.value,
-                            "scope_type": VaAccessScopeTypes.org_unit.value,
-                            "org_unit_id": uid,
-                            "cadre_id": cadre.cadre_id,
-                        },
-                        "grant_updated" if was_active else "grant_reactivated",
-                    ))
+                db.session.add(g)
+                db.session.flush()
+                existing_grants[(role, uid)] = g
+                _record(g, "grant_created")
+            else:
+                g.grant_status = VaStatuses.active
+                g.cadre_id = cadre.cadre_id
+                _record(g, "grant_reactivated")
+        for uid in dict.fromkeys(remove):
+            g = existing_grants.get((role, uid))
+            if g is None or g.grant_status != VaStatuses.active or g.cadre_id is None:
+                continue
+            _check(role, uid, validate=False)
+            g.grant_status = VaStatuses.deactive
+            _record(g, "grant_revoked")
 
-        target_set = set(target_ids)
-        for (role, uid), g in list(existing_grants.items()):
-            if role in bucket_roles and uid not in target_set and g.grant_status == VaStatuses.active:
-                g.grant_status = VaStatuses.deactive
-                changed.append((
-                    {
-                        "user_id": worker.user_id,
-                        "grant_id": g.grant_id,
-                        "role": role.value,
-                        "scope_type": VaAccessScopeTypes.org_unit.value,
-                        "org_unit_id": uid,
-                        "cadre_id": g.cadre_id,
-                    },
-                    "grant_revoked",
-                ))
-
-    _sync_bucket(coding_unit_ids, _WORKER_CODING_ROLES, VaAccessRoles.coder)
-    _sync_bucket(supervision_unit_ids, _WORKER_SUPERVISION_ROLES, VaAccessRoles.interview_supervisor)
     db.session.flush()
     return changed

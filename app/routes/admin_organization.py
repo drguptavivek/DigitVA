@@ -693,6 +693,9 @@ def admin_org_workers(project_id):
 # the admin and the PI.
 _DM_PLACE_FIELDS = frozenset({"org_unit_id", "cadre_id", "worker_name", "user"})
 _DM_MOVE_FIELDS = frozenset({"org_unit_id", "cadre_id", "is_active"})
+_UNIT_CHANGE_KEYS = frozenset({"coding_unit_changes", "supervision_unit_changes"})
+_OLD_UNIT_KEYS = frozenset({"coding_unit_ids", "supervision_unit_ids"})
+_STALE_PAGE = "This page is out of date; reload it."
 
 
 def _is_self(user_id):
@@ -752,6 +755,8 @@ def admin_org_create_worker(project_id):
     if err := _guard(project_id, roster=True):
         return err
     p = _payload()
+    if _OLD_UNIT_KEYS & set(p):
+        return _json_error(_STALE_PAGE, 400)
     if _roster_dm(project_id):
         if set(p) - _DM_PLACE_FIELDS:
             return _json_error("You are not permitted to set those worker fields.", 403)
@@ -849,12 +854,12 @@ def admin_org_create_worker(project_id):
                 **{k: p.get(k) for k in _WORKER_FIELDS if k != "user"},
                 user=worker_user,
             )
-        if "coding_unit_ids" in p or "supervision_unit_ids" in p:
+        if "coding_unit_changes" in p or "supervision_unit_changes" in p:
             extra_grants = org.sync_worker_unit_scope_grants(
                 project_id,
                 worker,
-                coding_unit_ids=p.get("coding_unit_ids"),
-                supervision_unit_ids=p.get("supervision_unit_ids"),
+                coding_unit_changes=p.get("coding_unit_changes"),
+                supervision_unit_changes=p.get("supervision_unit_changes"),
                 actor=current_user,
             )
             changed_grants.extend(extra_grants)
@@ -907,6 +912,8 @@ def admin_org_update_worker(project_id, worker_id):
     if err := _guard(project_id, roster=True):
         return err
     p = _payload()
+    if _OLD_UNIT_KEYS & set(p):
+        return _json_error(_STALE_PAGE, 400)
     if _roster_dm(project_id):
         if set(p) - _DM_MOVE_FIELDS:
             return _json_error("You are not permitted to set those worker fields.", 403)
@@ -934,7 +941,7 @@ def admin_org_update_worker(project_id, worker_id):
             org.require_on_project_roster(project_id, [target.user_id], actor=current_user)
         except org.OrganizationError as exc:
             return _json_error(str(exc), 400)
-    if "user" in p and set(p) & _DM_MOVE_FIELDS:
+    if "user" in p and set(p) & (_DM_MOVE_FIELDS | _UNIT_CHANGE_KEYS):
         try:
             current_user_id = org._get_worker(project_id, worker_id).user_id
             new_user = _resolve_worker_user(p["user"], require_active=False) if str(p["user"] or "").strip() else None
@@ -942,7 +949,7 @@ def admin_org_update_worker(project_id, worker_id):
             return _json_error(str(exc), 400)
         if (new_user.user_id if new_user else None) != current_user_id:
             # Unit roles follow the linked person; one edit cannot say whose.
-            return _json_error("Change the linked account and the placement in separate saves.", 400)
+            return _json_error("Change the linked account and the placement or unit ticks in separate saves.", 400)
     allowed = {k: p[k] for k in _WORKER_FIELDS + ("is_active",) if k in p}
     scope_changed = []
     try:
@@ -953,12 +960,12 @@ def admin_org_update_worker(project_id, worker_id):
             project_id, worker, old_unit_id=old_unit_id, old_cadre_id=old_cadre_id,
             was_active=was_active, actor=current_user,
         )
-        if "coding_unit_ids" in p or "supervision_unit_ids" in p:
+        if "coding_unit_changes" in p or "supervision_unit_changes" in p:
             scope_changed = org.sync_worker_unit_scope_grants(
                 project_id,
                 worker,
-                coding_unit_ids=p.get("coding_unit_ids"),
-                supervision_unit_ids=p.get("supervision_unit_ids"),
+                coding_unit_changes=p.get("coding_unit_changes"),
+                supervision_unit_changes=p.get("supervision_unit_changes"),
                 actor=current_user,
             )
         serialized = org.list_workers(project_id, include_inactive=True, org_unit_id=worker.org_unit_id)

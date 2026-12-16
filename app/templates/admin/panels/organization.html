@@ -516,7 +516,8 @@
               <label class="form-label small fw-semibold mb-0"><i class="fa-solid fa-stethoscope me-1 text-primary"></i>Coding Units Scope (Within-Tree vs. Cross-Tree)</label>
               <span class="badge text-bg-primary" id="ow-coding-scope-count">1 unit</span>
             </div>
-            <div class="text-muted small mb-2">Choose which units' VA forms this worker can code (e.g., their own PHC only, other PHCs outside their tree, all PHCs, or a custom subset like 2 or 10 PHCs).</div>
+            <div class="text-muted small mb-2">Each role has its own list; ticking a unit grants that role there and unticking removes it, nothing else changes. Choose which units' VA forms this worker can code (e.g., their own PHC only, other PHCs outside their tree, all PHCs, or a custom subset like 2 or 10 PHCs).</div>
+            <div class="btn-group btn-group-sm w-100 mb-2" role="group" aria-label="Coding role" id="ow-coding-role-group"></div>
             <div class="btn-group btn-group-sm w-100 mb-2" role="group" aria-label="Coding unit scope mode">
               <input type="radio" class="btn-check" name="ow-coding-mode" id="ow-coding-mode-own" value="own" checked>
               <label class="btn btn-outline-primary" for="ow-coding-mode-own">Own unit (within-tree)</label>
@@ -2093,29 +2094,62 @@
     });
   }
 
+  // One tick list per coding role. A grant is created only from a tick and
+  // dropped only when its tick is removed; nothing is pre-ticked for a worker
+  // who does not hold the role (digitva-v84xl).
+  var CODING_ROLES = ['coder', 'reviewer', 'coding_tester'];
+  var _codingTicks = {}, _codingRole = 'coder', _codingShown = [];
+  function saveCodingTicks() {
+    if (!_codingShown.length) return;
+    _codingTicks[_codingRole] = Array.prototype.map.call(
+      document.querySelectorAll('#ow-coding-units-box .ow-coding-unit-cb:checked'), function (cb) { return cb.value; });
+  }
+  function refreshCodingCounts() {
+    saveCodingTicks();
+    document.querySelectorAll('#ow-coding-role-group [data-coding-role]').forEach(function (b) {
+      b.textContent = WORKER_ROLE_LABELS[b.dataset.codingRole] + ' (' + (_codingTicks[b.dataset.codingRole] || []).length + ')';
+    });
+  }
+  // Fires after the checkbox and mode-radio handlers (change bubbles up), so counts follow every tick.
+  $('ow-coding-scope-wrap').addEventListener('change', refreshCodingCounts);
+  function drawCodingRole(homeId) {
+    var grp = $('ow-coding-role-group');
+    grp.innerHTML = _codingShown.map(function (r) {
+      return '<button type="button" class="btn btn-outline-primary' + (r === _codingRole ? ' active' : '') + '" data-coding-role="' + r + '">'
+        + esc(WORKER_ROLE_LABELS[r]) + ' (' + (_codingTicks[r] || []).length + ')</button>';
+    }).join('');
+    grp.querySelectorAll('[data-coding-role]').forEach(function (b) {
+      b.onclick = function () { saveCodingTicks(); _codingRole = b.dataset.codingRole; drawCodingRole(homeId); };
+    });
+    renderScopeUnitCheckboxes('ow-coding-units-box', 'ow-coding-unit-cb', 'ow-coding-mode', 'ow-coding-scope-count', homeId, _codingTicks[_codingRole] || []);
+  }
+
   function updateWorkerScopeSections() {
     var u = unitById(val('ow-unit')), cid = $('ow-cadre').value, w = _editingWorker;
     var lc = u && STATE.level_cadres.filter(function (x) { return x.is_active && x.org_level_id === u.org_level_id && x.cadre_id === cid; })[0];
     var defaultRoles = (lc && lc.default_roles) || [];
     var allowedRoles = (lc && lc.allowed_roles) || [];
-    var canCode = !!(lc && (allowedRoles.indexOf('coder') >= 0 || defaultRoles.indexOf('coder') >= 0))
-      || !!(w && (w.coding_unit_ids || []).length);
+    var held = (w && w.coding_unit_ids_by_role) || {};
+    saveCodingTicks();
+    var shown = CODING_ROLES.filter(function (r) {
+      return allowedRoles.indexOf(r) >= 0 || defaultRoles.indexOf(r) >= 0 || (held[r] || []).length;
+    });
     var canSupervise = !!(lc && (allowedRoles.indexOf('interview_supervisor') >= 0 || defaultRoles.indexOf('interview_supervisor') >= 0))
       || !!(w && (w.supervision_unit_ids || []).length);
 
-    show('ow-coding-scope-wrap', canCode && !!u);
+    show('ow-coding-scope-wrap', !!shown.length && !!u);
     show('ow-supervision-scope-wrap', canSupervise && !!u);
 
-    if (canCode && u) {
-      var initialCodingIds = (w && w.coding_unit_ids && w.coding_unit_ids.length)
-        ? w.coding_unit_ids
-        : [u.org_unit_id];
-      renderScopeUnitCheckboxes('ow-coding-units-box', 'ow-coding-unit-cb', 'ow-coding-mode', 'ow-coding-scope-count', u.org_unit_id, initialCodingIds);
+    if (shown.length && u) {
+      shown.forEach(function (r) { if (!(r in _codingTicks)) _codingTicks[r] = (held[r] || []).slice(); });
+      _codingShown = shown;
+      if (shown.indexOf(_codingRole) < 0) _codingRole = shown[0];
+      drawCodingRole(u.org_unit_id);
+    } else {
+      _codingShown = [];
     }
     if (canSupervise && u) {
-      var initialSupIds = (w && w.supervision_unit_ids && w.supervision_unit_ids.length)
-        ? w.supervision_unit_ids
-        : [u.org_unit_id];
+      var initialSupIds = (w && w.supervision_unit_ids) || [];
       renderScopeUnitCheckboxes('ow-supervision-units-box', 'ow-supervision-unit-cb', 'ow-supervision-mode', 'ow-supervision-scope-count', u.org_unit_id, initialSupIds);
     }
   }
@@ -2293,6 +2327,7 @@
 
   function openWorkerForm(w, unit) {
     _editingWorker = w;
+    _codingTicks = {}; _codingShown = []; _codingRole = 'coder';
     _matchedExistingUser = null;
     _lastLookupQ = null;
     hideUserSuggestions();
@@ -2498,11 +2533,28 @@
       language_codes: selectedWorkerLanguages().join(';'),
       remarks: val('ow-remarks')
     };
+    // Send only what was ticked or unticked since the form loaded, never the full
+    // list, so a grant added elsewhere meanwhile survives (digitva-v84xl).
+    function tickChange(now, loaded) {
+      return {
+        add: now.filter(function (x) { return loaded.indexOf(x) < 0; }),
+        remove: loaded.filter(function (x) { return now.indexOf(x) < 0; })
+      };
+    }
+    function hasChange(c) { return c.add.length || c.remove.length; }
     if (!$('ow-coding-scope-wrap').classList.contains('d-none')) {
-      body.coding_unit_ids = Array.prototype.map.call(document.querySelectorAll('#ow-coding-units-box .ow-coding-unit-cb:checked'), function (cb) { return cb.value; });
+      saveCodingTicks();
+      var codingChanges = {}, heldByRole = (id && _editingWorker && _editingWorker.coding_unit_ids_by_role) || {};
+      _codingShown.forEach(function (r) {
+        var c = tickChange(_codingTicks[r] || [], heldByRole[r] || []);
+        if (hasChange(c)) codingChanges[r] = c;
+      });
+      if (Object.keys(codingChanges).length) body.coding_unit_changes = codingChanges;
     }
     if (!$('ow-supervision-scope-wrap').classList.contains('d-none')) {
-      body.supervision_unit_ids = Array.prototype.map.call(document.querySelectorAll('#ow-supervision-units-box .ow-supervision-unit-cb:checked'), function (cb) { return cb.value; });
+      var supNow = Array.prototype.map.call(document.querySelectorAll('#ow-supervision-units-box .ow-supervision-unit-cb:checked'), function (cb) { return cb.value; });
+      var supChange = tickChange(supNow, (id && _editingWorker && _editingWorker.supervision_unit_ids) || []);
+      if (hasChange(supChange)) body.supervision_unit_changes = supChange;
     }
     var save = $('ow-save-btn');
     save.disabled = true;

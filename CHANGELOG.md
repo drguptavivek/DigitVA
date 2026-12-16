@@ -3,6 +3,10 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-16
+
+- **Coder training help page (`digitva-oz8se`, no migration):** a public help page, Help → Coding Workflow → "Coder Training (Medical Officers)" (`/help/coder-training`), takes a medical officer from account creation by the data manager and sign-in (web password, phone QR or code) through the coding queue, reading a case (sections, colour codes, summary, narrative and audio, documents, notes, NQA, Social Autopsy), the DORIS certificate, ICD-11 search and postcoordination, DORIS and CoDEdit rule reports, Step 1, the VA cause card, the final cause, not-codeable reports, My coded cases and recoding, with 28 screenshots of the dev test project TST001 and an invented case (test-account emails blurred). Files: `app/templates/help/pages/coder-training.html`, `app/static/help/coder-training/`, one line in `app/services/help_registry.py`.
+
 ## 2026-12-15
 
 - Staging deploy of `fc6d343e0073d6620940bca1c47099593f927c33` from `ba7161122` (owner go, `scripts/deploy-staging.sh`): `DEPLOY_STAGING_OK`, verified backup and EBS pre-deploy snapshots of root and `/data`, Celery queues empty before, migration `e3b9d1a7c5f2` (data only), head `e3b9d1a7c5f2`, `/health` 200, 0 error lines in app, worker, beat, jobs and DORIS logs over 10 minutes, all 14 hosted APKs (0.3.25 to 0.3.37, Collect and Collect Plus) match their hashes. HP0001 in `va_research_projects` now reads "Hamirpur Himachal  PRS", the same as `va_project_master`. Server image run 49594033338, `ghcr.io/drguptavivek/digitva-app:fc6d343e0073d6620940bca1c47099593f927c33`, `sha256:a01ba872ab2751ff5dc80ea693094b6b3ea81219ebeb45c1c294ef70f8579c7f`; no new web export or APKs. Rollback: `scripts/deploy-staging.sh ba71611225f616c0d21160357f247fc3215cc060` (the migration needs no reverse). Not checked: signed-in staging pages.

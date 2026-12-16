@@ -29,6 +29,7 @@ HELP_PAGES = [
     # ── Data Collection ──────────────────────────────────────────────
     ("data-collection",       "Data Collection",              "fa-clipboard-question",   "Data Collection",  None),
     # ── Coding Workflow ──────────────────────────────────────────────
+    ("coder-training",        "Coder Training (Medical Officers)", "fa-user-doctor",     "Coding Workflow",  None),
     ("demo-coding",           "Demo / Training Coding",       "fa-graduation-cap",       "Coding Workflow",  None),
     ("coding-tester",         "Coding Tester Workflow",       "fa-vial",                 "Coding Workflow",  None),
     ("coding-workflow",       "Coding Workflow (Step 1 & 2)", "fa-code",                 "Coding Workflow",  None),

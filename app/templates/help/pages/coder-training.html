@@ -1,0 +1,596 @@
+{% raw %}
+<style>
+#ct{--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mute:light-dark(#555,#a9b6bd);--red:light-dark(#e3120b,#ff6b5e);--slate:light-dark(#1f4e5f,#7fc0dc);--panel:light-dark(#e3ecf0,#1b2a32);--rule:light-dark(#c9d5db,#2f434d);--yes:#c62828;--no:#2e7d32;--info:#1f4e5f;color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+#ct *{box-sizing:border-box;min-width:0}
+#ct .ct-title,#ct h2,#ct h3{font-family:"Source Serif 4",Georgia,serif;line-height:1.12;margin:0;color:var(--ink)}
+#ct .ct-title{font-size:clamp(32px,5vw,50px);max-width:17ch;font-weight:700}
+#ct h2{font-size:clamp(25px,3.2vw,33px);margin-bottom:6px;font-weight:700}
+#ct h3{font-size:20px;margin:22px 0 8px;font-weight:700}
+#ct p,#ct li{max-width:72ch}
+#ct a{color:var(--slate)}
+#ct code{overflow-wrap:anywhere;font-size:.92em;background:var(--panel);color:var(--ink);padding:1px 5px;border-radius:3px}
+#ct .ct-head{border-top:8px solid var(--red);padding:26px 0 32px}
+#ct .ct-tab{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:14px;padding:4px 12px;margin-bottom:16px}
+#ct .ct-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px;align-items:start}
+#ct .ct-lede{font-size:18.5px;margin:16px 0}
+#ct .ct-must{background:var(--panel);padding:16px 20px;border-left:4px solid var(--red)}
+#ct .ct-must ul{margin:8px 0 0;padding-left:20px}
+#ct .ct-journey{display:grid;gap:6px;counter-reset:j}
+#ct .ct-journey div{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);padding:9px 12px;font-size:15px}
+#ct .ct-journey div::before{counter-increment:j;content:counter(j);font-weight:700;color:#fff;background:var(--slate);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px}
+#ct .ct-journey div.hot::before{background:var(--red)}
+#ct .ct-journey small{color:var(--mute)}
+#ct .ct-nav{display:flex;gap:4px;padding:10px 0;border-block:1px solid var(--rule);background:var(--bg);white-space:nowrap;overflow-x:auto;z-index:5}
+#ct .ct-nav a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;padding:8px 10px;border-radius:4px}
+#ct .ct-nav a:hover,#ct .ct-nav a:focus-visible{background:var(--panel)}
+@media(min-width:900px){#ct .ct-nav{position:sticky;top:0}}
+#ct section{padding:38px 0;border-bottom:1px solid var(--rule);scroll-margin-top:70px}
+#ct .ct-who{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+#ct .ct-who span{font-size:13px;font-weight:600;padding:2px 9px;border-radius:12px;border:1px solid var(--rule)}
+#ct .ct-who .dm{background:var(--red);color:#fff;border-color:var(--red)}
+#ct .ct-who .dr{background:var(--slate);color:#fff;border-color:var(--slate)}
+#ct .ct-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:28px;align-items:start;margin-top:10px}
+#ct ol,#ct ul{padding-left:22px}#ct li{margin:5px 0}
+#ct b.ui{font-weight:700;background:light-dark(#fff4f3,#2b1d1c);border:1px solid light-dark(#f3c3bf,#5a2d29);padding:0 5px;border-radius:3px}
+#ct .ct-note{background:var(--panel);padding:12px 16px;margin:14px 0;font-size:15.5px}
+#ct .ct-note.warn{border-left:4px solid var(--red)}
+#ct .ct-note.tip{border-left:4px solid var(--slate)}
+#ct table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0;color:var(--ink)}
+#ct th,#ct td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+#ct th{background:var(--panel);font-weight:600}
+#ct .badge{display:inline-block;font-weight:700;font-size:14px;padding:3px 12px;border-radius:4px;color:#fff}
+#ct .b-yes{background:var(--yes)}#ct .b-no{background:var(--no)}#ct .b-info{background:var(--info)}
+#ct figure{margin:0}
+#ct figure img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);background:#fff}
+#ct figure.wide{margin-top:20px}
+#ct figcaption,#ct .ct-cap{font-size:13.5px;color:var(--mute);margin-top:7px}
+#ct .ct-flow{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+#ct .ct-flow div{flex:1 1 170px;background:var(--panel);padding:10px 12px;font-size:14.5px;border-top:4px solid var(--slate)}
+#ct .ct-flow div.r{border-top-color:var(--red)}
+#ct .ct-flow b{display:block;font-size:15px}
+#ct .ct-rules li{font-size:15px}
+#ct details{border:1px solid var(--rule);padding:10px 14px;margin:8px 0}
+#ct details summary{cursor:pointer;font-weight:600}
+#ct .ct-bars div{display:grid;grid-template-columns:110px minmax(0,1fr) 60px;gap:8px;align-items:center;margin:5px 0;font-size:14.5px}
+#ct .ct-bars i{display:block;height:16px;background:var(--slate)}
+#ct .ct-scroll{overflow-x:auto}
+#ct .ct-foot{color:var(--mute);font-size:14px;padding:26px 0 40px}
+#ct :focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:820px){#ct .ct-hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#ct table{font-size:13px}#ct .stack thead{display:none}#ct .stack tr{display:grid;padding-block:10px}#ct .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}#ct .stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+@media print{#ct .ct-nav{display:none}#ct section{break-inside:avoid-page}}
+</style>
+{% endraw %}
+<div id="ct">
+<header class="ct-head">
+ <div class="ct-hero">
+  <div>
+   <span class="ct-tab">DigitVA training · Medical coders</span>
+   <p class="ct-title">From first sign-in to a saved cause of death</p>
+   <p class="ct-lede">This module trains medical officers to code verbal autopsy (VA) cases on DigitVA. It follows one case, <em>Training Case A</em>, from account creation to a saved final cause that can still be recoded. The main path is ICD-11 coding with DORIS in the masked Step&nbsp;1 / Step&nbsp;2 workflow. ICD-10 and unmasked projects are covered in short notes.</p>
+   <div class="ct-must">
+    <strong>Five rules to remember</strong>
+    <ul>
+     <li>You hold <strong>one case at a time</strong>, for <strong>one hour</strong>. If the hour runs out, unfinished first-pass work is lost.</li>
+     <li><strong>You</strong> decide the final underlying cause. DORIS, CoDEdit and SmartVA only advise you.</li>
+     <li>Step 1 is your own opinion. SmartVA stays hidden until Step 1 is saved.</li>
+     <li>If you edit the certificate, <strong>process it again</strong> before you save.</li>
+     <li>You can recode your own case only while its <strong>recode window</strong> is open (24 hours by default).</li>
+    </ul>
+   </div>
+  </div>
+  <div>
+   <div class="ct-journey" aria-label="Coder journey">
+    <div><span>Data manager creates your account and coder grant</span><small>Data manager</small></div>
+    <div><span>Verify email, receive password, sign in (web or app)</span><small>You</small></div>
+    <div><span>Open <b>VA Code</b> and press <b>Code case</b></span><small>1-hour clock starts</small></div>
+    <div><span>Read the case: sections, colours, narrative, documents, audio</span><small>Read</small></div>
+    <div><span>Narrative Quality Assessment (if required)</span><small>Grade</small></div>
+    <div class="hot"><span>Step 1: certificate, ICD-11 search, postcoordination, DORIS + CoDEdit</span><small>Your opinion</small></div>
+    <div class="hot"><span>Step 2: compare with SmartVA, save the final cause</span><small>Authoritative</small></div>
+    <div><span>Check your coded cases, recode within the window</span><small>Follow-up</small></div>
+   </div>
+   <p class="ct-cap">The journey covered by this module. The red steps are where the cause of death is decided. All screenshots come from a test project with an invented case; no real person is shown.</p>
+  </div>
+ </div>
+</header>
+
+<nav class="ct-nav" aria-label="Modules">
+ <a href="#m1">1 Account</a><a href="#m2">2 Web sign-in</a><a href="#m3">3 App sign-in</a><a href="#m4">4 Getting a case</a><a href="#m5">5 Workspace</a><a href="#m6">6 Colours &amp; views</a><a href="#m7">7 Documents &amp; audio</a><a href="#m8">8 Notes</a><a href="#m9">9 NQA</a><a href="#m10">10 Certificate</a><a href="#m11">11 ICD-11 search</a><a href="#m12">12 Postcoordination</a><a href="#m13">13 DORIS &amp; CoDEdit</a><a href="#m14">14 Final cause</a><a href="#m15">15 Not codeable</a><a href="#m16">16 My codings &amp; recode</a><a href="#m17">17 Practice</a><a href="#m18">18 Messages</a><a href="#m19">19 Self-check</a>
+</nav>
+
+<section id="m1">
+<h2>1. Your account is created by a data manager</h2>
+<div class="ct-who"><span class="dm">Data manager</span><span>Web</span></div>
+<p>Doctors do not register themselves. A data manager (or an administrator) creates the account, gives it a <strong>coder</strong> grant, and sets the narration languages the doctor can read. A Project PI or Site PI grant alone does not allow coding.</p>
+<div class="ct-cols">
+<div>
+<h3>Steps for the data manager</h3>
+<ol>
+ <li>Open the Data Management dashboard and press <b class="ui">Manage Users</b>. The <b class="ui">User Management</b> page opens on the <b class="ui">Users</b> tab.</li>
+ <li>First check whether the doctor already has an account: enter their full email or mobile number in <em>Find by full email or mobile</em> and press <b class="ui">Find</b>.</li>
+ <li>Press <b class="ui">New User</b>. Fill in <em>Email</em> and <em>Confirm Email</em>, <em>Name</em>, the optional <em>Job title</em>, and <em>Mobile number</em>. Give an email, a mobile number, or both.</li>
+ <li>Choose <em>Initial Grant Project</em>, <em>Initial Grant Role</em> (coder) and <em>Initial Grant Scope</em>.</li>
+ <li>Under <em>VA Languages</em>, tick the narration languages the doctor can read. Cases are offered only in these languages.</li>
+ <li>Press <b class="ui">Create User</b>.</li>
+</ol>
+<p>To add a grant to an existing account, open the <b class="ui">Access Grants</b> tab, press <b class="ui">Grant Access</b>, fill in the grant and press <b class="ui">Create Grant</b>.</p>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/dm-new-user.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/dm-new-user.webp') }}" alt="The Create User form under Manage Users" loading="lazy" width="1600" height="960"></a><figcaption>Manage Users → New User. You never set a password for the doctor.</figcaption></figure>
+</div>
+<div class="ct-cols">
+<div>
+<h3>What the doctor receives</h3>
+<table class="stack">
+<thead><tr><th>Account has</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td data-l="Account has">Email</td><td data-l="What happens">A verification email arrives. The doctor presses <b class="ui">Verify my email</b>, and DigitVA emails a generated password such as <code>river-mango-lamp-4821</code>. The link expires after 3 days.</td></tr>
+<tr><td data-l="Account has">Mobile only</td><td data-l="What happens">The data manager sees a one-time sign-in code, such as <code>K7PQ-M3XR</code>, and gives it to the doctor privately. It is valid for 6 hours.</td></tr>
+<tr><td data-l="Account has">Phone app</td><td data-l="What happens">Under <b class="ui">More</b> → <b class="ui">Users</b>, the data manager can issue an <b class="ui">Enrolment code</b> or a one-time <b class="ui">Sign-in QR</b> (module 3).</td></tr>
+</tbody></table>
+<div class="ct-note warn">Languages decide which cases a doctor sees. If a coder gets "Your profile does not support coding forms in &lt;language&gt;", the data manager adds that language to the user's <em>Languages</em> and presses <b class="ui">Save Changes</b>.</div>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/dm-users.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/dm-users.webp') }}" alt="The Users screen with grant chips and enrolment buttons" loading="lazy" width="1600" height="960"></a><figcaption>More → Users. Each card lists the person's grants (for example Coder · TST001), with buttons for <em>Activity</em>, <em>Enrolment code</em>, <em>Details</em> and <em>Sign-in QR</em>.</figcaption></figure>
+</div>
+</section>
+
+<section id="m2">
+<h2>2. Signing in on the web</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web browser</span></div>
+<div class="ct-cols">
+<div>
+<ol>
+ <li>On the login page, enter your email or 10-digit mobile number and press <b class="ui">Continue</b>.</li>
+ <li>On the next page, enter your password and press <b class="ui">Login</b>, or press <b class="ui">Use a passkey</b> if you have set one up. If the account shown is not yours, press <em>Not you? Start again</em>.</li>
+ <li>The first time you sign in, and after every password reset, read the terms, tick the agreement and press <b class="ui">Continue</b>.</li>
+ <li>You arrive at the <strong>DigitVA workspace</strong>. The <em>Coding</em> card shows your projects with <em>Ready for me</em>, <em>Completed</em> and <em>Can still recode</em>. <b class="ui">Code next</b> opens your queue.</li>
+</ol>
+<p><strong>If you were given a code</strong>, press <b class="ui">I have a code</b>. <strong>If you forgot your password</strong>, press <b class="ui">Forgot Password?</b> and open the emailed link, which is valid for 1 hour. Every password is generated for you. To get a fresh one, use <b class="ui">Generate a new password</b> in your profile.</p>
+<div class="ct-bars" aria-label="Session time limits">
+ <div><span>Idle sign-out</span><i style="width:12%"></i><span>30 min</span></div>
+ <div><span>Case hold</span><i style="width:25%"></i><span>60 min</span></div>
+ <div><span>Total session</span><i style="width:100%"></i><span>12 h</span></div>
+</div>
+<p class="ct-cap">Two minutes before an idle sign-out, DigitVA asks <em>Still there?</em>. Press <b class="ui">Stay signed in</b> to continue.</p>
+</div>
+<div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/login.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/login.webp') }}" alt="DigitVA login page" loading="lazy" width="1600" height="960"></a><figcaption>Step 1 of sign-in: email or mobile number.</figcaption></figure>
+<figure><a href="{{ url_for('static', filename='help/coder-training/login-password.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/login-password.webp') }}" alt="Password page with passkey option" loading="lazy" width="1600" height="960"></a><figcaption>Step 2: password or passkey.</figcaption></figure>
+</div>
+</div>
+<figure class="wide"><a href="{{ url_for('static', filename='help/coder-training/home.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/home.webp') }}" alt="DigitVA workspace home with Coding card" loading="lazy" width="1600" height="960"></a><figcaption>Home. The Coding card shows how many cases are ready for you, how many you have completed, and how many you can still recode.</figcaption></figure>
+</section>
+
+<section id="m3">
+<h2>3. Signing in on the Android app</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Android (DigitVA Collect)</span></div>
+<p>The phone app lets you code online. When you scan a QR code, show it on a different screen, such as a computer or a second phone; a phone cannot scan its own screen.</p>
+<div class="ct-cols">
+<div>
+<h3>A. With a QR code</h3>
+<ol>
+ <li>Open the app, choose <b class="ui">Scan your enrolment QR</b>, and allow the camera.</li>
+ <li><strong>Enrolment QR:</strong> check the server and project under "Code accepted", tap <b class="ui">Enrol on this server</b>, then sign in with your own email or mobile number and password.</li>
+ <li><strong>Sign-in QR</strong> (one-time, from your data manager): tap <b class="ui">Enrol on this server</b>. You do not type a password.</li>
+ <li>Set a PIN of 6 to 16 digits.</li>
+</ol>
+<div class="ct-note warn">A sign-in QR signs in whoever scans it, so never photograph or forward it. It is valid for 6 hours and works once. It is only offered to accounts without privileged roles. A coder who is also a data manager or reviewer uses the enrolment QR and a password instead.</div>
+</div>
+<div>
+<h3>B. With a user name and password</h3>
+<ol>
+ <li>Choose <b class="ui">Sign in with email or mobile</b>.</li>
+ <li>Enter the <em>Server address</em> your organisation gave you.</li>
+ <li>Choose <em>Email</em> or <em>Mobile</em>, enter your <em>Password</em> and tap <b class="ui">Log in and enroll this device</b>.</li>
+ <li>Set your PIN.</li>
+</ol>
+<h3>Then</h3>
+<ul>
+ <li>To code, open <b class="ui">Online cases</b> on the home screen. To see past work, open <b class="ui">My coded cases</b>.</li>
+ <li><b class="ui">Settings</b> → <b class="ui">Profile and project access</b> shows your coding languages and, for each project, "Coding allowed".</li>
+ <li>A forgotten PIN cannot be recovered. You will need to sign in again.</li>
+</ul>
+<p class="ct-cap">The phone screens are described in text only; no screenshots are included for them.</p>
+</div>
+</div>
+</section>
+
+<section id="m4">
+<h2>4. Getting a case to code</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<div class="ct-cols">
+<div>
+<p>Open <b class="ui">VA Code</b> to reach the <strong>Coding queue</strong>. If you code for several projects, choose one from the <em>Project</em> menu. The top of the queue shows <em>My languages</em> and the number of forms pending coding.</p>
+<table class="stack">
+<thead><tr><th>Tile shows</th><th>Mode</th><th>What you press</th></tr></thead>
+<tbody>
+<tr><td data-l="Tile shows"><em>Random pool</em></td><td data-l="Mode">DigitVA picks a case for you</td><td data-l="What you press"><b class="ui">Start a random case</b></td></tr>
+<tr><td data-l="Tile shows"><em>Ready to pick</em></td><td data-l="Mode">You choose from the list</td><td data-l="What you press">Narrow the list with <b class="ui">Search cases</b> or <b class="ui">Filters</b>, then press <b class="ui">Code case</b> on a card</td></tr>
+</tbody></table>
+<ul>
+ <li>Each card shows the case number, unit, date of death, interview date, age, sex, narration language and interviewer.</li>
+ <li>You hold one real case at a time, plus one training case. While you hold a case, the queue says <em>You have an active coding case</em>. Press <b class="ui">Resume case</b> to continue it, or <b class="ui">Release case</b> to give it up.</li>
+ <li>Taking a case starts a <strong>1-hour</strong> allocation. When it expires, Step 1, NQA and Social Autopsy are discarded and the case goes back to the pool.</li>
+</ul>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/queue.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/queue.webp') }}" alt="Coding queue in pick mode with Code case buttons" loading="lazy" width="1600" height="960"></a><figcaption>Coding queue (pick mode): the tiles, the <em>Available</em> and <em>My coded cases</em> tabs, search and Filters, and the case cards.</figcaption></figure>
+</div>
+<div class="ct-cols">
+<figure><a href="{{ url_for('static', filename='help/coder-training/release.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/release.webp') }}" alt="Release this case dialog" loading="lazy" width="1600" height="960"></a><figcaption>Release this case? Choose <em>Keep my case</em> or <em>Release</em>. Releasing discards an unfinished, saved Step 1.</figcaption></figure>
+<div>
+<h3>Why the queue may be empty</h3>
+<p>A case is offered only when all of these are true:</p>
+<ul>
+ <li>It is ready: its attachments have arrived and SmartVA has been attempted. Until then it shows "This case is still preparing".</li>
+ <li>It is in your area and in a narration language on your profile.</li>
+ <li>It is not held by another coder and is not a confirmed duplicate.</li>
+ <li>The site has coding enabled, today is within its coding dates, and its daily limit has not been reached.</li>
+</ul>
+<p>Press the refresh button first. A coder can take at most 200 allocations per project per day.</p>
+</div>
+</div>
+</section>
+
+<section id="m5">
+<h2>5. The case workspace and moving between screens</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<div class="ct-cols">
+<div>
+<ul>
+ <li>The <strong>header strip</strong> shows the case name, VA form ID, age, sex, place and project/site.</li>
+ <li>The <strong>icon rail</strong> on the left has one icon per section. Press ☰ (<em>Open category names</em>) to see the names. A number beside a name counts its positive responses. The list ends with the SmartVA status.</li>
+ <li><b class="ui">Previous</b> and <b class="ui">Next</b> at the bottom step through the sections in order. Read every section before you code.</li>
+ <li><b class="ui">Case Info &amp; Form Details</b> opens <em>VA Form Details &amp; Hints</em>: the case identity and guidance for coders.</li>
+ <li>The <b class="ui">Notes</b> tab on the right edge opens your private notes (module 8).</li>
+ <li><b class="ui">Back to Dashboard</b> returns you to the queue. You keep the case.</li>
+</ul>
+<p>The sections, in order: Interview Details · Demographic / Risk Factors · Neonatal Period · Injuries · Disease / Co-morbidity · General Symptoms · Respiratory / Cardiac · Abdominal · Neurological · Skin / Mucosal / Others · Neonatal Specific · Maternal · Health Service Utilization · Narration / Documents / COD · (Social Autopsy) · <strong>COD Assessment</strong>. Sections with no answers for this case are left out.</p>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/section-menu.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/section-menu.webp') }}" alt="Section names menu opened from the icon rail" loading="lazy" width="1600" height="960"></a><figcaption>☰ opens the section names. Counts show positive answers, and SmartVA's status is listed at the bottom.</figcaption></figure>
+</div>
+<figure class="wide"><a href="{{ url_for('static', filename='help/coder-training/case-info.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/case-info.webp') }}" alt="Case info and hints side panel" loading="lazy" width="1600" height="960"></a><figcaption>Case Info &amp; Form Details: case identity, VA form details and coding hints.</figcaption></figure>
+</section>
+
+<section id="m6">
+<h2>6. Colour codes, the table view and the summary view</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<div class="ct-cols">
+<div>
+<h3>Answer colours</h3>
+<table class="stack">
+<thead><tr><th>Badge</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td data-l="Badge"><span class="badge b-yes">Yes</span></td><td data-l="Meaning"><strong>Red: a positive finding.</strong> The symptom, risk or event was present. Read these first.</td></tr>
+<tr><td data-l="Badge"><span class="badge b-no">No</span></td><td data-l="Meaning"><strong>Green: reassuring.</strong> The symptom was absent.</td></tr>
+<tr><td data-l="Badge"><span class="badge b-no">Yes</span> / <span class="badge b-yes">No</span></td><td data-l="Meaning"><strong>Flipped questions.</strong> When "No" is the abnormal answer, for example "Baby ever cried" or "Baby ever suckle in a normal way", the colours swap. Red always marks the concerning answer, so read the word as well as the colour.</td></tr>
+<tr><td data-l="Badge"><span class="badge b-info">Text</span></td><td data-l="Meaning"><strong>Dark-blue badge: information only.</strong> Context such as "Respondent lived with the deceased" or "Able to read and/or write". It is neither good nor bad.</td></tr>
+<tr><td data-l="Badge">Plain text</td><td data-l="Meaning">Numbers, dates, durations and free text have no badge.</td></tr>
+</tbody></table>
+<p>In the DORIS certificate, a date of death shown in red means the interview and the death report give different dates.</p>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/answers-colours.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/answers-colours.webp') }}" alt="Respiratory section with a green No and a red Yes" loading="lazy" width="1600" height="960"></a><figcaption>Table view: question (with its WHO field id, such as Id10159) and response. Breathlessness <span class="badge b-yes">Yes</span> is red; Cough <span class="badge b-no">No</span> is green.</figcaption></figure>
+</div>
+<div class="ct-cols">
+<div>
+<h3>Table view</h3>
+<p>Most sections show a two-column <strong>Query / Response</strong> table under sub-headings such as Cough and Breathlessness. Quote the field id (for example <code>Id10159</code>) when you report a problem with a question.</p>
+<h3>Summary view</h3>
+<ul>
+ <li><strong>Symptoms on VA Interview</strong>: a row of chips listing the positive findings, such as <em>Died suddenly · Difficulty breathing · Vomit</em>. It appears under Narration / Documents / COD and again at the top of COD Assessment.</li>
+ <li><strong>Disease / Co-morbidity</strong> opens as a disease-history summary: the chronic conditions the family reported are gathered at the top.</li>
+</ul>
+<div class="ct-note tip">A good order of work: read the narrative for the story, then Disease / Co-morbidity for chronic illness, then the red badges in each symptom section to confirm or rule out your working diagnosis.</div>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/summary-chips.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/summary-chips.webp') }}" alt="Symptoms on VA Interview chips above the narration" loading="lazy" width="1600" height="960"></a><figcaption>The COD Assessment screen opens with the summary chips, then the narration and documents, then your notes, then the certificate.</figcaption></figure>
+</div>
+</section>
+
+<section id="m7">
+<h2>7. Narrative, documents and audio</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<figure class="wide"><a href="{{ url_for('static', filename='help/coder-training/narration-audio.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/narration-audio.webp') }}" alt="Narration section with audio player and narrative text" loading="lazy" width="1600" height="960"></a><figcaption>Narration / Documents / COD: the narration language, an audio player for the recorded narration, and the narrative in the family's words.</figcaption></figure>
+<div class="ct-cols">
+<div>
+<ol>
+ <li><strong>Audio</strong> (<em>Narration audio</em>): press play, using headphones. Playing one recording pauses any other.</li>
+ <li><strong>Documents</strong> (<em>Medical documents</em> and <em>Medical certs</em>): each attachment shows as <em>Attached image</em> with a counter such as 1 / 1. Click the image to open it full screen.</li>
+ <li>The full-screen viewer has buttons for previous and next attachment, rotate left and right, zoom out and in (with the zoom percentage), and ✕ to close.</li>
+</ol>
+<div class="ct-note warn"><strong>Confidential.</strong> In real cases, photos, documents and audio are original consented material and can show real names. Do not copy, photograph or share them.</div>
+<div class="ct-note tip">Documents often hold the strongest evidence. Here, the prescription confirms diabetes and hypertension that the family only described. Use it in your certificate and in NQA question Q5 (Document Review).</div>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/image-viewer.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/image-viewer.webp') }}" alt="Full-screen document viewer with rotate and zoom controls" loading="lazy" width="1600" height="960"></a><figcaption>Full-screen viewer. The document is an invented sample.</figcaption></figure>
+</div>
+</section>
+
+<section id="m8">
+<h2>8. Adding private notes</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<div class="ct-cols">
+<div>
+<p>Press the <b class="ui">Notes</b> tab on the right edge. The <em>Notes / Observations</em> panel opens with a <em>Private note</em> box. Write your reasoning as you read, then press <b class="ui">Save private note</b>. The panel shows the time it was saved.</p>
+<ul>
+ <li>The note is saved against the case and <strong>only you can see it</strong>.</li>
+ <li>It appears again at the top of COD Assessment while you fill in the certificate. It also helps when you recode, or when a reviewer later asks about your choice.</li>
+ <li>Anything that should travel with the cause of death goes in the <b class="ui">COD remark</b> on the coding screen instead.</li>
+</ul>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/notes.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/notes.webp') }}" alt="Notes panel with a saved private note" loading="lazy" width="1600" height="960"></a><figcaption>A saved private note with a working diagnosis.</figcaption></figure>
+</div>
+</section>
+
+<section id="m9">
+<h2>9. Narrative Quality Assessment (NQA) and Social Autopsy</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Only where your project has them switched on</span></div>
+<div class="ct-cols">
+<div>
+<ol>
+ <li>Open <b class="ui">Narration / Documents / COD</b> and scroll to <em>Narrative quality</em>.</li>
+ <li>Answer each question:
+  <ul>
+   <li>Q1. Length of Narrative: &lt; 3, 3–5 or &gt; 5 sentences</li>
+   <li>Q2. Number of Positive Symptoms: &lt; 3, 3–5 or &gt; 5</li>
+   <li>Q3. Presence of Negative Symptoms: Absent or Present</li>
+   <li>Q4. Chronology of Events: cannot or can be established</li>
+   <li>Q5. Document Review: not present/inconclusive, or provides useful data</li>
+   <li>Q6. Comorbidities / Risk Factors: Not present or Present</li>
+  </ul></li>
+ <li>Press <b class="ui">Save narrative quality</b>. You can change your answers and save again.</li>
+ <li>If you cannot read the narrative, or there is none, choose <b class="ui">Cannot grade</b>.</li>
+</ol>
+<div class="ct-bars" aria-label="NQA rating bands">
+ <div><span>Good</span><i style="width:100%;background:var(--no)"></i><span>7–10</span></div>
+ <div><span>Fair</span><i style="width:60%;background:#c98a00"></i><span>5–6</span></div>
+ <div><span>Poor</span><i style="width:45%;background:var(--yes)"></i><span>0–4</span></div>
+</div>
+<div class="ct-note warn">If your project requires NQA, you cannot move on until it is saved. The screen says "Complete the Narrative Quality Assessment before proceeding." Your saved Step 1 is kept.</div>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/nqa.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/nqa.webp') }}" alt="Narrative quality questions Q1 to Q3" loading="lazy" width="1600" height="960"></a><figcaption>Narrative quality questions, with the score shown out of 10.</figcaption></figure>
+</div>
+<div class="ct-cols">
+<figure><a href="{{ url_for('static', filename='help/coder-training/social-autopsy.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/social-autopsy.webp') }}" alt="Social autopsy delay factors" loading="lazy" width="1600" height="960"></a><figcaption>Social Autopsy: the family's answers at the top, followed by your analysis for each delay.</figcaption></figure>
+<div>
+<h3>Social Autopsy</h3>
+<p>If your project has it on, open <b class="ui">Social Autopsy</b>. For each delay, tick every factor you observed, or <em>None</em>:</p>
+<ul>
+ <li>Delay 1: deciding to seek care</li>
+ <li>Delay 2: reaching a health facility</li>
+ <li>Delay 3: receiving adequate care</li>
+</ul>
+<p>Then press <b class="ui">Save social autopsy</b>. Every delay needs an answer, and <em>None</em> cannot be combined with other factors.</p>
+</div>
+</div>
+</section>
+
+<section id="m10">
+<h2>10. The coding screen: Step 1, Step 2 and the DORIS certificate</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>ICD-11 projects</span></div>
+<div class="ct-flow">
+ <div class="r"><b>Step 1 · your opinion</b>Fill in the certificate, press <em>Process current certificate</em>, confirm the underlying cause, then <b class="ui">Save Step 1</b>. SmartVA is hidden.</div>
+ <div class="r"><b>Step 2 · final cause</b>Your Step 1 and the SmartVA result are shown side by side. Choose and confirm the final underlying cause, then press <b class="ui">Save final cause</b>.</div>
+ <div><b>Saved</b>The case moves to <em>My coded cases</em> and its recode window opens.</div>
+</div>
+<p>Open <b class="ui">COD Assessment</b>, the last icon in the rail. Below the summary, narrative, documents and your notes is the <strong>DORIS</strong> certificate.</p>
+<div class="ct-cols">
+<div>
+<ol>
+ <li><strong>Administrative Data</strong>: <em>Sex</em>, <em>Date of death</em> and <em>Estimated age</em> are filled in from the interview where possible. Check them; DORIS uses them.</li>
+ <li><strong>Frame A: Medical data → Part 1</strong>: line <b>A</b> is the <em>Immediate cause</em>, and lines <b>B</b> and <b>C</b> are <em>Due to</em>. Each line gets a condition and an <em>Onset to death</em> interval with its unit (Hours, Days, Years…). Use <b class="ui">+ Add line</b> for more lines, and the arrows or ✕ to reorder or remove them.</li>
+ <li><strong>Part 2</strong>: other significant conditions that contributed to death.</li>
+ <li><strong>Manner of death</strong>: for example Disease, Accident or Assault. Fill in the pregnancy, fetal or infant, surgery and autopsy sections when they apply. A section that does not apply, such as pregnancy for a man, says so.</li>
+ <li><b class="ui">Reset DORIS from interview</b> starts the certificate again. Remarks, notes and SmartVA results are kept.</li>
+</ol>
+<div class="ct-note">The immediate cause is a disease, injury or complication. A mode of dying, such as "cardiac arrest" on its own, is not a cause. Conditions written on the same Part 1 line share one interval.</div>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/certificate.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/certificate.webp') }}" alt="DORIS certificate with administrative data and Part 1 line A" loading="lazy" width="1600" height="960"></a><figcaption>Training Case A: Male, estimated age 58 years. Line A is BA41.Z Acute myocardial infarction, 2 hours. Line B is Type 2 diabetes mellitus (5A11), 8 years. Part 2 is Essential hypertension (BA00.Z), 10 years. The line "Certificate changed. Process it again before saving." appears until you process.</figcaption></figure>
+</div>
+</section>
+
+<section id="m11">
+<h2>11. Searching for ICD-11 codes</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<div class="ct-cols">
+<div>
+<ol>
+ <li>Click a condition box (<em>Search a condition or ICD-11 code</em>). A full-screen search opens with the line's name at the top, such as <em>Immediate cause</em>.</li>
+ <li>Type at least 2 characters. You can type a code (<code>BA41</code>), a title word, or everyday or clinical words. Here, "heart attack" finds <strong>BA41.Z Acute myocardial infarction, unspecified</strong>.</li>
+ <li>Each result has <b class="ui">Use</b> and <b class="ui">Details</b>. The chips under a result give extra information: <b class="ui">+ Build</b> means postcoordination is available (module 12), and a person icon with a letter is an age or sex note.</li>
+ <li><b class="ui">Details</b> opens the WHO entry with its <b class="ui">Hierarchy</b>, where you can move to a more specific child code.</li>
+ <li>Press <b class="ui">Use</b>. The bar at the bottom shows the selected code. Press <b class="ui">OK</b> to put it on the line, or <b class="ui">Clear</b>. For text with no code, use <em>Add uncoded text</em>.</li>
+</ol>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/search-results.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/search-results.webp') }}" alt="ICD-11 search results for heart attack" loading="lazy" width="1600" height="960"></a><figcaption>The search picker: results with Use, Details, + Build and an age chip, and OK / Clear at the bottom.</figcaption></figure>
+</div>
+<div class="ct-cols">
+<figure><a href="{{ url_for('static', filename='help/coder-training/code-details.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/code-details.webp') }}" alt="Details panel for BA41.Z with Hierarchy" loading="lazy" width="1600" height="960"></a><figcaption>Details beside the results, with the Hierarchy button.</figcaption></figure>
+<div>
+<h3>Codes you may not be offered</h3>
+<ul>
+ <li>Codes are filtered by the deceased's <strong>age group</strong> (neonate under 28 days, infant under 1 year, child under 12 years, adult) and <strong>sex</strong>. A sex mismatch is blocked. An age mismatch gives a warning (module 14).</li>
+ <li><strong>Injury deaths</strong> are coded by the <strong>external cause</strong>. Search "head injury" and choose the cause the search offers, such as road traffic or fall.</li>
+ <li><strong>Stillbirth</strong>: use KD3B.1 (intrapartum, fresh) or KD3B.0 (antepartum, macerated). The unspecified codes cannot be selected.</li>
+ <li>When codes match but cannot be used for this case's age and sex, the message under the box says they "are not selectable for" it.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section id="m12">
+<h2>12. Postcoordination</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>ICD-11 only</span></div>
+<div class="ct-cols">
+<div>
+<p>ICD-11 lets you add detail to a <strong>stem code</strong> by attaching extension codes or other stems, for example anatomy, a manifestation, the causing agent or a context. The result is a <em>cluster</em>: <code>/</code> joins stems, and <code>&amp;</code> adds an extension.</p>
+<ol>
+ <li>On a result showing <b class="ui">+ Build</b>, press it. The <em>Build expression</em> panel opens with the stem at the top.</li>
+ <li>Each <strong>axis</strong> lists the values WHO allows. For BA41.Z these are <em>Specific anatomy</em> (such as left main coronary artery), <em>Has manifestation</em> (such as heart failure) and <em>Associated with</em>, plus <em>Other postcoordination?</em>. Use <em>search in axis</em> or <em>More choices</em> to find a value.</li>
+ <li>Finish with <b class="ui">Use complete expression</b>, or with <b class="ui">Use stem without extensions</b> when the extra detail adds nothing.</li>
+ <li>When WHO makes an axis mandatory, the builder opens by itself, and a missing value shows <em>Required axis missing</em>.</li>
+</ol>
+<div class="ct-note tip">For mortality, the <strong>stem</strong> carries the underlying cause. Extensions add detail but do not change which condition is the UCOD. DORIS can also build a cluster itself, as the next module shows.</div>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/postcoord-build.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/postcoord-build.webp') }}" alt="Build expression panel for BA41.Z with anatomy and manifestation axes" loading="lazy" width="1600" height="960"></a><figcaption>Build expression for BA41.Z. The bar at the bottom shows what is being built, with Use complete expression and Use stem without extensions.</figcaption></figure>
+</div>
+</section>
+
+<section id="m13">
+<h2>13. Running DORIS and CoDEdit, and reading the rule sequence</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>ICD-11 only</span></div>
+<p>Press <b class="ui">Process current certificate</b>. The screen shows <em>Processing with DORIS and CoDEdit…</em> while two WHO tools run:</p>
+<div class="ct-flow">
+ <div><b>CoDEdit</b>Checks that the certificate is complete and plausible: missing sex or age, no cause, an interval longer than the age, an injury without an external cause, or an invalid code.</div>
+ <div><b>DORIS: starting point (SP rules)</b>Reads Part 1 from the bottom up and selects the <em>tentative starting point</em> (TSP).</div>
+ <div><b>DORIS: modification (M rules)</b>Applies the WHO special instructions to reach the <em>tentative underlying cause</em> (TUC).</div>
+ <div class="r"><b>Result</b>The computed UCOD, with any manifestation codes attached to it.</div>
+</div>
+<div class="ct-cols">
+<figure><a href="{{ url_for('static', filename='help/coder-training/doris-result.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/doris-result.webp') }}" alt="DORIS and CoDEdit result card" loading="lazy" width="1600" height="960"></a><figcaption>Result for Training Case A. Underlying cause: <strong>5A11 Type 2 diabetes mellitus</strong>, with BA41.Z Acute myocardial infarction attached as a <em>manifestation</em>, giving the cluster <code>5A11/BA41.Z</code>. "Check before you decide" asks for a manual check that the manifestation is valid.</figcaption></figure>
+<div>
+<h3>The sequence DORIS generated</h3>
+<p>Press <b class="ui">Details</b> to see the computed stem and URI and the full rule report, one line per rule. For this case:</p>
+<ul class="ct-rules">
+ <li><b>SP1, SP2</b>: not applicable.</li>
+ <li><b>SP3</b>: 5A11 is the first condition on the lowest used line that causes all the entries above it, so it becomes the <em>tentative starting point</em>.</li>
+ <li><b>SP6–SP8</b>: not applicable.</li>
+ <li><b>M1</b>: no special instruction applies to 5A11.</li>
+ <li><b>M2</b>: not applicable. <b>M3</b>: the TUC is the same as the starting point.</li>
+ <li>BA41.Z is a manifestation of 5A11, so it is added as a postcoordination: 5A11 → <code>5A11/BA41.Z</code>.</li>
+</ul>
+<div class="ct-note tip"><strong>Teaching point.</strong> Under WHO rules, diabetes that leads to myocardial infarction is the underlying cause, not the infarction. If you write the chain in the wrong order, DORIS will give a different answer. Check that Part 1 tells the story correctly.</div>
+</div>
+</div>
+<h3>Common messages</h3>
+<div class="ct-scroll">
+<table class="stack">
+<thead><tr><th>Message</th><th>Do this</th></tr></thead>
+<tbody>
+<tr><td data-l="Message">Enter at least one Part I condition.</td><td data-l="Do this">Fill in line A.</td></tr>
+<tr><td data-l="Message">Interval longer than the age at death (BER-CE-21)</td><td data-l="Do this">Correct the interval or the age.</td></tr>
+<tr><td data-l="Message">Injury reported without an external cause (BER-CE-1)</td><td data-l="Do this">Add the external cause and the manner of death.</td></tr>
+<tr><td data-l="Message">… manual check of their validity is needed.</td><td data-l="Do this">Decide whether the manifestation link is right for this case.</td></tr>
+<tr><td data-l="Message">DORIS could not select an underlying cause from this certificate.</td><td data-l="Do this">Search for and choose your own code (module 14).</td></tr>
+<tr><td data-l="Message">Certificate changed. Process it again before saving.</td><td data-l="Do this">Press <b class="ui">Process current certificate</b> again.</td></tr>
+</tbody></table>
+</div>
+</section>
+
+<section id="m14">
+<h2>14. Assigning the final cause and seeing the VA cause</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<div class="ct-cols">
+<div>
+<h3>Step 1</h3>
+<ol>
+ <li>Under <strong>Confirm Step 1 underlying cause</strong>, press <b class="ui">Use DORIS result: …</b>, or search for your own code under <em>Or search ICD-11 for your own code</em>.</li>
+ <li>The box <em>Your choice</em> shows the code together with its <strong>VA cause card</strong>: the WHO 2022 VA group (here <em>Nutritional and endocrine disorders · VA cause: Diabetes mellitus (VAs-03.03)</em>) and its case definition. Check that the case meets that definition.</li>
+ <li>Press <b class="ui">Save Step 1</b>.</li>
+</ol>
+<div class="ct-note">If a code is usually used for another age group, an <em>Age restriction</em> dialog opens. Press <b class="ui">Save anyway</b> only if you are sure; your confirmation is recorded. A sex mismatch cannot be overridden.</div>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/doris-report-va-cause.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/doris-report-va-cause.webp') }}" alt="Full DORIS rule report and VA cause card" loading="lazy" width="1600" height="960"></a><figcaption>The rule report (SP1–SP8, M1–M3) above, and your Step 1 choice with its VA cause and case definition below.</figcaption></figure>
+</div>
+<div class="ct-cols">
+<figure><a href="{{ url_for('static', filename='help/coder-training/step2.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/step2.webp') }}" alt="Step 2 with Step 1 causes, SmartVA and final cause choice" loading="lazy" width="1600" height="960"></a><figcaption>Step 2: your Step 1 causes, the SmartVA analysis (<em>Missing</em> for this test case), and the final-cause choice.</figcaption></figure>
+<div>
+<h3>Step 2</h3>
+<ol>
+ <li>Read <em>Your Step 1 assigned causes</em> and the <em>SmartVA Analysis</em>, which you can now see.</li>
+ <li>Under <strong>Choose and confirm the final underlying cause</strong>, press <b class="ui">Use Step 1 underlying cause: …</b>, choose the SmartVA result where one is offered, or search for your own code.</li>
+ <li>Write a <b class="ui">Remark</b> if your choice needs explaining.</li>
+ <li>Press <b class="ui">Save final cause</b>. The case leaves your queue.</li>
+</ol>
+<div class="ct-note tip"><strong>Unmasked projects:</strong> there is no separate Step 1. SmartVA is shown from the start, and you press <b class="ui">Save final COD</b>.<br><strong>ICD-10 projects:</strong> Step 1 asks for <em>Immediate Cause of Death</em> and <em>Antecedent Cause of Death</em>, saved with <b class="ui">Save Assessment</b>. Step 2 asks for the final underlying cause. The <b class="ui">VA Definitions</b> and <b class="ui">Selected ICD Codes</b> buttons help you choose.</div>
+</div>
+</div>
+<figure class="wide"><a href="{{ url_for('static', filename='help/coder-training/step2-chosen.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/step2-chosen.webp') }}" alt="Step 2 with the chosen final cause and its VA cause" loading="lazy" width="1600" height="960"></a><figcaption>Final choice selected: "Your choice matches your Step 1 underlying cause.", with the VA cause card shown again.</figcaption></figure>
+</section>
+
+<section id="m15">
+<h2>15. When a case cannot be coded</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<div class="ct-cols">
+<div>
+<p>Use this only when the record really cannot support a cause of death. While you hold the case, go to <strong>Report not codeable</strong> at the bottom of COD Assessment and choose a <em>Not-codeable reason</em>:</p>
+<ul>
+ <li>Narration language</li>
+ <li>Narration does not match</li>
+ <li>No information</li>
+ <li>Form is empty</li>
+ <li>Other, with a description</li>
+</ul>
+<p>Then press <b class="ui">Submit not-codeable report</b>. The case is flagged for the Site PI and cannot be recoded. If asking the family again could help, tell your supervisor or data manager instead; only they can send an interview back for revision.</p>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/not-codeable.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/not-codeable.webp') }}" alt="Report not codeable reasons under the final cause" loading="lazy" width="1600" height="960"></a><figcaption>The Report not codeable options sit below the final-cause block.</figcaption></figure>
+</div>
+</section>
+
+<section id="m16">
+<h2>16. Viewing your codings and recoding a case</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web · Android</span></div>
+<div class="ct-cols">
+<div>
+<h3>See your own work</h3>
+<ol>
+ <li>In <b class="ui">VA Code</b>, open the <b class="ui">My coded cases</b> tab. On the phone, it is <em>My coded cases</em> on the home screen.</li>
+ <li>Each card shows a status pill (<em>Coded</em>, <em>Recoded</em>, <em>Not codeable</em> or <em>Reviewed</em>) and its dates. You can filter with <b class="ui">Filters</b>, including <b class="ui">Recodeable only</b>.</li>
+ <li><b class="ui">View case</b> opens the case read-only, with extra sections: <em>SmartVA</em>, <em>Allocated Causes of Death</em> and <em>Audit Log</em>.</li>
+</ol>
+</div>
+<figure><a href="{{ url_for('static', filename='help/coder-training/my-coded.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/my-coded.webp') }}" alt="My coded cases with View case and Recode case" loading="lazy" width="1600" height="960"></a><figcaption>My coded cases. Training Case A can still be recoded, so <em>Recode case</em> is shown; older cases offer only <em>View case</em>.</figcaption></figure>
+</div>
+<div class="ct-cols">
+<figure><a href="{{ url_for('static', filename='help/coder-training/allocated-cod.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/allocated-cod.webp') }}" alt="Allocated causes of death in view mode" loading="lazy" width="1600" height="960"></a><figcaption>Allocated Causes of Death: the final COD (conclusive cause and remark), your initial Step 1 causes, and <em>COD form (PDF)</em>.</figcaption></figure>
+<figure><a href="{{ url_for('static', filename='help/coder-training/workflow-history.webp') }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='help/coder-training/workflow-history.webp') }}" alt="Workflow history in the audit log" loading="lazy" width="1600" height="960"></a><figcaption>Audit Log → Workflow history: every state change with its time and who made it.</figcaption></figure>
+</div>
+<h3>Recode</h3>
+<ol>
+ <li>Press <b class="ui">Recode case</b> on the card. Finish or release any case you hold first.</li>
+ <li>Do Step 1 and Step 2 again and save. Your NQA and Social Autopsy answers are carried over so you can edit them.</li>
+</ol>
+<div class="ct-note">Your earlier final cause stays in force until the new one is saved. If a recode times out, the old cause stands. The window (1 minute to 7 days; 24 hours by default; 60 minutes in training) runs from your <em>first</em> final cause and is never extended. Once it closes, the case can go to a reviewer, and a reviewer's final cause takes precedence over yours.</div>
+</section>
+
+<section id="m17">
+<h2>17. Practise before you code real cases</h2>
+<div class="ct-who"><span class="dr">Doctor</span><span>Web (training) · Android (DORIS demo)</span></div>
+<ul>
+ <li><strong>Training session:</strong> your trainer adds you to a session. Open <b class="ui">Training</b>, press <b class="ui">Start</b>, then <b class="ui">Coding</b>. You get a coder slot with 10 cases to code, kept separate from real work.</li>
+ <li><strong>Try DORIS &amp; CoDEdit</strong>, a help page, uses invented certificates and saves nothing. On Collect Plus, open Help and press <b class="ui">Try DORIS (offline demo)</b>.</li>
+ <li><strong>Try the coding search</strong> from the help page <em>ICD Codes, VA Causes and the Coding Search</em>: choose ICD-11, an age group and a sex, then type a search.</li>
+</ul>
+</section>
+
+<section id="m18">
+<h2>18. Messages you may see</h2>
+<div class="ct-scroll">
+<table class="stack">
+<thead><tr><th>Message</th><th>Meaning</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td data-l="Message">No forms are available to you for VA coding.</td><td data-l="Meaning">Nothing you can code right now</td><td data-l="Action">Refresh the queue; check your languages with your data manager.</td></tr>
+<tr><td data-l="Message">You have an active coding case</td><td data-l="Meaning">You already hold a case</td><td data-l="Action"><b class="ui">Resume case</b> or <b class="ui">Release case</b></td></tr>
+<tr><td data-l="Message">Your case allocation is no longer active.</td><td data-l="Meaning">The 1-hour hold ran out</td><td data-l="Action">Take a case again. Step 1 is lost.</td></tr>
+<tr><td data-l="Message">Coding for this site opens on… / ended on…</td><td data-l="Meaning">The site's coding dates</td><td data-l="Action">Ask your project PI.</td></tr>
+<tr><td data-l="Message">You have reached today's limit of 200 coding allocations…</td><td data-l="Meaning">Daily limit reached</td><td data-l="Action">Come back tomorrow.</td></tr>
+<tr><td data-l="Message">Complete the Narrative Quality Assessment before proceeding.</td><td data-l="Meaning">NQA is required</td><td data-l="Action">Save the NQA (module 9).</td></tr>
+<tr><td data-l="Message">This submission is outside the recode window.</td><td data-l="Meaning">The recode window has closed</td><td data-l="Action">Ask your data manager if an exception is needed.</td></tr>
+<tr><td data-l="Message">WHO ICD-11 did not confirm that code. Search for the cause instead.</td><td data-l="Meaning">A typed code was not accepted</td><td data-l="Action">Use the search.</td></tr>
+</tbody></table>
+</div>
+<p>For technical problems, contact the Central Admin Team at AIIMS, New Delhi, and quote the VA Form ID. Never send names or case details in chat.</p>
+</section>
+
+<section id="m19">
+<h2>19. Self-check</h2>
+<p>Answer each question yourself, then open it to check.</p>
+<details><summary>You saved Step 1, went for tea and came back 70 minutes later. What happened?</summary><p>The allocation expired. On a first-pass case, Step 1, NQA and Social Autopsy are discarded and the case goes back to the pool. Take a case again.</p></details>
+<details><summary>A "No" answer is shown in red. Is that a mistake?</summary><p>No. It is a flipped question, where "No" is the abnormal answer, such as a baby who never cried. Red always marks the concerning answer.</p></details>
+<details><summary>For Training Case A, why did DORIS choose diabetes and not the myocardial infarction?</summary><p>Diabetes is on the lowest used line and causes everything above it, so SP3 makes it the starting point. The infarction is a manifestation of diabetes and is attached as <code>5A11/BA41.Z</code>.</p></details>
+<details><summary>You changed line B after processing. Why can't you save?</summary><p>The screen says "Certificate changed. Process it again before saving." Press <b class="ui">Process current certificate</b> again.</p></details>
+<details><summary>DORIS's result differs from your clinical judgement. What do you do?</summary><p>Read "Check before you decide" and the rule report. If the chain is wrong, fix the certificate and process it again. If you still disagree, search for your own code, save it, and explain why in the remark. You decide the final cause.</p></details>
+<details><summary>Where do you go to recode yesterday's case?</summary><p>VA Code → <b class="ui">My coded cases</b> → <b class="ui">Recode case</b>, if the window is still open.</p></details>
+<details><summary>A road-crash victim had a head injury. What do you code?</summary><p>The external cause that the search offers (a road traffic injury), not the head injury itself.</p></details>
+</section>
+
+<p class="ct-foot">Written from the DigitVA coder help and the live coding screens, December 2026. Screenshots are from a development test project with an invented case (Training Case A); no real person is shown. Your project's settings (masking, NQA, Social Autopsy, intake mode, recode window) decide which of these steps you see.</p>
+</div>
+

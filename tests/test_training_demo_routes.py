@@ -1,5 +1,6 @@
 """Training & demo project: admin API, public page, welcome and onboarding redirect."""
 
+import re
 from contextlib import contextmanager
 from unittest import mock
 
@@ -65,6 +66,20 @@ class AdminApiTests(TrainingDemoTestBase):
         page = self.client.get("/admin/panels/training-sessions").data
         self.assertIn(b"const TYPE_ROLES =", page)
         self.assertIn(b'"self_coding"', page)
+
+    def test_panel_divs_close_only_at_the_end(self):
+        # A stray </div> closed #training-panel early, so the dialogs fell
+        # outside it, el('close-synced') was null and the script stopped
+        # before IMPORT_KINDS ("Cannot access 'IMPORT_KINDS' before initialization").
+        page = self.client.get("/admin/panels/training-sessions").get_data(as_text=True)
+        markup = page[page.index('<div id="training-panel">'):page.index("<script>")]
+        self.assertIn('id="training-close-synced"', markup)
+        depth = 0
+        for tag in re.finditer(r"<div[\s>]|</div>", markup):
+            depth += -1 if tag.group().startswith("</") else 1
+            if depth == 0:
+                self.assertEqual(markup[tag.end():].strip(), "", "panel div closes before its end")
+        self.assertEqual(depth, 0, "panel div left unclosed")
 
     def test_panel_offers_role_checkboxes(self):
         page = self.client.get("/admin/panels/training-sessions").data

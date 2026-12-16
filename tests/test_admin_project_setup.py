@@ -576,7 +576,7 @@ class ProjectSetupPanelTests(BaseTestCase):
         self.assertEqual(coder_grp["scope_kind"], "own")
         self.assertEqual([x["unit_code"] for x in coder_grp["units"]], ["PHC1"])
 
-        # 3. Bulk apply: In-System Coder on Cross-Tree (all OTHER PHCs: PHC2, PHC3; revokes PHC1; still Tier 3 PII)
+        # 3. Bulk apply: In-System Coder on Cross-Tree (all OTHER PHCs: PHC2, PHC3; PHC1 keeps the role, assigning never removes it from other units; still Tier 3 PII)
         apply_cross = self.client.post(
             f"/admin/api/projects/{self.ORG_PROJECT}/users-grid/bulk-apply",
             json={
@@ -590,8 +590,8 @@ class ProjectSetupPanelTests(BaseTestCase):
         row_cross = next(u for u in apply_cross.get_json()["users"] if u["user_id"] == coder_uid)
         self.assertEqual(row_cross["pii_status"]["tier"], "coding_pii")
         coder_pii_grp = next(g for g in row_cross["grouped_unit_roles"] if g["role_key"] == "coder_pii")
-        self.assertEqual(coder_pii_grp["scope_kind"], "cross_level")
-        self.assertEqual(sorted(x["unit_code"] for x in coder_pii_grp["units"]), ["PHC2", "PHC3"])
+        self.assertEqual(coder_pii_grp["scope_kind"], "all_level")
+        self.assertEqual(sorted(x["unit_code"] for x in coder_pii_grp["units"]), ["PHC1", "PHC2", "PHC3"])
 
         # 4. Revoke unit coding roles and grant Tier 1 Project-wide Coder => Non-PII (blinded)
         self.client.post(
@@ -599,7 +599,7 @@ class ProjectSetupPanelTests(BaseTestCase):
             json={
                 "user_ids": [coder_uid],
                 "operation": "revoke_coder",
-                "scope_mode": "cross_level",
+                "scope_mode": "all_user_level",
             },
             headers=self._csrf_headers(),
         )

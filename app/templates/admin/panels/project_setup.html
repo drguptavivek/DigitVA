@@ -594,7 +594,7 @@
                       </div>
                     </div>
                     <div class="col-12 col-md-4" id="setup-ug-scope-col">
-                      <label class="form-label small fw-semibold mb-0 text-muted" for="setup-ug-bulk-scope" style="font-size:0.7rem;">2. Target Unit Scope (Single or Multi-Unit)</label>
+                      <label id="setup-ug-scope-label" class="form-label small fw-semibold mb-0 text-muted" for="setup-ug-bulk-scope" style="font-size:0.7rem;">2. Add at (unit scope)</label>
                       <select id="setup-ug-bulk-scope" class="form-select form-select-sm">
                         {% if is_org %}
                         <option value="own">Each user's own home unit</option>
@@ -2210,10 +2210,10 @@
       row.querySelector('.ug-drawer-save').addEventListener('click', function () {
         var unitId = picker ? picker.getValue() : unitSel.value;
         if (!unitId) {
-          ugShowMsg('warning', 'Choose a unit, or use the Bulk Bar to revoke the role.');
+          ugShowMsg('warning', 'Choose a unit to add the role at. To remove a role, use the Remove buttons above.');
           return;
         }
-        runBulkApply([uid], roleSel.value, 'custom', [unitId], true);
+        runBulkApply([uid], roleSel.value, 'custom', [unitId]);
       });
       row.querySelectorAll('.ug-drawer-remove').forEach(function (btn) {
         btn.addEventListener('click', function () { ugRemoveGrant(btn); });
@@ -2343,7 +2343,7 @@
 
   // One bulk request at a time: a double click must not send it twice.
   var _ugApplying = false;
-  function runBulkApply(userIds, operation, scopeMode, customUnitIds, keepOtherUnits, languages) {
+  function runBulkApply(userIds, operation, scopeMode, customUnitIds, languages) {
     if (_ugApplying) return;
     _ugApplying = true;
     ugShowMsg('info', 'Applying changes…');
@@ -2356,8 +2356,6 @@
         scope_mode: scopeMode,
         custom_unit_ids: customUnitIds || [],
         languages: languages || [],
-        // The drawer's Add keeps the role's other units; presets and the bulk bar set the scope exactly.
-        sync_scope: !keepOtherUnits
       })
     })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
@@ -2399,11 +2397,15 @@
     btn.textContent = names.length ? names.join(', ') : 'Select languages…';
     btn.classList.toggle('text-muted', !names.length);
   });
+  // These operations ignore the unit scope (revoke_all removes every grant in the project).
+  var UG_UNSCOPED_OPS = ['revoke_all', 'activate_users', 'deactivate_users'];
   var ugOpSel = document.getElementById('setup-ug-bulk-op');
   if (ugOpSel) ugOpSel.addEventListener('change', function () {
     var lang = ugOpSel.value === 'set_languages';
     document.getElementById('setup-ug-lang-col').classList.toggle('d-none', !lang);
-    document.getElementById('setup-ug-scope-col').classList.toggle('d-none', lang);
+    document.getElementById('setup-ug-scope-col').classList.toggle('d-none', lang || UG_UNSCOPED_OPS.indexOf(ugOpSel.value) !== -1);
+    document.getElementById('setup-ug-scope-label').textContent =
+      (ugOpSel.value.indexOf('revoke_') === 0 ? '2. Remove' : '2. Add') + ' at (unit scope)';
   });
 
   var ugApplyBtn = document.getElementById('setup-ug-bulk-apply-btn');
@@ -2419,11 +2421,11 @@
         ugShowMsg('warning', 'Choose a role or action in Dropdown 1 first.');
         return;
       }
-      var scope = ugScopeSel ? ugScopeSel.value : 'project';
+      var scope = ugScopeSel && UG_UNSCOPED_OPS.indexOf(op) === -1 ? ugScopeSel.value : 'project';
       if (op === 'set_languages') {
         var langs = Array.prototype.map.call(document.querySelectorAll('#setup-ug-bulk-langs input:checked'), function (o) { return o.value; });
         if (!langs.length) { ugShowMsg('warning', 'Pick at least one language.'); return; }
-        runBulkApply(selectedIds, op, 'project', [], false, langs);
+        runBulkApply(selectedIds, op, 'project', [], langs);
         return;
       }
       var customIds = [];
@@ -2437,6 +2439,7 @@
           return;
         }
       }
+      // Assigning never removes the role from other units (a paired role may still go); removing is its own action: revoke options in Dropdown 1, or Remove in the row drawer.
       runBulkApply(selectedIds, op, scope, customIds);
     });
   }

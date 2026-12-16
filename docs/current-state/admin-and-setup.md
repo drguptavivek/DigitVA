@@ -103,15 +103,15 @@ The `/admin` interface provides the following management panels:
        named when the viewer may not revoke one), audited as
        `removed_from_project`; refused for oneself and, to a non-admin, for
        an admin. All three are `_guard(project_id, roster=True)`, so like
-       every roster write they answer 409 outside organization mode. Its sticky **2-Dropdown Bulk Apply Bar** pairs **Dropdown 1 (Role
+       every roster write they answer 409 outside organization mode. Its sticky **2-Dropdown Bulk Apply Bar** adds a role at the chosen units and never removes that role from the person's other units; a request's `sync_scope` key is ignored (digitva-1bfhj). A role's pairing still applies (a `coder`, `reviewer`, `collaborator` or `viewer_non_pii` assign revokes `collaborator_pii` at the same scope). Removing is its own action (`revoke_coder`, `revoke_all`, or Remove in the row drawer; `revoke_pii` stays in the API but is not in the dropdown, owner 2026-12-16). It pairs **Dropdown 1 (Role
        or Action)** — exposing `Coder (Non-PII)` (`coder_non_pii`), `Coder (with PII)`
        (`coder_pii`, pairing `coder` + `collaborator_pii`), `Reviewer (Non-PII)`
        (`reviewer_non_pii`), `Reviewer (with PII)` (`reviewer_pii`), `Coding Tester`,
        `Viewer (Non-PII)` / `Viewer (with PII)`, `In-charge`, `Data Manager`,
        `Project PI`, `Interviewer`, `Interview Supervisor`, `Death Reporter`,
-       `Apply Cadre Default Roles`, `Downgrade to Non-PII`, `Revoke Coding Roles`,
+       `Apply Cadre Default Roles`, `Revoke Coding Roles`,
        `Revoke ALL Grants`, and `Activate / Deactivate Accounts` — with **Dropdown 2
-       (Target Unit Scope)** (`Each user's own home unit`, `Cross-tree: All OTHER
+       ("Add at" for an assign, "Remove at" for a revoke option; unit scope)** (`Each user's own home unit`, `Cross-tree: All OTHER
        units at user's level`, `All units at user's level`, `All units at Level N`,
        `Pick specific unit(s)…`, or `Project-wide`), resolving each user's home
        cadre automatically without a third dropdown. Subsequent sub-tabs host

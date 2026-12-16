@@ -296,7 +296,6 @@ def bulk_apply_project_users_grid(
         raise OrganizationError(authz.SELF_REFUSAL)
 
     scope_mode = str(payload.get("scope_mode") or "own").strip()
-    sync_scope = bool(payload.get("sync_scope", True))
 
     if not operation:
         raise OrganizationError("Choose a role or action to apply.")
@@ -307,7 +306,6 @@ def bulk_apply_project_users_grid(
         actor=actor,
         operation=operation,
         scope_mode=scope_mode,
-        sync_scope=sync_scope,
         payload=payload,
         target_user_uuids=target_user_uuids,
         users_map=users_map,

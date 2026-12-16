@@ -230,23 +230,35 @@ class ProjectUsersGridCharacterizationTests(BaseTestCase):
         self._assert_summary(summary)
         self.assertEqual(changed, [])
 
-    def test_all_user_level_then_own_syncs_scope_and_reactivates(self):
-        summary, changed = self._apply([self.u1], "coder", "all_user_level")
+    def test_assigning_a_narrower_scope_never_revokes_and_revoke_is_separate(self):
+        summary, _ = self._apply([self.u1], "coder", "all_user_level")
         self._assert_summary(summary, grants_created=2)
-        self.assertEqual(self._grants(self.u1), {("coder", "org_unit", "GC1"), ("coder", "org_unit", "GC2")})
         summary, changed = self._apply([self.u1], "coder", "own")
+        self._assert_summary(summary)
+        self.assertEqual(changed, [])
+        self.assertEqual(self._grants(self.u1), {("coder", "org_unit", "GC1"), ("coder", "org_unit", "GC2")})
+        summary, changed = self._apply([self.u1], "revoke_coder", "own")
         self._assert_summary(summary, grants_revoked=1)
-        self.assertEqual(self._actions(changed), ["grant_revoked"])
-        self.assertEqual(self._grants(self.u1), {("coder", "org_unit", "GC1")})
-        summary, changed = self._apply([self.u1], "coder", "all_user_level")
+        self.assertEqual(self._grants(self.u1), {("coder", "org_unit", "GC2")})
+        summary, changed = self._apply([self.u1], "coder", "own")
         self._assert_summary(summary, grants_reactivated=1)
         self.assertEqual(self._actions(changed), ["grant_reactivated"])
 
-    def test_sync_scope_false_keeps_grants_outside_the_new_scope(self):
+    def test_default_apply_adds_and_keeps_the_role_on_other_units(self):
+        """digitva-1bfhj: a bulk grant on unit B must not drop the role on unit A."""
+        self._apply([self.u1], "coder", "custom", custom_unit_ids=[str(self.c1.org_unit_id)])
+        self.assertEqual(self._grants(self.u1), {("coder", "org_unit", "GC1")})
+        summary, _ = self._apply([self.u1], "coder", "custom", custom_unit_ids=[str(self.c2.org_unit_id)])
+        self._assert_summary(summary, grants_created=1)
+        self.assertEqual(self._grants(self.u1),
+                         {("coder", "org_unit", "GC1"), ("coder", "org_unit", "GC2")})
+
+    def test_sync_scope_key_is_ignored_whatever_its_value(self):
         self._apply([self.u1], "coder", "all_user_level")
-        summary, _ = self._apply([self.u1], "coder", "own", sync_scope=False)
-        self._assert_summary(summary)
-        self.assertEqual(self._grants(self.u1), {("coder", "org_unit", "GC1"), ("coder", "org_unit", "GC2")})
+        for extra in ({"sync_scope": True}, {"sync_scope": "true"}, {"sync_scope": 1}, {}):
+            summary, _ = self._apply([self.u1], "coder", "own", **extra)
+            self._assert_summary(summary)
+            self.assertEqual(self._grants(self.u1), {("coder", "org_unit", "GC1"), ("coder", "org_unit", "GC2")})
 
     def test_cross_level_targets_only_the_other_units(self):
         summary, _ = self._apply([self.u1], "coder", "cross_level")

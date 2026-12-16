@@ -284,11 +284,11 @@ class BulkApplyOperationsCharacterizationTests(BaseTestCase):
         self.assertEqual(trail, [
             ("coder", "all_user_level", 2, 0, 0, ["grant_created", "grant_created"]),
             ("reviewer", "own", 1, 0, 0, ["grant_created"]),
-            ("coder", "own", 0, 0, 1, ["grant_revoked"]),
+            ("coder", "own", 0, 0, 0, []),
             ("collaborator", "project", 1, 0, 0, ["grant_created"]),
             ("viewer_pii", "project", 1, 0, 0, ["grant_created"]),
             ("revoke_coder", "own", 0, 0, 2, ["grant_revoked", "grant_revoked"]),
-            ("revoke_all", "own", 0, 0, 2, ["grant_revoked"] * 2),
+            ("revoke_all", "own", 0, 0, 3, ["grant_revoked"] * 3),
         ])
         self.assertEqual({r[2] for r in self._grant_rows(self.u1)}, {"deactive"})
 

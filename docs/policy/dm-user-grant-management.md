@@ -3,7 +3,7 @@ title: Data-Manager User and Grant Management Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-12-11
+last_updated: 2026-12-16
 ---
 
 # Data-Manager User and Grant Management Policy
@@ -153,6 +153,19 @@ A data-manager may toggle grants that:
 A data-manager may **not** toggle grants with other roles or grants outside
 their scope. They also may not revoke their own `data_manager` grant through
 this interface.
+
+### Bulk assign adds, it never replaces (owner 2026-12-16, digitva-1bfhj)
+
+A bulk assign (the users-grid Bulk Apply bar) creates or reactivates the chosen
+role at the chosen scope and never removes that role from the person's other
+units, so a person may hold one role on several units. Removing a role is a
+separate action: `revoke_coder`, `revoke_all`, or Remove in the
+row drawer. A request's `sync_scope` key is ignored. The existing role pairing
+(a coder, reviewer or collaborator assign revokes `collaborator_pii` at the
+same scope) is unchanged (owner 2026-12-16: kept) and is the only revoke an assign may cause. Moving a
+role between units is an assign followed by a separate revoke; no bulk move
+exists. Why: on 2026-12-16 a bulk Interviewer assign of JDR01 silently
+deactivated the CHC05 interviewer grants of 71 users.
 
 ### Placement changes replace unit roles (owner 2026-11-17)
 

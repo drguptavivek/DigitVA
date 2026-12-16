@@ -44,7 +44,6 @@ class ApplyContext:
     actor: VaUsers
     operation: str
     scope_mode: str
-    sync_scope: bool
     payload: dict
     target_user_uuids: list[uuid.UUID]
     users_map: dict[uuid.UUID, VaUsers]

@@ -181,20 +181,11 @@ def _apply_role_grant(ctx: ApplyContext) -> None:
                     ctx.revoke_grant(g_rev)
         else:
             target_units = ctx.resolve_user_target_units(uid)
-            target_set = set(target_units)
             for r in roles_to_grant:
                 if r not in ROLES_ALLOWING_ORG_UNIT:
                     raise OrganizationError(f"Role {r.value!r} cannot be granted at unit scope.")
                 for u_id in target_units:
                     ctx.ensure_unit_grant(uid, r, u_id)
-                # When syncing scope (e.g. switching between Own unit, Cross-tree, All units at level, or Custom drawer),
-                # deactivate active unit grants of the primary role outside target_set.
-                if ctx.sync_scope and r == roles_to_grant[0]:
-                    for u_id in ctx.all_project_unit_ids:
-                        if u_id not in target_set:
-                            ug = ctx.unit_grants_map.get((uid, r, u_id))
-                            if ug and ug.grant_status == VaStatuses.active:
-                                ctx.revoke_grant(ug)
             for r_rev in roles_to_revoke:
                 for u_id in target_units:
                     ug_rev = ctx.unit_grants_map.get((uid, r_rev, u_id))

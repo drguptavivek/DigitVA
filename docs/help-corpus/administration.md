@@ -3,7 +3,7 @@ title: How-Do-I Corpus - Administration
 doc_type: help-corpus
 status: draft
 owner: engineering
-last_updated: 2026-12-11
+last_updated: 2026-12-16
 ---
 
 # How-Do-I Corpus - Administration
@@ -502,11 +502,11 @@ by anyone other than the person who owns the account.
   1. Open Project Setup, **People & Grants**.
   2. Select users in the table (one row per user, or the user by unit matrix on organization projects).
   3. In the bar choose **1. Role or Action** (for example **+ Grant: Coder**, **− Revoke Coding Roles at Target Scope**, **− Revoke ALL Grants in Project**).
-  4. Choose **2. Target Unit Scope** (each user's own home unit, all other units at the user's level, all units at the user's level, specific units, or project-wide).
+  4. Choose **2. Add at (unit scope)**, which reads **2. Remove at (unit scope)** for a revoke option (each user's own home unit, all other units at the user's level, all units at the user's level, specific units, or project-wide).
   5. Press **Apply to Selected**.
 - notes: Project Setup is for administrators. The bar also has account activation and deactivation actions and **+ Grant: Project PI**. Interview supervisor, death reporter and "Apply Each User's Cadre Default Roles" appear on organization projects only.
 - sources: `app/templates/admin/panels/project_setup.html`
-- checked: 2026-11-06
+- checked: 2026-12-16
 
 ### How do I assign a Project PI?
 

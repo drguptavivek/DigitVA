@@ -3,7 +3,7 @@ title: Android Release Builds
 doc_type: runbook
 status: active
 owner: engineering
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 ---
 
 # Android release builds
@@ -18,6 +18,28 @@ Version 0.3.13 introduces the manual Settings server compatibility/build check
 (`digitva-hs7e.18`); the server contract and deployed commit are distinct values.
 
 Release order: build the Android APKs (Collect and Collect Plus) and the Expo web export first, pin their tags in docker-compose.yml, and build the server image last, at the pin sha, so the image carries those APKs and that web export. A server image built before the pin still carries the previous release's APKs and web bundle; deploying it does not ship the new release to phones, and offering a release to phones is a separate owner go.
+
+## DigitVA 0.3.38 artifacts (2026-12-16)
+
+GitHub Actions built the 0.3.38 APKs and the web export `expo-web-v2026.12.16.2`
+for the pin commit `c77a04446`. 0.3.38 carries the readable case numbers
+(`docs/policy/case-numbers.md`), the autofill fix for the enrolment server box
+and wrapping of unanswered question titles on Android tablets. File sizes were
+not recorded here.
+
+| Artifact | Release | SHA-256 |
+| --- | --- | --- |
+| Collect arm64, versionCode 3382 | [`android-v0.3.38`](https://github.com/drguptavivek/DigitVA/releases/tag/android-v0.3.38) | `5a9b4734f1e62daf14b260921093aed762265119b7f0d6f66e3c31ccecf0ed31` |
+| Collect Plus arm64, versionCode 3382 | [`collect-plus-v0.3.38-plus.1`](https://github.com/drguptavivek/DigitVA/releases/tag/collect-plus-v0.3.38-plus.1) (prerelease) | `d7822fef123574800bfeeb1ad33486df8288a2edcc934d7c01fcea97b3865e83` |
+| Expo web | [`expo-web-v2026.12.16.2`](https://github.com/drguptavivek/DigitVA/releases/tag/expo-web-v2026.12.16.2) | `18afcaf3bf5693b2bebd981c4047239d8eea188296d7b44e861ae3a082f661f1` |
+| Expo web (earlier, pinned in `6e894f122`) | [`expo-web-v2026.12.16.1`](https://github.com/drguptavivek/DigitVA/releases/tag/expo-web-v2026.12.16.1) | `165f474685ffdd8565e433071f030d5ce72ac573e5882d1b7491bef7b18f4128` |
+
+The release APK verifier confirmed the release certificate. Compose pins the
+arm64 APKs and web export `expo-web-v2026.12.16.2`, which supersedes
+`expo-web-v2026.12.16.1`. Staging runs `c77a04446` (owner go, 2026-12-16), so
+phones are offered 0.3.38. Rollback image:
+`6e894f1224090d63710b9ec2ec707c797e186faf`; phones already on 0.3.38 cannot
+downgrade without an uninstall, which loses unsent work.
 
 ## Expo web expo-web-v2026.12.14.1 (2026-12-14)
 

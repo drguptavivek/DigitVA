@@ -14,15 +14,13 @@ the classifier refuses go to the owner in the Committer's session.
 
 ## Staging & Demo state
 
-Staging runs `6e894f122` (deployed 2026-12-16, owner go; from `38b9d1e71`,
-which carried migration `b6d2f8a4c1e9`): web `expo-web-v2026.12.16.1`, case
-numbers cut over and the backfill applied once (a rerun finds nothing),
+Staging runs `c77a04446` (deployed 2026-12-16, owner go; from `6e894f122`):
+phones are offered Collect and Collect Plus `0.3.38` (not device-checked).
+Case numbers are cut over (migration `b6d2f8a4c1e9`, backfill applied once),
 Translator Workbench live, 133 Odia edits intact (`digitva-u34fj`). Server
-rollback: `sudo -Hu ubuntu env SKIP_BACKUP=1 bash scripts/deploy-server.sh
-38b9d1e7189f5fd3621aecfba4251d1175de31a4`. Phones are still offered Collect and
-Collect Plus `0.3.37` (not device-checked; rollback: rename the two files in
-`private/android-hosted` to `.off`). Collect `0.3.38` is committed but no APK
-is published or pinned. Release files:
+rollback image: `6e894f1224090d63710b9ec2ec707c797e186faf`, whose pins offer
+APK `0.3.37` again; `android-v0.3.38` stays the newest GitHub release, which
+older apps also read, and phones already on 0.3.38 cannot downgrade. Release files:
 `docs/current-state/android-release-builds.md`. Release order: APKs and web
 export, pin, then the server image (dispatch when `HEAD == origin/main`).
 Case-number scheme: `docs/policy/case-numbers.md`.
@@ -65,36 +63,36 @@ in `private/`).
 
 ## Ranked next steps
 
-1. **Test phones against staging** (`digitva-awv5d`): old `0.3.15` and
-   `0.3.37` builds and the `0.3.38` CI test APKs, TST001 accounts only
-   (unsent work uploads, aliases, `/n`, old ids in `/outstanding`).
-2. **Owner's go to publish and pin Collect `0.3.38` and Collect Plus.**
-   Publishing offers the update to phones: the server pin drives the new
-   update prompt, and the GitHub release is the older apps' fallback.
+1. **Old-id search** (`21df2cb52`, ships with a later deploy): the server sends `old_ids` on phone
+   case rows (server half goes in the next deploy); the `0.3.38` phone does
+   not use them, the next APK (0.3.39) will.
+2. **Training feedback beads:** `digitva-vif1l` (P1), `8jhxc`, `m3ony`,
+   `2k8rz`, `p0qar`, `wc76f`.
 3. **Interviewer notice** about the new case numbers.
-4. `digitva-jadff` (owner-approved): form guidance that names only ODK
+4. Follow-up: sent and revision rows on the phone lack `old_ids`.
+5. `digitva-jadff` (owner-approved): form guidance that names only ODK
    should also name DigitVA.
-5. Odia reviewer: confirm seven likely entry slips on staging (`time_unit`
+6. Odia reviewer: confirm seven likely entry slips on staging (`time_unit`
    months, language guidance in English, `SOCIAL_GROUP` general, `legal_war`
    neither, `RESIDENCE_TYPE` urban, `injury_place` 7,
    `doris_autopsy_requested`) under `digitva-uquj7` / `digitva-4vvhi`.
-6. Signed-in staging page check (workbench, Translations under More, Export MIS).
-7. Age-repair dry run (`digitva-rgr0u`), per-case report; apply only on owner's go.
-8. Drop `minerva_test_x2qo`, `minerva_test_agerepair`, `minerva_test_pdf`,
+7. Signed-in staging page check (workbench, Translations under More, Export MIS).
+8. Age-repair dry run (`digitva-rgr0u`), per-case report; apply only on owner's go.
+9. Drop `minerva_test_x2qo`, `minerva_test_agerepair`, `minerva_test_pdf`,
    `minerva_test_casenum`, `_casenum2`, `_fix_train`, `_fix_review`, `_full`,
-   `_panelfix`; delete the local rehearsal copy (`private/rehearsal/`, DBs
+   `_panelfix`, `_oldid`; delete the local rehearsal copy (`private/rehearsal/`, DBs
    `minerva_rehearsal`, `minerva_rehearsal_trn`) once phone testing is done;
    remove the `x2qo` worktree (`.claude/worktrees/agent-a9591e64cb07ed2b0`).
-9. Staging operations, each its own go
+10. Staging operations, each its own go
    (`docs/kb/staging-s3-operations-runbook.md`): archive sweep `ns2y`;
    `flask smartva scrub-runs --apply` then `--s3 --apply`; `cwff` `audit.csv`
    re-fetch; `01sf` count submissions skipped by `ctj9`.
-10. Device-check `0.3.37`: install over `0.3.35` with drafts, lock and resume
+11. Device-check `0.3.38`: install over `0.3.37` with drafts, lock and resume
    (`xokm`), `6sty` heap, `9cll.5` offline coding journey.
-11. Bugs: hidden-answer DM SmartVA-input export decides after the PII filter (P2);
+12. Bugs: hidden-answer DM SmartVA-input export decides after the PII filter (P2);
    flaky tests `x4wyz` (engine vitest UI under parallel runs) and
    `test_odk_sync_memory_bounds` (P3).
-12. P1 not started: `9cll.18`, `9cll.22`, `7amd.27`, `ddfx`, `1b50`, `bx43`,
+13. P1 not started: `9cll.18`, `9cll.22`, `7amd.27`, `ddfx`, `1b50`, `bx43`,
    `65fr`, `209f`, `77v5`; `f41g.1`–`.4` ("dont fix for now"); `povs`, `9qer`,
    `q3iu`; waiting on owner's build order: `8wct`, `vg9c`, `hwxy`
    (`docs/policy/data-manager-project-setup-exports-and-2fa.md`); refactor epic
@@ -123,7 +121,10 @@ in `private/`).
   in its worktree; check them against `main` before closing it.
 - Test DBs: `minerva_test_codeapp`, `_consent`, `_pii`, `_cadre`, `_tst002`,
   `_sup`, `_x2qo`, `_agerepair`, `_pdf`, `_casenum`, `_casenum2`, `_fix_train`,
-  `_fix_review`, `_full`, `_panelfix` (and `_gw*`).
+  `_fix_review`, `_full`, `_panelfix`, `_oldid` (and `_gw*`).
+- The 2026-12-16 move of DEMOHP trainees from CHC05 to JDR01 left CHC05 drafts
+  on phones that cannot upload (`project_forbidden`). The owner chose to keep
+  the move; those are practice drafts.
 - The staging checkout keeps both training case lists outside git (real data,
   `.git/info/exclude`, `digitva-t1fe`). A `git clean -x` or re-clone drops
   them; the backups are on the server (see `private/`).

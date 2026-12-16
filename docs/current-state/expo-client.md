@@ -39,6 +39,13 @@ cookies, CSRF, passkeys and the ICD picker keep their local `localhost:8051`
 origin. The existing ICD service remains available on `localhost:8382` and the
 ordinary profile ingress on `localhost:8052`.
 
+Dev passkeys need `WEBAUTHN_RP_ID=localhost` and
+`WEBAUTHN_ORIGIN=http://localhost:8051`, set in `docker-compose.override.yml`:
+the dev `.env` carries the production `MAIL_BASE_URL`, from which the relying
+party is otherwise derived. An end-to-end passkey check drives Chromium through
+Playwright with the CDP `WebAuthn.addVirtualAuthenticator` against
+`localhost:8051`.
+
 In Metro development, open the client at `/` or a route such as `/login`.
 Expo Router 57 disables its configured `/app` base URL in development, so the
 local ingress redirects `/app` and `/app/*` to their root-path equivalents;
@@ -346,6 +353,18 @@ when the export is present (`VaUsers.landing_url()`, policy
   5. one row of buttons: "Code case"; "View case", "Recode case" (only while
      recodeable) and the copy icon; "Review case"; "View case" and the copy
      icon (`reviewedCaseSupportText`).
+  Owner 2026-11-27 follow-ups: the "Your languages" line shows the first three
+  names, then "+N more" and the edit mark, which opens the full list; language
+  filter chips wrap. The Filters button always carries the filter icon (icon
+  and "Filters · N" on wide web, icon only on the phone). Sort labels name the
+  field ("Age: youngest first", "Age: oldest first"). On wide screens the card
+  buttons are right-aligned with a minimum width of 160 px (full width on the
+  phone); the project picker has a fixed width and ellipsises a long name (full
+  width on the phone). Every case card on every screen (Code, Review,
+  Interviews, Reported deaths) carries the copy icon, so anyone can paste the
+  case details to the central team. Reviewers have no Pending coding list (the
+  tile is a count) and no re-review window; random-only coding has no Available
+  tab.
   No Form chip, status or Recodeable pill, recode-deadline line, or separate
   date chips. Pills are grey or accent only. The web title row keeps the page
   title on one line (`Screen keepTitleWhole`): the project switcher shrinks first.

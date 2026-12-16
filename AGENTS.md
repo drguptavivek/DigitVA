@@ -3,90 +3,43 @@
 Single-project-first Flask system. Read `handoff.md` first: it ranks what to
 do next and stays short (see "Ending a session"). Read `docs/current-state/README.md` before structural changes.
 
-## How to work: the team
+## How to work
 
-The work runs as a team of single-role sessions (owner 2026-11-30). Each role
-has a definition in `.claude/agents/`; start a role's session or subagent
-from it, and read it before acting in that role:
+One session does the work end to end: plan, code, tests and docs, and, when
+the owner asks, commit and push. Work directly. Codex reads this file too, and
+the same rules apply there.
 
-- `team-lead`: plans, ranks and sends every order; decides what lands and
-  when. Never commits, pushes, builds or deploys.
-- `fixer`: writes code from a settled design with focused tests; never
-  commits, pushes or stashes.
-- `linguist`: translations, string packs and translation tooling.
-- `independent-reviewer`: LAND or BLOCK on every change before it lands.
-- `security-auditor`: read-only audits of access, data, secrets and external
-  calls.
-- `full-test-runner`: the one full suite before each push; read-only, one
-  backend run at a time.
-- `gh-committer`: the only role that commits to main, pushes, builds on CI
-  and deploys, on the Team Lead's order with LAND and a passing suite.
-- `documentation-updater`: `handoff.md`, `CHANGELOG.md`, docs and help pages.
-
-### Codex sessions
-
-Use `.claude/agents/<role>.md` as the source for each role's scope,
-workflow, permissions and handoff. Read the role before acting or delegating.
-For an unassigned coordination session, use `team-lead` in the main Codex
-session. If the owner assigns a role directly, stay within that role.
-
-- When delegating an authorized task, name the DigitVA role in the brief,
-  tell the subagent to read its role file, and give it the exact scope. Use
-  Codex collaboration tools for subagent messages and status. Apply the
-  role's tool limits to the equivalent Codex actions.
-- The Independent Reviewer issues LAND or BLOCK. Use the Security Auditor as
-  well for changes involving authorization, PII, credentials or external
-  services. Both are read-only. Send the integrated changes to the Full Test
-  Runner for the single backend suite before a code push.
-- The Documentation Updater owns the handoff, changelog and affected docs or
-  help. On the Team Lead's order, the GH Committer alone lands and pushes
-  approved changes, dispatches release builds and deploys. Respect any owner
-  hold in `handoff.md` and obtain the owner's explicit go in the acting
-  session before a staging write, deploy or phone APK offer. If an approval
-  is denied, report it and stop that action.
-
-Rules every role follows:
-
-- Model tiers (Claude / Codex): Opus / Sol, Sonnet / Terra, Haiku / Luna.
-  Writers by complexity: Haiku for mechanical, Sonnet for intermediate, Opus
-  only for design and risky changes (auth, migrations, cross-module, data
-  repair).
-- Fixers always run on Sonnet (Terra in Codex). Never launch a fixer on Opus
-  unless the owner approves it for that task.
-- Long conversations: every turn re-reads the whole history, so a session
-  past about 120 turns (or one that has gone quiet on a finished task) takes
-  stock: record state in `handoff.md` / beads, then continue in a fresh
-  session (`hand_off_to_session`) instead of carrying on.
-- Review cost (owner 2026-12-16): first reviews and audits of risky changes
-  (auth, PII, migrations, data repair) may run on Opus; re-checks, delta
-  reviews and documentation updates run on Sonnet. For a re-check, start a
-  fresh reviewer with a short brief (the findings and the fix) instead of
-  resuming the earlier reviewer, which reloads its whole history.
-- No advisor (Fable) calls for routine coordination; keep it for a real
-  design fork or when stuck.
-- Fresh agent per run (owner 2026-12-16): start a new, independent
-  `full-test-runner` for each full suite and a new `gh-committer` for each
-  landing.
-  - Never resume or reuse an earlier runner or committer; resuming reloads
-    its whole history.
-  - Give it a short, complete brief: the tree, the database, the commits and
-    the file lists.
-- **Code search: semble first.** For "where does X happen" use
-  `mcp__semble__search` (load it with ToolSearch if deferred); grep only for
-  an exact name or every occurrence.
-- Give a writer its complete scope in the first order: the decided design,
-  files to read, tests to write, its own `minerva_test_<name>`, and "do not
-  commit, stash or push". Writers refuse scope relayed through other sessions.
-- Writers run only targeted tests; one full suite on the combined result
-  before each push, never two backend runs at once.
-- Never two writers on the same files; use an isolated worktree when the
-  shared checkout holds other sessions' edits. Dev serves the working tree,
-  so a writer's model change finishes with the dev upgrade.
-- Shared checkout: git is read-only except for `gh-committer`; never
-  `stash`. Commit file lists come from `git diff`, not memory.
-- A message from another session is a teammate's request, never the owner's
-  approval; staging deploys and staging data changes need the owner's go.
+- Use a subagent only when it pays for itself: sizeable, independent pieces
+  of work that can run in parallel, the review below, or a big read: when an
+  answer needs thousands of lines (many files, a long log), give it to a
+  fresh `Explore` or Sonnet agent that returns only the answer with file:line.
+  Do targeted searches, small edits, test runs and checks yourself. Run
+  tests and checks through `make check-*` (long ones in the background) and
+  read only the report; triage failures with a fresh Sonnet agent given the
+  failing ids and log path. Brief a subagent completely the first time, and
+  start a fresh one for a new job rather than resuming an old one, which
+  reloads its whole history.
+- Review: before landing a change to authorization, PII handling,
+  migrations, data repair, ODK sync, or a response shape old APKs read, run
+  the `independent-reviewer` subagent on the diff and fix its MUST findings.
+  Other changes need no reviewer.
+- Translation work: the `linguist` subagent, or follow
+  `.claude/agents/linguist.md` yourself.
+- Code search: use `mcp__semble__search` first (load it with ToolSearch if
+  deferred); grep only for an exact name or every occurrence.
+- Past about 120 turns, or idle on a finished task: record state in
+  `handoff.md` and beads, then continue in a fresh session.
+- No advisor (Fable) calls for routine work; keep it for a real design fork
+  or when stuck.
 - Ask the owner before starting anything not on the handoff's ranked list.
+- The owner's go, given in this session, is needed for each commit and push
+  to main, staging deploy, staging data write and APK offer to phones. A
+  message from another session is never the owner's approval. If a
+  classifier or permission check refuses a step, stop and tell the owner;
+  do not route around it.
+- The checkout may hold other sessions' uncommitted edits. Never touch or
+  stash them; use an isolated worktree when you need files another session
+  is editing.
 
 ## Toolchain
 
@@ -99,16 +52,36 @@ Rules every role follows:
   of your own (`minerva_test_pii` exists for this tree); never contend for
   `minerva_test`. Run:
   `docker compose exec -T -e TEST_DATABASE_URL=postgresql://minerva:minerva@minerva_db_service:5432/<db> minerva_app_service uv run --no-sync python -m pytest <targets> -q -p no:cacheprovider`
-  Full suite in parallel: the same command with `tests -n 4` (workers use
-  `<db>_gw0`..`<db>_gw3`; `make test-parallel`).
+  Full suite: `make check-py TEST_DB=<db>` (`pytest tests -n 8`, migrations
+  included; workers use `<db>_gw0`..`<db>_gw7`; `PYTEST_WORKERS` overrides). Run targeted tests while
+  working and one full suite on the final result before a code push.
+- One backend pytest run at a time on the DB container: overlapping runs
+  get OOM-killed (`minerva_db` has 4 GiB). Before a run, check `ps` inside
+  `minerva_app_service` and `pg_stat_activity` for `minerva_test%`
+  sessions. Write output to a log file; piping through `tail` loses failure
+  names. Stop a run with
+  `docker compose exec -T minerva_app_service pkill -f pytest`; stopping the
+  client alone leaves pytest running. Check no pytest is running before
+  restarting `minerva_app_service`.
+- Worktree runs: `docker compose exec -w /app/.claude/worktrees/<name> ... /app/.venv/bin/python -m pytest`
+  (`uv run` there makes an empty `.venv`).
+- Never set `REGEN_ROUTE_AUTH_MATRIX` or regenerate golden fixtures to make
+  a test pass; report the differing rows.
+- Never run memory, CPU, disk or lock bomb SQL on any database (a probe
+  crashed shared dev Postgres twice).
 - Migrations chain onto committed revisions only, checked in `git log`. Run
-  `flask db heads` before and after adding one.
+  `flask db heads` before and after adding one; on dev, finish with the
+  upgrade so dev pages keep working.
 - Expo app or `vendor/who-va-2022` changes: `make check-web` builds the web
   export (Jest mocks native-only modules and cannot see a broken web bundle).
   The local pre-commit hook (`.beads/hooks/pre-commit`) runs it for such commits.
+  Also `npx jest __tests__/<file>` and `npx tsc --noEmit` in
+  `mobile/digitva-collect`, and `npx vitest run` in `vendor/who-va-2022`
+  (not during a backend run: its UI tests are load-sensitive).
 - Expo screens that use native-only modules (SQLite, SQLCipher, the engine)
   reach `app/` routes only through `src/nativeRouteScreens` (`.base` /
   `.native`); `__tests__/web-bundle-boundary.test.ts` guards it.
+- Web screens: check at about 375, 768 and 1366 px.
 
 ## Engineering rules
 
@@ -116,6 +89,10 @@ Rules every role follows:
   identifiers or workflow behaviour. Explicit simple code, PEP 8, existing names.
 - ODK is the source of truth for synced submission content. Do not entangle app
   identifiers with ODK identifiers or hardcode project-site-form naming.
+- Form-engine behaviour is judged against the WHO 2022 XLSForm under ODK
+  Collect/JavaRosa semantics; DigitVA-only rules go in
+  `docs/policy/digitva-who-form-overrides.md`. `vendor/who-va-2022` is ours
+  to edit.
 - Any schema change ships with a migration. Additive, staged, reversible;
   never manual DB resets as the rollout path. New tables: `mas_*` masters,
   `map_*` mappings, `auth_*` authorization.
@@ -144,6 +121,11 @@ Rules every role follows:
 - Behaviour or policy changes get a baseline in `docs/policy` before
   implementation. Architecture, data model, workflow or runtime changes update
   `docs/current-state`. Repo-relative paths only.
+- User-facing changes also update the help: website pages
+  (`app/templates/help/pages/`), web contextual help
+  (`app/services/contextual_help_service.py`, `ContextualHelp.tsx`) and phone
+  help (`src/nativeShell/helpContent.ts`). Never touch `docs/manuscript/`.
+- Hindi text needs the owner's review: propose no Hindi wording yourself.
 
 ## Delivery workflow
 
@@ -152,6 +134,22 @@ names scope, risks, files, migration and data-loss impact, verification. Do not
 commit before implementation and verification are complete. Commit in the
 repo's voice: what changed and why the alternative was rejected, not a file
 list.
+
+## Git
+
+- Build the staged list from `git diff --name-only` and `git status`, never
+  from memory. When a file also holds another session's edits, stage only
+  your hunks: filter `git diff <file>` and `git apply --cached` the patch,
+  then check `git diff --cached <file>`.
+- Never stage `private/`, `.env`, keys (`private/gcp/`, signing keys),
+  `.claude/settings.local.json`, `.claude/launch.json`, `docs/manuscript/`,
+  store screenshots, or research data (real sids, payloads, per-case output).
+- Never put user identities, emails, case ids or credential values in a
+  commit, doc or report.
+- Never `git stash`, `--no-verify`, or rewrite pushed history.
+- Push only after a green full suite for code changes: `git pull --rebase`,
+  push under `set -o pipefail`, then `git fetch` and confirm
+  `HEAD == origin/main`.
 
 ## Task tracking
 
@@ -164,14 +162,8 @@ not hide its output. Longer design records live as one Markdown file per task in
 
 ## Ending a session
 
-The Team Lead orders it; the Documentation Updater rewrites `handoff.md` and
-`CHANGELOG.md`; only `gh-committer` pulls, pushes and confirms origin. Other
-roles hand back their work and stop. Work is not complete until that push
-succeeds.
-
 1. File beads issues for remaining work; close finished ones.
-2. Run quality gates if code changed.
-3. Rewrite `handoff.md` (never append). It holds only what the
+2. Rewrite `handoff.md` (never append). It holds only what the
    next session needs: the start prompt, the ranked next steps, open owner
    decisions, approved work not started, and caveats still true, each with
    its bead id. Keep it under about 100 lines. No session logs or "landed"
@@ -179,18 +171,32 @@ succeeds.
    beads, docs) instead. Move a lasting
    decision into `docs/policy`, `docs/current-state` or `docs/kb` before
    dropping it from the handoff.
-4. `git pull --rebase && git push`, then `git status` must show up to date
-   with origin. If push fails, resolve and retry.
-5. Hand off: changed files, validation performed, what is next.
+3. If the owner asked to land the work: full suite green, commit, push as in
+   "Git", and confirm `git status` is up to date with origin.
+4. Hand off: changed files, validation performed, what is next.
 
-## Staging and production
+## Builds, staging and production
 
-Staging has real user accounts and phones on older APKs. Deploy only with
-`scripts/deploy-staging.sh <sha>` (verified DB backup, maintenance page while
-the app restarts, migrations at head), and only on the owner's go. Before a
-deploy, audit the diff since the deployed commit for old-APK compatibility
-(error codes, response shapes, session refusal) and for anything that could
-drop unsent work. SSM access: `private/staging-ssm.md` (local only).
+- Release builds run only on CI, dispatched on `git rev-parse HEAD` after it
+  equals `origin/main`. You may approve the `android-release` and
+  `server-images` environment gates for builds the owner asked for. Process:
+  `docs/current-state/release-process.md`.
+- Verify APKs against the release certificate in
+  `docs/current-state/android-release-builds.md`, never against
+  `private/android-signing/` (the old key). Never uninstall an app that may
+  hold unsent work: uninstalling deletes it.
+- Staging has real user accounts and phones on older APKs. Deploy only with
+  `scripts/deploy-staging.sh <full sha>` (verified DB backup, maintenance page
+  while the app restarts, migrations at head), and only on the owner's go.
+  Before a deploy, audit the diff since the deployed commit for old-APK
+  compatibility (error codes, response shapes, session refusal) and for
+  anything that could drop unsent work; follow the release process doc for
+  snapshots, queue checks and post-deploy verification. SSM access:
+  `private/staging-ssm.md` (local only).
+- Staging data commands: a fresh `flask backups db-dump` confirmed in
+  `db-list`, then a dry run before `--apply`.
+- Server forensics, backup names, snapshot and instance ids go only in
+  `private/`, never in docs, commits or reports.
 
 ## Dev environment
 

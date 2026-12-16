@@ -3,7 +3,7 @@ title: Test Harness Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-09
+last_updated: 2026-12-16
 ---
 
 # Test Harness Policy
@@ -43,8 +43,15 @@ The full suite runs in parallel inside one pytest process:
       minerva_app_service uv run --no-sync python -m pytest tests -q -p no:cacheprovider -n 4 --ignore=tests/migrations
 
 then `tests/migrations` serially (`make test-parallel` does both). Under xdist a
-worker dies in the migration tests and its queued tests silently never run
-(`digitva-rd0u`); compare the passed count with `--collect-only` if in doubt.
+worker died in the migration tests and its queued tests silently never ran
+(`digitva-rd0u`).
+
+`make check-py TEST_DB=<db>` is the faster path, about 12 minutes: it runs the
+whole of `tests`, migrations included, under `-n 8` (`PYTEST_WORKERS`
+overrides) through `scripts/run-check.sh`. `tests/conftest.py` queues
+`tests/migrations` first. The script fails the run, even when pytest exits 0,
+if the log shows a dead or crashed worker, or if fewer tests ran than were
+collected. If the guard fires, rerun with `make test-parallel`.
 
 - **Per-worker databases.** Each xdist worker (`gw0`..`gwN`) runs against
   `<db>_<worker>`, e.g. `minerva_test_pii_gw0`. `conftest.pytest_configure`
@@ -250,6 +257,25 @@ When creating test data inside savepoint-rollback tests, use unique names for
 fields with unique constraints (e.g. `connection_name`). This prevents
 conflicts when `commit()` inside the test releases the savepoint, making the
 row visible to subsequent tests in the same class.
+
+### 9. Isolate tests that trip the method-not-allowed ban
+
+A route test that POSTs to a GET-only route (expecting 405) counts toward the
+method-not-allowed IP ban. Every test-client request comes from the shared IP
+127.0.0.1, and the ban is stored in the dev Redis under
+`digitva_cache:digitva_test_method_not_allowed:ban:127.0.0.1` for one hour. After
+a few runs every test-client request gets 403. Give such a test its own
+`METHOD_NOT_ALLOWED_BAN_PREFIX` and `METHOD_NOT_ALLOWED_BAN_COUNTER_PREFIX`
+(see `setUp` in `tests/test_request_method_abuse_control.py`).
+
+### 10. Targeted runs miss the textual coverage guard
+
+When a diff adds or changes a function that reads coding workflow state
+(`VaSubmissionWorkflow`, `workflow_state`, analytics materialized views), add
+`tests/test_duplicate_exclusion_coverage.py` to the targeted pytest set. It is
+a textual guard (`COVERED_HELPERS` and `EXEMPT`) that the full suite catches
+but a targeted run does not. Reviewers apply the same rule when they pick tests
+to run for a diff.
 
 ## Checks that cannot fail for what they appear to test
 

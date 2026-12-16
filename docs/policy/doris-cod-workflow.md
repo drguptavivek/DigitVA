@@ -265,6 +265,14 @@ A standalone Collect Plus phone ([Field Data Collection](field-data-collection.m
 "Path C") codes on the device with the offline DORIS engine. It must not
 accept a code the server would refuse.
 
+- **One coding process on every surface** (owner decision 2026-10-30,
+  `digitva-9cll.22`). Web, Collect (online coding) and Collect Plus (online and
+  offline) review the case the same way (categories, positive and negative
+  history, symptom summary, narrative) and run the same certificate, DORIS and
+  CoDEdit flow and checks. Offline is not a reduced mode. NQA and Social
+  Autopsy follow the project setting online and for enrolled accounts; in
+  standalone mode both are disabled.
+
 - **Same rules from a versioned data pack.** The device applies the server's
   ICD-11 allowability rules from a **versioned data pack** and not from its
   own copy of the logic: chapter 22 and every non-selectable item are

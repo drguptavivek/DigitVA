@@ -469,7 +469,10 @@ from the same components follow the Petrol theme in
 
 ## App speed (owner 2026-11-06, `digitva-xxfz`)
 
-The app must feel instant on a field phone. Budgets are measured on the
+The app must feel instant on a field phone. Coders' phones have at least 6 GB
+of RAM (owner 2026-10-24); the test Samsung SM-E146B (6 GB model, 5.3 GB
+MemTotal) is representative for Collect Plus offline ICD-11 and DORIS memory
+profiling. Budgets are measured on the
 reference phone (Samsung SM-E146B, 6 GB) with the CI release APK, never a
 debug build, and are p90 over ten runs:
 

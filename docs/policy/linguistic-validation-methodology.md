@@ -3,7 +3,7 @@ title: Linguistic Translation and Back-Translation Validation Methodology
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-12-13
+last_updated: 2026-12-16
 ---
 
 # Linguistic Translation and Back-Translation Validation Methodology
@@ -23,6 +23,7 @@ Standardized ISPOR/WHO-aligned methodology for translating, blinded back-transla
 2. **No external machine-translation APIs during validation:** Back-translations and remediation edits during linguistic validation are authored directly under explicit bilingual clinical rules rather than cycling back through Vertex AI or Azure Translator.
 3. **Preserve lifecycle & routing flags:** Automated validation never alters `mas_instrument_locales.lifecycle_state` (`draft` / `in_review` / `approved`) or `is_active`.
 4. **Role isolation:** Blind back-translators never see reference English, parent English hints, or sibling English notes while translating, preventing confirmation bias.
+5. **Site translations are signed off on receipt** (owner decision 2026-12-10): a translation received from a site counts as signed off (native sign-off) and is applied as sent by default. The owner may override individual rows (2026-12-10: `hi` Id10334, Id10308 and Id10182_units use reviewer wording because the site text changed the meaning); reviewer suggestions otherwise stay notes for the sites. Text we write ourselves (draft UI packs, machine rows, our own constraint messages) still needs a site to confirm it.
 
 ## 3. Five-Stage Blinded Back-Translation and Verification Pipeline
 

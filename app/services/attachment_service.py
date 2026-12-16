@@ -172,7 +172,9 @@ def _record_cache_key(storage_name: str) -> str:
 def resolve_attachment_record(storage_name: str) -> AttachmentRecord | None:
     """Resolve an opaque storage_name to its owning submission and metadata.
 
-    Only rows with ``exists_on_odk=True`` resolve. Cache entries written before
+    Only rows with ``exists_on_odk=True`` resolve. Web-intake attachment rows
+    must therefore keep that flag set: for a web form it means "live", not
+    "came from Central". Cache entries written before
     ``va_sid`` and ``filename`` were part of the record are treated as misses,
     so ownership is always known before authorization runs and the original
     ODK filename is always known before Central is addressed.

@@ -263,6 +263,26 @@ test-parallel:
 	$(COMPOSE) exec -T $(if $(TEST_DATABASE_URL),-e TEST_DATABASE_URL=$(TEST_DATABASE_URL)) $(APP_SERVICE) \
 		uv run --no-sync python -m pytest tests/migrations -q -p no:cacheprovider
 
+# Test and check runs: full output in logs/test-runs/, a report of at most 12 lines
+# on stdout (scripts/run-check.sh). check-py needs TEST_DB=<your test db>; ARGS
+# passes extra args (check-py with ARGS runs a targeted pytest instead of the full
+# suite). The full check-py runs tests/migrations under xdist too (-n PYTEST_WORKERS, default 8);
+# run-check.sh fails it if a worker dies or fewer tests ran than were collected.
+.PHONY: check-py check-jest check-tsc check-vitest check-e2e check-cargo check-ruff check-bundle check-fast check-all
+check-py:     ; @scripts/run-check.sh pytest $(ARGS)
+check-jest:   ; @scripts/run-check.sh jest $(ARGS)
+check-tsc:    ; @scripts/run-check.sh tsc $(ARGS)
+check-vitest: ; @scripts/run-check.sh vitest $(ARGS)
+check-e2e:    ; @scripts/run-check.sh e2e $(ARGS)
+check-cargo:  ; @scripts/run-check.sh cargo $(ARGS)
+check-ruff:   ; @scripts/run-check.sh ruff $(ARGS)
+check-bundle: ; @scripts/run-check.sh check-web
+# check-fast takes minutes; check-all adds the ~12-minute backend suite. Run them
+# with make -k to see every result, never -j: vitest must run before pytest (it is
+# load-sensitive) and neither preflight sees the other.
+check-fast: check-ruff check-tsc check-jest check-vitest check-bundle
+check-all: check-fast check-cargo check-py
+
 # Every step to the Collect Plus arm64 APK in a pinned amd64 container (scripts/collect-plus-local/run.sh): default the working tree,
 # SRC=git REF=<branch|sha> a clean clone. NATIVE=1 builds on this Mac with its own toolchains instead of the container.
 # DRY_RUN=1 prepares inputs only, SKIP_CHECKS=1 skips tests. Debug-signed, local use only.

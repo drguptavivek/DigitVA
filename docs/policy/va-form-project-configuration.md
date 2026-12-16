@@ -3,7 +3,7 @@ title: VA Form Project Configuration Policy (extensions, languages, geography)
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-12-13
+last_updated: 2026-12-16
 ---
 
 # VA Form Project Configuration Policy
@@ -1121,6 +1121,12 @@ to the project's own languages when it sets `web_intake_available_locales`;
 `constraint_message::` columns (choices: `label::`). The WHO `language` list
 (the interview language) is the project's display locales; narration languages
 are a separate `narr_language` list, so the two axes stay apart.
+
+Owner decision 2026-11-18: the WHO Interview language question (`language`)
+on the web, Collect and Collect Plus offers the project's Narration languages
+setting (`en` kept for English). The ODK form still builds that question from
+the questionnaire locales (`en`, `hi`); ODK is left as it is for now
+(`digitva-te2a`).
 
 **Site-local rows.** Rows in a deployed workbook that the generated form lacks
 (and the reverse) are reported by `flask xlsform diff --workbook <path>

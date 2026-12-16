@@ -3,7 +3,7 @@ title: Local WHO ICD-11 API Runtime
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-01
+last_updated: 2026-12-16
 ---
 
 # Local WHO ICD-11 API Runtime
@@ -91,6 +91,21 @@ The server architecture and follow-up remain:
 
 - Servers use the official `whoicd/icd-api` container. This is settled
   (owner 2026-10-26), not a stopgap: it is what WHO recommends.
+- The Android bridge (`mobile/digitva-collect/modules/digitva-icd11`: NativeAOT
+  `libdigitva_icd11.so`, `Bridge.cs`, `shim.c`, Kotlin service) is the primary
+  ICD-11 and DORIS use case (owner 2026-10-29). The phone does the whole web
+  DORIS coding flow completely offline, with no server call: search with
+  badges, Use, Build, details, hierarchy, maternal and perinatal related
+  terms, axes and postcoordination options, selection check, DORIS, CoDEdit,
+  UCOD, rules, errors, VA definitions, allowability and save. The desktop
+  station's Rust host (`vendor/who-icd11-api`, `desktop/`) is secondary and not
+  for Android; the server keeps WHO's container for online coding. The Rust ICD
+  host (`digitva-icd11-server`) is not a server path.
+- Engine version (owner 2026-10-25): stay on DorisRuleEngine 1.1.176
+  (`whoicd/icd-api:2.6.0`) on the server and Collect Plus alike, and move both
+  to 1.2.1 only when WHO ships it in an official ICD-API image. On the
+  10,010-case suite the server's 1.1.176 matched the 1.2.1 reference on cause,
+  URI, reject, report and errors for every case (2026-10-25).
 - The offline engines (desktop host, Collect Plus `.so` bundle) stay
   experimental. On 2026-10-28 the owner explicitly overrode the earlier public
   publication hold for the latest signed Collect Plus APK, alongside Collect

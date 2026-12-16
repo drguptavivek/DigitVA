@@ -9,7 +9,7 @@ import { clearStatsCache } from "./stats/cache";
 const MAX_ENTRIES = 200;
 const entries = new Map<string, unknown>();
 
-/** The key of one response: the user, then every part that changes it (screen, project, filters, tab, page). Undefined without a user: nothing is cached. */
+/** The key of one response: the user, then every part that changes it (screen, project, filters, tab, page). A new server-side filter or sort param on QueueScreen, DeathsList or CollectionScreen must join the key, or a revisit shows another filter's rows; client-only filters need not. Undefined without a user: nothing is cached. */
 export function screenKey(userId: string | undefined, ...parts: unknown[]): string | undefined {
   return userId ? JSON.stringify([userId, ...parts]) : undefined;
 }

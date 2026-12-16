@@ -316,11 +316,25 @@ Files: `scripts/deploy-staging.sh`, `scripts/deploy-server.sh`, `scripts/ssm.sh`
 Before the owner's go, audit the diff since the deployed commit for old-APK
 compatibility (error codes, response shapes, session refusal) and for anything
 that could drop unsent work (`AGENTS.md`, "Staging and production"). Staging
-has real user accounts and phones on older APKs.
+has real user accounts and phones on older APKs. The baseline is the oldest
+field APK still active (`android-release-builds.md`).
+
+Before the deploy:
+
+- Check the Celery queues are empty on the worker:
+  `celery -A make_celery inspect active` and `celery -A make_celery inspect reserved`.
+- Take EBS snapshots of both backend volumes (root and `/data`) and wait for
+  them to complete. Prune older pre-deploy snapshot sets only by the rules in
+  `private/ops-notes.md`. Snapshot ids go only in `private/`.
 
 ```bash
 scripts/deploy-staging.sh "$SERVER_SHA"     # full 40-character lowercase sha, from the Mac
 ```
+
+After the deploy: `/health` returns 200, migrations are at head, containers
+are healthy, and the app, worker and beat logs show no error lines for 10
+minutes. Record the deploy in `CHANGELOG.md`. Instance ids, snapshot ids,
+backup names and server checksums go only in `private/`.
 
 What it does, from the scripts:
 
@@ -347,6 +361,17 @@ sha contains every revision the release applied; otherwise `boot.sh` stops and
 the app stays down. Then downgrade with the new image first (when the release
 notes say the migration is reversible) or restore the pre-deploy backup, then
 redeploy the old sha (`split-production-deploy.md`, section 6).
+
+Offering new APKs to staging phones (owner's go, in the session):
+
+- Copy the pinned APKs out of the running `minerva_app` image
+  (`/opt/digitva/android/`) into `private/android-hosted` on the server. Run
+  `sha256sum -c` against the pins before the move.
+- Check that `/api/v1/app/android/latest` (and `?variant=plus`) and both
+  download routes return the new version and matching hashes.
+- Record it in `android-release-builds.md` and `CHANGELOG.md`. Rollback is
+  renaming the files to `.off`. A phone that updated cannot downgrade without
+  an uninstall, which loses unsent work; say so in the report.
 
 Production uses `scripts/deploy-server.sh` by the steps in
 [Split Production Deploy Runbook](split-production-deploy.md). There is no

@@ -92,6 +92,18 @@ def pytest_report_to_serializable(report):
     return data
 
 
+def pytest_collection_modifyitems(config, items):
+    """Queue tests/migrations first.
+
+    Each migration module replays the whole chain, ICD-11 bulk loads included,
+    on its own database, so those modules are the slowest units loadfile hands
+    out. Started last, they leave a tail of a few minutes on a few workers
+    while the rest sit idle; started first, they overlap with the fast tests.
+    The sort is stable and every worker applies it, so the collections still
+    match."""
+    items.sort(key=lambda item: "/tests/migrations/" not in str(item.path))
+
+
 def pytest_configure(config):
     """Terminate stale connections to the test database before collection."""
     if _is_xdist_controller(config):

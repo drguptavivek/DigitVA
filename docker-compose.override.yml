@@ -50,12 +50,16 @@ services:
     # OOM-killed on 2026-11-30 with two suites at once (a lone -n 4 peaked 846m).
     # max_locks_per_transaction: each xdist worker's create_all/drop_all over the
     # full schema exhausted the default 64 ("out of shared memory", digitva-kdf8).
+    # 4g and 60 connections leave room for `make check-py` at -n 8 (8 worker
+    # databases plus dev sessions). synchronous_commit=off speeds the tests'
+    # create_all/drop_all and migration replays; a crash loses at most the last
+    # few dev transactions, never corrupts (fsync stays on).
     # The rest repeats docker-compose.yml's command, which `command` replaces whole.
     command: >
       postgres
       -c shared_buffers=128MB
       -c effective_cache_size=512MB
-      -c max_connections=40
+      -c max_connections=60
       -c work_mem=4MB
       -c maintenance_work_mem=64MB
       -c wal_buffers=8MB
@@ -63,7 +67,8 @@ services:
       -c idle_in_transaction_session_timeout=30000
       -c log_min_duration_statement=1000
       -c max_locks_per_transaction=256
+      -c synchronous_commit=off
     deploy:
       resources:
         limits:
-          memory: 2g
+          memory: 4g

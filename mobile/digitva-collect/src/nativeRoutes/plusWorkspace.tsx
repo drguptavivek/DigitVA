@@ -165,7 +165,7 @@ function Workspace({ mode, vaSid, training = false }: { mode: WorkspaceMode; vaS
   // The collection gate passes /training/* through: a training account that cannot reach the server goes home.
   if (training && (account.needs_sign_in || account.terms_required || account.access_blocked)) return <RedirectHome />;
   const allowed = training
-    ? mode === "coding" && account.training_coding_access === true
+    ? (mode === "coding" || mode === "view") && account.training_coding_access === true
     : mode === "view" || (mode === "reviewing" ? account.reviewing_access : account.coding_access);
   if (!allowed) {
     return <Screen title={t("workspaceTitle")}>
@@ -248,5 +248,7 @@ export function PlusWorkspace() {
 export function PlusTrainingCoding() {
   const params = useLocalSearchParams<Params>();
   const vaSid = first(params.vaSid)?.trim();
-  return <Workspace mode="coding" vaSid={vaSid || undefined} training />;
+  // View case in My coded cases opens the case read-only (digitva-vif1l); the queue itself is always coding.
+  const mode = vaSid && first(params.mode) === "view" ? "view" : "coding";
+  return <Workspace mode={mode} vaSid={vaSid || undefined} training />;
 }

@@ -150,7 +150,9 @@ function hasWorkspaceRole(roles: string[], mode: WorkspaceMode, training = false
   return true;
 }
 
-function currentPathMode(forcedMode: WorkspaceMode | undefined, routeMode: string | undefined): WorkspaceMode | "home" {
+/** A `view` of a case wins over the screen's forced mode: View case on a training queue opens read-only (digitva-vif1l). */
+export function currentPathMode(forcedMode: WorkspaceMode | undefined, routeMode: string | undefined, vaSid?: string): WorkspaceMode | "home" {
+  if (routeMode === "view" && vaSid) return "view";
   if (forcedMode) return forcedMode;
   if (routeMode === "coding" || routeMode === "reviewing" || routeMode === "view") return routeMode;
   return "home";
@@ -167,11 +169,14 @@ function WorkspaceScreen({ forcedMode, training: trainingRoute = false }: { forc
   // The queue's first settled view only corrects the URL (a stale or missing project): it replaces, never pushes.
   const queueSettled = useRef(false);
   const vaSid = first(params.vaSid)?.trim();
-  const mode = currentPathMode(forcedMode, first(params.mode));
+  const mode = currentPathMode(forcedMode, first(params.mode), vaSid);
   // A queue that remounts (back from a case) or a mode change starts unsettled again: its first settle replaces.
   useEffect(() => { queueSettled.current = false; }, [mode, vaSid]);
   const training = trainingRoute;
-  const trainingHome = mode === "reviewing" ? TRAINING_ROUTES.review : TRAINING_ROUTES.coding;
+  // The training queue a case belongs to follows the screen (a view keeps its queue), not the open mode.
+  const trainingReviewing = (forcedMode ?? mode) === "reviewing";
+  const trainingHome = trainingReviewing ? TRAINING_ROUTES.review : TRAINING_ROUTES.coding;
+  const trainingCaseRoute = trainingReviewing ? TRAINING_REVIEWING_CASE_ROUTE : TRAINING_CODING_CASE_ROUTE;
   const { bootstrap, loginUrl, reload } = useAppState();
   const styles = useUiStyles();
   const { ui } = useTheme();
@@ -201,10 +206,10 @@ function WorkspaceScreen({ forcedMode, training: trainingRoute = false }: { forc
   useEffect(() => {
     // replace, not setParams: setParams keeps keys it is not given a value for.
     if (caseWithQueueParams) router.replace({
-      pathname: training ? (mode === "reviewing" ? TRAINING_REVIEWING_CASE_ROUTE : TRAINING_CODING_CASE_ROUTE) : "/workspace",
+      pathname: training ? trainingCaseRoute : "/workspace",
       params: { vaSid, mode, ...(section ? { section } : {}) },
     });
-  }, [caseWithQueueParams, router, vaSid, mode, section, training]);
+  }, [caseWithQueueParams, router, vaSid, mode, section, training, trainingCaseRoute]);
 
   useEffect(() => {
     const request = ++requestGeneration.current;
@@ -293,7 +298,8 @@ function WorkspaceScreen({ forcedMode, training: trainingRoute = false }: { forc
   const projects = activeBootstrap.access?.projects ?? [];
   const isAdmin = Boolean(activeBootstrap.access?.is_admin);
 
-  if (mode !== "home" && !hasWorkspaceRole(roles, mode, training, activeBootstrap.access?.training?.areas)) {
+  // On a training route the screen's own area gates every mode, a view included.
+  if (mode !== "home" && !hasWorkspaceRole(roles, training ? forcedMode ?? mode : mode, training, activeBootstrap.access?.training?.areas)) {
     return <WebShell title={t("workspaceTitle")}>
       <ContextualHelpBanner screen={mode === "reviewing" ? "reviewing" : "coding"} />
       <View style={styles.card}>
@@ -327,7 +333,7 @@ function WorkspaceScreen({ forcedMode, training: trainingRoute = false }: { forc
       api={api}
       section={first(params.section)}
       onSectionChange={(code) => router.setParams({ section: code })}
-      onExit={() => mode === "view" ? router.replace("/workspace") : training ? router.replace(trainingHome as never) : router.replace(mode === "reviewing" ? "/reviewing" : "/coding")}
+      onExit={() => training ? router.replace(trainingHome as never) : mode === "view" ? router.replace("/workspace") : router.replace(mode === "reviewing" ? "/reviewing" : "/coding")}
       renderDoris={(workspace, onSaved, onDone) => <DorisPanel
         workspace={workspace}
         api={api}
@@ -362,7 +368,7 @@ function WorkspaceScreen({ forcedMode, training: trainingRoute = false }: { forc
       queueSettled.current = true;
     }}
     onOpen={(identity) => router.push({
-      pathname: trainingRoute ? (identity.mode === "reviewing" ? TRAINING_REVIEWING_CASE_ROUTE : TRAINING_CODING_CASE_ROUTE) : "/workspace",
+      pathname: trainingRoute ? trainingCaseRoute : "/workspace",
       params: { vaSid: identity.vaSid, mode: identity.mode },
     })}
   />

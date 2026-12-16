@@ -238,6 +238,12 @@ describe("browser workspace routes", () => {
       const wrongArea = await render(<TrainingCodingScreen />);
       expect(JSON.stringify(wrongArea.toJSON())).toContain("serverForbidden");
       await act(async () => { wrongArea.unmount(); });
+      // A view request is gated by the route's area too (digitva-vif1l).
+      mockRouteParams = { vaSid: "sid-5", mode: "view" };
+      const wrongAreaView = await render(<TrainingCodingScreen />);
+      expect(JSON.stringify(wrongAreaView.toJSON())).toContain("serverForbidden");
+      expect(wrongAreaView.root.findAllByType("case-workspace" as never)).toHaveLength(0);
+      await act(async () => { wrongAreaView.unmount(); });
     });
 
     test("the review queue and a case opened from Training go back to the Training menu", async () => {
@@ -257,6 +263,35 @@ describe("browser workspace routes", () => {
       expect(mockRouter.replace).toHaveBeenCalledWith("/training/reviewing");
       await act(async () => { caseView.unmount(); });
       expect(ReviewingScreen).toBeDefined();
+    });
+
+    test("View case from My coded cases opens read-only on the training route and goes back to the queue (digitva-vif1l)", async () => {
+      trainee(["coding"]);
+      const queue = await render(<TrainingCodingScreen />);
+      queue.root.findByType("queue-screen" as never).props.onOpen({ vaSid: "sid-4", mode: "view" });
+      expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/training/coding/case", params: { vaSid: "sid-4", mode: "view" } });
+      await act(async () => { queue.unmount(); });
+
+      mockRouteParams = { vaSid: "sid-4", mode: "view" };
+      const caseView = await render(<TrainingCodingScreen />);
+      const opened = caseView.root.findByType("case-workspace" as never).props;
+      expect(opened).toMatchObject({ vaSid: "sid-4", mode: "view" });
+      opened.onExit();
+      expect(mockRouter.replace).toHaveBeenCalledWith("/training/coding");
+      expect(mockRouter.replace).not.toHaveBeenCalledWith("/workspace");
+      await act(async () => { caseView.unmount(); });
+
+      // A view without a case is still the queue.
+      mockRouteParams = { mode: "view" };
+      const queueAgain = await render(<TrainingCodingScreen />);
+      expect(queueAgain.root.findByType("queue-screen" as never).props.mode).toBe("coding");
+      await act(async () => { queueAgain.unmount(); });
+
+      // A coding open on the same route is still forced to coding.
+      mockRouteParams = { vaSid: "sid-4", mode: "coding" };
+      const coding = await render(<TrainingCodingScreen />);
+      expect(coding.root.findByType("case-workspace" as never).props.mode).toBe("coding");
+      await act(async () => { coding.unmount(); });
     });
 
     test("the home sends a trainee with Start pending to /training once", async () => {

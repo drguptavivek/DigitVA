@@ -261,6 +261,31 @@ class CodingScopeTests(TrainingScopeBase):
         inside = self.post(f"/api/v1/coding/submissions/{REAL_SID}/code-now")
         self.assertNotEqual(inside.get_json().get("code"), "not_available")
 
+    def test_trainee_views_a_training_case_they_coded(self):
+        """digitva-vif1l: My coded cases > View case opens read-only on the training route."""
+        sid = sorted(self.training_sids)[0]
+        db.session.add(VaFinalAssessments(va_sid=sid, va_finassess_by=self.trainee.user_id,
+                                          va_conclusive_cod="J18.9"))
+        db.session.commit()
+        response = self.get(f"/api/v1/va/{sid}/workspace?mode=view&training=1")
+        self.assertEqual(response.status_code, 200, response.get_json())
+        case = response.get_json()["case"]
+        self.assertEqual(case["va_sid"], sid)
+        self.assertTrue(case["history_available"])  # a full VIEW, not the intake-only answers
+        # The view does not hang on the training scope: without training=1 the same
+        # read-only view comes back, so the fix is the route keeping mode=view.
+        outside = self.get(f"/api/v1/va/{sid}/workspace?mode=view")
+        self.assertEqual(outside.status_code, 200)
+        self.assertEqual(outside.get_json(), response.get_json())
+
+    def test_trainee_cannot_view_another_slots_case(self):
+        """digitva-vif1l: the view stays inside the trainee's own slot, with or without training=1."""
+        other = sorted(self._session_sids()[2])[0]
+        self.assertNotIn(other, self.training_sids)
+        for query in ("?mode=view&training=1", "?mode=view"):
+            response = self.get(f"/api/v1/va/{other}/workspace{query}")
+            self.assertEqual(response.status_code, 403, (query, response.get_json()))
+
     def test_history_and_output_summary_split_by_scope(self):
         sid = sorted(self.training_sids)[0]
         for coded in (sid, REAL_SID):

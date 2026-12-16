@@ -250,6 +250,10 @@ Its sub-items follow the training roles the user holds:
   permission areas remain `interview`, `coding`, and `review`; reporting uses
   the existing interview-area registration permissions. Legacy training URLs
   redirect into this namespace while retaining record and revision parameters.
+- Both training case routes honour `mode=view` with a case id: a read-only
+  view of a case the trainee coded or reviewed (My coded cases, View case),
+  gated by that route's area, whose exit returns to the training queue
+  (digitva-vif1l).
 - The JSON API is `GET /api/v1/training/me` (the participations, the areas to
   show, whether onboarding is pending) and `POST /api/v1/training/me/start`
   (browser writes carry `X-CSRFToken`, JSON included). The menu needs no

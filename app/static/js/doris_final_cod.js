@@ -1,9 +1,9 @@
 // Masked ICD-11 Step 2 host (digitva-0n3): confirms the final underlying
 // cause with the shared ICD-11 picker. No certificate and no Process; the
-// Step 1 DORIS run is shown read-only through renderSummary. The server
-// derives which choice was used, so nothing here reports provenance.
+// Step 1 DORIS run is shown read-only through renderSummary. Only the chosen
+// code is saved; nothing records which quick pick produced it.
 import { createIcd11Picker, attachAutoSearch } from './digitva_icd11_picker.js?v=6';
-import { renderSummary } from './doris_result_summary.js?v=7';
+import { renderSummary, usableDorisCode, useDorisLabel } from './doris_result_summary.js?v=7';
 
 (function () {
   'use strict';
@@ -91,6 +91,22 @@ import { renderSummary } from './doris_result_summary.js?v=7';
     if (processing) {
       renderSummary(host.querySelector('[data-doris-summary]'), processing, parsed(host.querySelector('[data-step1-certificate]')) || {}, function (code) {
         return transport.post('codeinfo', {schema_version: 1, code: code}).then(function (data) { return data.item ? data.item.title : ''; });
+      });
+    }
+    // DORIS's suggestion from the saved Step 1 run (digitva-2k8rz): shown once WHO confirms the code, checked again on the click.
+    var useDoris = host.querySelector('[data-final-use-doris]');
+    if (processing && useDoris) {
+      var dorisTitles = {};
+      usableDorisCode(processing, function (code) {
+        return transport.post('codeinfo', {schema_version: 1, code: code}).then(function (data) {
+          if (data.item) dorisTitles[code] = text(data.item.title);
+          return Boolean(data.item);
+        }, function () { return false; });
+      }).then(function (code) {
+        if (!code) return;
+        useDoris.hidden = false;
+        useDoris.textContent = useDorisLabel(code, dorisTitles[code]);
+        useDoris.addEventListener('click', function () { picker.resolveAndStage(panel, code, message); });
       });
     }
     // The Step 1 underlying cause was validated when Step 1 was saved.

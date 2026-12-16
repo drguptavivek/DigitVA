@@ -3,7 +3,7 @@ title: Coder Browser Presentation
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-18
+last_updated: 2026-12-16
 ---
 
 # Coder browser presentation
@@ -95,6 +95,8 @@ assessment screens:
 - Other conditions is one searchable multi-select.
 - Step 2 shows the coder's Step 1 causes, and any previous final assessment,
   above the Step 2 fields.
+- Final COD fields offer quick-pick buttons for Step 1 causes and SmartVA
+  (docs/policy/final-cod-quick-picks.md).
 - Not Codeable is its own screen: explanation, reason, Report Issue, and a way
   back to the assessment.
 - A save forwards the field's `search_id` and the chosen code and rank, as

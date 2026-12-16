@@ -326,6 +326,24 @@ class TestMaskedDorisReviewing(BaseTestCase):
         self.assertNotIn(_SMARTVA_CAUSE, body)
         self.assertNotIn('id="reviewer-select2-root"', body)
         self.assertNotIn('id="reviewerFinalCodForm"', body)
+        # Masked Step 1 stays blind: no SmartVA quick pick in its DORIS editor (digitva-2k8rz).
+        self.assertIn("data-doris-final-use", body)
+        self.assertNotIn("data-final-use-code", body)
+        self.assertNotIn("Use SmartVA result", body)
+
+    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1B10.Z")
+    def test_unmasked_doris_active_review_offers_smartva_quick_pick(self, _mapping):
+        # digitva-2k8rz: the reviewer's unmasked DORIS final (va_form.py category
+        # panel, active review only) carries the SmartVA quick pick.
+        sid = self._start_review(smartva_icd="A16.9")
+        self._mode(masked=False, doris=True)
+
+        body = self._panel(sid)
+
+        self.assertIn('id="reviewerUnmaskedFinalForm"', body)
+        self.assertIn('id="reviewer-doris-editor"', body)
+        self.assertIn('data-final-use-code="1B10.Z"', body)
+        self.assertIn("Use SmartVA result: 1B10.Z", body)
 
     def test_step1_saves_land_on_resume_not_a_reload(self):
         # Reloading /reviewing/start/<sid> re-runs the start, which is refused
@@ -650,13 +668,16 @@ class TestMaskedDorisReviewing(BaseTestCase):
             return submit_reviewer_final_cod(self.reviewer, sid, conclusive_cod=conclusive, **kwargs)
 
     @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1C62.Z")
-    def test_step2_provenance_doris_wins_tie_and_envelopes_stay_null(self, _mapping):
+    def test_step2_records_only_the_final_code_and_envelopes_stay_null(self, _mapping):
+        # Owner 2026-12-16 (digitva-2k8rz): no final_ucod_source lineage.
         sid = self._start_review(smartva_icd="B24")
         step1 = self._reviewer_step1(sid)
 
         final = self._finalize(sid, _HIV)
 
-        self.assertEqual(final.cod_entry_mode_snapshot["final_ucod_source"], "doris")
+        self.assertEqual(final.va_conclusive_cod, _HIV)
+        self.assertEqual(final.cod_entry_mode_snapshot["cod_entry_mode"], "doris")
+        self.assertNotIn("final_ucod_source", final.cod_entry_mode_snapshot)
         self.assertEqual(final.source_reviewer_initial_assessment_id, step1.va_riniassess_id)
         sql_null = db.session.execute(
             db.text(
@@ -667,24 +688,6 @@ class TestMaskedDorisReviewing(BaseTestCase):
             {"id": final.va_rfinassess_id},
         ).scalar_one()
         self.assertTrue(sql_null)
-
-    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1A00/1A01")
-    def test_step2_provenance_smartva(self, _mapping):
-        sid = self._start_review(smartva_icd="A00.9")
-        self._reviewer_step1(sid)
-
-        final = self._finalize(sid, "1A01 Intestinal infection")
-
-        self.assertEqual(final.cod_entry_mode_snapshot["final_ucod_source"], "smartva")
-
-    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1A00")
-    def test_step2_provenance_own(self, _mapping):
-        sid = self._start_review(smartva_icd="A00.9")
-        self._reviewer_step1(sid)
-
-        final = self._finalize(sid, "BA41.Z Acute myocardial infarction")
-
-        self.assertEqual(final.cod_entry_mode_snapshot["final_ucod_source"], "own")
 
     def test_step2_refuses_a_certificate(self):
         sid = self._start_review()

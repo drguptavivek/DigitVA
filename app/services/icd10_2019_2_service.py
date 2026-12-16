@@ -995,6 +995,19 @@ def export_icd10_2019_2_policy_xlsx() -> bytes:
     return buffer.getvalue()
 
 
+def is_icd10_catalogue_code(code: str | None) -> bool:
+    """Whether ``code`` is an active ICD-10 2019 catalogue code (primary-key lookup).
+
+    The final COD quick picks hide SmartVA's ICD-10 button for a code that is
+    not in the catalogue (docs/policy/final-cod-quick-picks.md, digitva-2k8rz).
+    """
+    text = code.strip().upper() if isinstance(code, str) else ""
+    if not text or text == "NAN":
+        return False
+    row = db.session.get(MasIcd1020192, text)
+    return bool(row and row.is_active)
+
+
 def search_icd10_2019_2_coding_choices(va_sid: str, query: str) -> list[dict[str, str | bool | None]]:
     """Search selectable ICD-10 codes for one death's COD box.
 

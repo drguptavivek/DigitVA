@@ -16,7 +16,6 @@ from app.models import (
     VaFinalAssessments,
     VaReviewerFinalAssessments,
     VaReviewerInitialAssessments,
-    VaSmartvaResults,
     VaStatuses,
     VaSubmissionPayloadVersion,
     VaSubmissions,
@@ -26,11 +25,9 @@ from app.services import training_scope
 from app.services.authz import Action, Reason, can
 from app.services.cod_entry_mode import (
     cod_entry_mode_snapshot,
-    final_ucod_source,
     is_masked,
     part1_line1_cod,
     project_mode,
-    smartva_icd11_alternatives,
 )
 from app.services.doris_certificate import DorisCertificateError
 from app.services.doris_prefill import doris_prefill_record
@@ -625,20 +622,6 @@ def submit_reviewer_final_cod(
         if verified_certificate is not None
         else cod_entry_mode_snapshot(project, who_image_digest)
     )
-    if mode == "masked_doris":
-        # Derived server-side, never trusted from the client; "doris" is the
-        # reviewer's own Step 1 cause and wins a tie with SmartVA.
-        smartva = db.session.scalar(
-            sa.select(VaSmartvaResults).where(
-                VaSmartvaResults.va_sid == va_sid,
-                VaSmartvaResults.va_smartva_status == VaStatuses.active,
-            )
-        )
-        snapshot["final_ucod_source"] = final_ucod_source(
-            conclusive_cod,
-            reviewer_initial.va_antecedent_cod,
-            smartva_icd11_alternatives(smartva),
-        )
 
     if _reviewer_social_autopsy_required(
         va_sid, submission

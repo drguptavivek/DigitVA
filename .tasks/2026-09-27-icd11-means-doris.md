@@ -4,6 +4,9 @@
   migrations `a3f7c1d8e5b2`, `b8e2d4f6a1c3`). Step 2's first choice is the
   Step 1 underlying cause, labelled so (owner, 2026-09-27). Kept as the
   design record; lasting rules live in `docs/policy/doris-cod-workflow.md`.
+- Superseded on provenance (2026-12-16, `digitva-2k8rz`): decision 3 below
+  no longer holds. `final_ucod_source` is not recorded; only the final code
+  is (docs/policy/final-cod-quick-picks.md).
 - Priority: P1
 - Created: 2026-09-27
 - Policy baseline: `docs/policy/doris-cod-workflow.md`, "Decided 2026-09-27"

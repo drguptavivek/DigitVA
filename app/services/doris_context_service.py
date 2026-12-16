@@ -93,23 +93,34 @@ def _smartva_text(value) -> str | None:
     return value if value and value != "NaN" else None
 
 
-def masked_step2_context(step1, smartva, redact_pii: bool) -> dict:
-    """Template data for the masked DORIS Step 2 picker host.
+def smartva_quick_use_context(smartva) -> dict:
+    """Template data for a "Use SmartVA result" button in a DORIS final step.
 
-    The picker's API URLs default in the template from ``va_sid``. The
-    SmartVA quick-use gets its ICD-11 label (with titles from the WHO API)
-    and the cause and likelihood as SmartVA gives them, looked up once here.
+    The ICD-11 label (with titles from the WHO API) and the cause and
+    likelihood as SmartVA gives them, looked up once here. Masked Step 2 and
+    the unmasked DORIS final step share it (digitva-2k8rz).
     """
     cause = _smartva_text(smartva.va_smartva_cause1) if smartva else None
     likelihood = _smartva_text(smartva.va_smartva_likelihood1) if smartva else None
+    alternatives = smartva_icd11_alternatives(smartva)
     return {
-        "smartva_icd11_alternatives": smartva_icd11_alternatives(smartva),
+        "smartva_icd11_alternatives": alternatives,
         "smartva_icd11_label": (
             icd11_alternatives_label(smartva_icd11_mapping(_smartva_text(smartva.va_smartva_cause1icd)))
-            if smartva
+            if alternatives
             else None
         ),
         "smartva_cause_text": ", ".join(part for part in (cause, likelihood) if part) or None,
+    }
+
+
+def masked_step2_context(step1, smartva, redact_pii: bool) -> dict:
+    """Template data for the masked DORIS Step 2 picker host.
+
+    The picker's API URLs default in the template from ``va_sid``.
+    """
+    return {
+        **smartva_quick_use_context(smartva),
         "step1_doris_certificate": (
             _redacted(step1.doris_certificate, redact_pii) if step1 else None
         ),

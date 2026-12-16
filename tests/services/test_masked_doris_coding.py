@@ -22,7 +22,6 @@ from app.models import (
     VaSubmissions,
     VaUserAccessGrants,
 )
-from app.services.cod_entry_mode import final_ucod_source as _final_ucod_source
 from app.services.submission_payload_version_service import ensure_active_payload_version
 from app.services.workflow.definition import WORKFLOW_CODING_IN_PROGRESS
 from app.services.workflow.state_store import set_submission_workflow_state
@@ -624,10 +623,34 @@ class TestMaskedDorisCoding(BaseTestCase):
         self.assertIn('data-final-search-code="1A00"', body)
         self.assertNotIn("data-final-use-code", body)
 
+    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1B10.Z")
+    def test_unmasked_doris_final_offers_smartva_quick_pick(self, _mapping):
+        # digitva-2k8rz: the coder's unmasked DORIS final GET (va_form.py
+        # vafinalasses) carries the SmartVA quick pick, and none without SmartVA.
+        self._mode(masked=False, doris=True)
+        self._login(self.base_coder_id)
+        with_smartva = self._start_coder(smartva_icd="A16.9")
+        body = self.client.get(_STEP2_URL.format(sid=with_smartva)).get_data(as_text=True)
+        self.assertIn('id="coder-doris-editor"', body)
+        self.assertIn('data-final-use-code="1B10.Z"', body)
+        self.assertIn("Use SmartVA result: 1B10.Z", body)
+        self.assertLess(body.index("data-doris-final-use"), body.index('data-final-use-code="1B10.Z"'))
+
+    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1B10.Z")
+    def test_unmasked_doris_final_without_smartva_has_no_smartva_pick(self, _mapping):
+        self._mode(masked=False, doris=True)
+        self._login(self.base_coder_id)
+        sid = self._start_coder()
+        body = self.client.get(_STEP2_URL.format(sid=sid)).get_data(as_text=True)
+        self.assertIn('id="coder-doris-editor"', body)
+        self.assertNotIn("data-final-use-code", body)
+
     @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value=None)
-    def test_step2_labels_step1_cause_not_doris_result(self, _mapping):
-        # The one-click choice is the coder's Step 1 underlying cause, not
-        # DORIS's computed code; DORIS's result stays as information.
+    def test_step2_offers_doris_result_then_step1_cause(self, _mapping):
+        # Owner 2026-12-16 (digitva-2k8rz): Step 2 offers DORIS's suggestion
+        # from the Step 1 run first (shown by the script once WHO confirms
+        # it), then the coder's own Step 1 underlying cause; the Step 1
+        # immediate cause is a certificate line, not a button.
         sid = self._start_coder()
         self._step1_row(sid, underlying="1C62.Z HIV disease")
         self._login(self.base_coder_id)
@@ -635,7 +658,9 @@ class TestMaskedDorisCoding(BaseTestCase):
         body = self.client.get(_STEP2_URL.format(sid=sid)).get_data(as_text=True)
 
         self.assertIn("Use Step 1 underlying cause: 1C62.Z HIV disease", body)
-        self.assertNotIn("Use DORIS result", body)
+        self.assertIn("data-final-use-doris hidden>Use DORIS result", body)
+        self.assertLess(body.index("data-final-use-doris"), body.index("Use Step 1 underlying cause"))
+        self.assertNotIn("Use Step 1 immediate cause", body)
         self.assertIn("DORIS result from Step 1 (for information)", body)
 
     @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value=None)
@@ -672,14 +697,19 @@ class TestMaskedDorisCoding(BaseTestCase):
         return self._final(sid)
 
     @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1A00")
-    def test_step2_provenance_doris(self, _mapping):
+    def test_step2_records_only_the_final_code(self, _mapping):
+        # Owner 2026-12-16 (digitva-2k8rz): the lineage of the final COD is
+        # not recorded; the snapshot holds no final_ucod_source, whichever
+        # quick pick or search produced the code.
         sid = self._start_coder(smartva_icd="A00.9")
         step1 = self._step1_row(sid)
         self._login(self.base_coder_id)
 
-        final = self._save_step2(sid, _TB)
+        final = self._save_step2(sid, "1A00 Cholera")
 
-        self.assertEqual(final.cod_entry_mode_snapshot["final_ucod_source"], "doris")
+        self.assertEqual(final.va_conclusive_cod, "1A00 Cholera")
+        self.assertEqual(final.cod_entry_mode_snapshot["cod_entry_mode"], "doris")
+        self.assertNotIn("final_ucod_source", final.cod_entry_mode_snapshot)
         self.assertEqual(final.source_initial_assessment_id, step1.va_iniassess_id)
         # Envelopes stay on the Step 1 row (decision 4).
         self.assertIsNone(final.doris_certificate)
@@ -694,53 +724,6 @@ class TestMaskedDorisCoding(BaseTestCase):
             {"id": final.va_finassess_id},
         ).scalar_one()
         self.assertTrue(sql_null)
-
-    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1A00")
-    def test_step2_provenance_smartva(self, _mapping):
-        sid = self._start_coder(smartva_icd="A00.9")
-        self._step1_row(sid)
-        self._login(self.base_coder_id)
-
-        final = self._save_step2(sid, "1A00 Cholera")
-
-        self.assertEqual(final.cod_entry_mode_snapshot["final_ucod_source"], "smartva")
-
-    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1A00/1A01")
-    def test_step2_provenance_smartva_any_who_alternative(self, _mapping):
-        sid = self._start_coder(smartva_icd="A00.9")
-        self._step1_row(sid)
-        self._login(self.base_coder_id)
-
-        final = self._save_step2(sid, "1A01 Intestinal infection")
-
-        self.assertEqual(final.cod_entry_mode_snapshot["final_ucod_source"], "smartva")
-
-    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1A00")
-    def test_step2_provenance_own(self, _mapping):
-        sid = self._start_coder(smartva_icd="A00.9")
-        self._step1_row(sid)
-        self._login(self.base_coder_id)
-
-        final = self._save_step2(sid, "BA41.Z Acute myocardial infarction")
-
-        self.assertEqual(final.cod_entry_mode_snapshot["final_ucod_source"], "own")
-
-    @patch("app.services.cod_entry_mode.smartva_icd11_mapping", return_value="1B10.Z")
-    def test_step2_tie_between_doris_and_smartva_records_doris(self, _mapping):
-        # Tie rule: the final code equals both the Step 1 (DORIS) underlying
-        # cause and SmartVA's WHO target -> doris.
-        sid = self._start_coder(smartva_icd="A16.9")
-        self._step1_row(sid, underlying=_TB)
-        self._login(self.base_coder_id)
-
-        final = self._save_step2(sid, _TB)
-
-        self.assertEqual(final.cod_entry_mode_snapshot["final_ucod_source"], "doris")
-
-    def test_final_ucod_source_compares_code_expressions(self):
-        self.assertEqual(_final_ucod_source("1b10.z typed", _TB, []), "doris")
-        self.assertEqual(_final_ucod_source("1A00 Cholera", None, ["1A00"]), "smartva")
-        self.assertEqual(_final_ucod_source("not a code", _TB, ["1A00"]), "own")
 
     def test_step2_refuses_a_certificate(self):
         sid = self._start_coder()

@@ -1203,6 +1203,27 @@ describe("Step 1 result card and final cause picker (digitva-l5fw)", () => {
     await act(async () => tree.unmount());
   });
 
+  it("masked Step 2 offers the Step 1 DORIS result first, then the Step 1 underlying cause and SmartVA (digitva-2k8rz)", async () => {
+    const base = makeWorkspace({ step: "final", masked: true });
+    const workspace = {
+      ...base,
+      assessments: { ...base.assessments, initial: { immediate_cod: "Pneumonia", antecedent_cod: "CA41" } },
+      smartva: { age: "40", gender: "Male", key_symptoms: [null, null, null], causes: [{ rank: 1, cause: "Stroke", icd10: "I64", icd11: "8B20", likelihood: null }], symptoms: [] },
+    } as unknown as WorkspacePayload;
+    const api = apiFor();
+    const { tree } = renderPanel(workspace, api);
+    await act(async () => flush());
+    const text = allText(tree);
+    const order = ["Use DORIS result: CA40", "Use Step 1 underlying cause", "Use SmartVA result: 8B20"].map((label) => text.indexOf(label));
+    expect(order.every((at, index) => at >= 0 && (index === 0 || at > order[index - 1]))).toBe(true);
+    expect(text).not.toContain("Use Step 1 immediate cause");
+    await act(async () => quickButton(tree, "Use DORIS result").props.onPress());
+    await act(async () => flush());
+    expect(api.getDorisCodeInfo).toHaveBeenCalledWith("sid-1", "CA40");
+    expect(byLabel(tree, "Save final cause").props.disabled).toBe(false);
+    await act(async () => tree.unmount());
+  });
+
   it("a single SmartVA ICD-11 target is a one-tap quick-add", async () => {
     const base = makeWorkspace({ step: "final", masked: true });
     const workspace = { ...base, smartva: { age: "40", gender: "Male", key_symptoms: [null, null, null], causes: [{ rank: 1, cause: "Stroke", icd10: "I64", icd11: "8B20", likelihood: null }], symptoms: [] } } as unknown as WorkspacePayload;
@@ -1218,6 +1239,48 @@ describe("Step 1 result card and final cause picker (digitva-l5fw)", () => {
     expect(allText(tree)).not.toContain("Your Step 1 assigned causes");
     expect(quickButton(tree, "Use DORIS result")).toBeDefined();
     await act(async () => tree.unmount());
+  });
+
+  // digitva-2k8rz: the unmasked DORIS final step offers SmartVA too; the Step 1 editor never does.
+  const smartvaOf = (icd11: string | null) => ({ age: "40", gender: "Male", key_symptoms: [null, null, null], causes: [{ rank: 1, cause: "Stroke", icd10: "I64", icd11, icd11_label: icd11 ? `${icd11} — Stroke title` : null, likelihood: "0.6" }], symptoms: [] });
+
+  it("unmasked final step quick-adds a single SmartVA target after the DORIS result and checks it with WHO", async () => {
+    const api = apiFor();
+    const { tree } = renderPanel({ ...makeWorkspace({ step: "final" }), smartva: smartvaOf("8B20") } as unknown as WorkspacePayload, api);
+    await act(async () => { byLabel(tree, "Process current certificate").props.onPress(); await flush(); });
+    const text = allText(tree);
+    expect(text).toContain("Use SmartVA result: 8B20 — Stroke title (Stroke, 0.6)");
+    expect(text.indexOf("Use DORIS result")).toBeLessThan(text.indexOf("Use SmartVA result"));
+    await act(async () => quickButton(tree, "Use SmartVA result").props.onPress());
+    await act(async () => flush());
+    expect(api.getDorisCodeInfo).toHaveBeenCalledWith("sid-1", "8B20");
+    expect(byLabel(tree, "Save final COD").props.disabled).toBe(false);
+    await act(async () => tree.unmount());
+  });
+
+  it("unmasked final step offers a SmartVA search for several targets", async () => {
+    const { tree } = renderPanel({ ...makeWorkspace({ step: "final" }), smartva: smartvaOf("CA40/CA41") } as unknown as WorkspacePayload, apiFor());
+    await act(async () => { byLabel(tree, "Process current certificate").props.onPress(); await flush(); });
+    expect(quickButton(tree, "Search SmartVA result")).toBeDefined();
+    await act(async () => tree.unmount());
+  });
+
+  it("offline one-step editor (unmasked, step initial) offers the on-device SmartVA result too", async () => {
+    const { tree } = renderPanel({ ...makeWorkspace({ step: "initial" }), smartva: smartvaOf("8B20") } as unknown as WorkspacePayload, apiFor());
+    await act(async () => { byLabel(tree, "Process current certificate").props.onPress(); await flush(); });
+    expect(quickButton(tree, "Use DORIS result")).toBeDefined();
+    expect(quickButton(tree, "Use SmartVA result")).toBeDefined();
+    await act(async () => tree.unmount());
+  });
+
+  it("shows no SmartVA choice without a result or a mapped target, nor in masked Step 1", async () => {
+    for (const [step, masked, smartva] of [["final", false, null], ["final", false, smartvaOf(null)], ["initial", true, smartvaOf("8B20")]] as const) {
+      const { tree } = renderPanel({ ...makeWorkspace({ step, masked }), smartva } as unknown as WorkspacePayload, apiFor());
+      await act(async () => { byLabel(tree, "Process current certificate").props.onPress(); await flush(); });
+      expect(quickButton(tree, "Use DORIS result")).toBeDefined();
+      expect(allText(tree)).not.toContain("SmartVA result");
+      await act(async () => tree.unmount());
+    }
   });
 
   it("a reviewer's masked Step 2 reads the reviewer's own Step 1, not the coder's row", async () => {

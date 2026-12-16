@@ -1130,3 +1130,73 @@ it.each(["case", "payload", "allocation", "step"])("old child completion/lost-al
   expect(tree.root.findByType(SimpleCodPanel).props.workspace.case).toEqual(next.case);
   await act(async () => tree.unmount());
 });
+
+describe("final COD quick picks (digitva-2k8rz)", () => {
+  const smartva = { age: "40", gender: "Male", key_symptoms: [null, null, null], causes: [{ rank: 1, cause: "Stroke", icd10: "I64", icd11: "8B20", likelihood: "0.5" }], symptoms: [] };
+  const quickButtons = (tree: ReactTestRenderer) => tree.root.findAll((node) => typeof node.props.accessibilityLabel === "string" && /^Use (Step 1|SmartVA)/.test(node.props.accessibilityLabel) && typeof node.props.onPress === "function").map((node) => node.props.accessibilityLabel as string);
+  async function open(payload: WorkspacePayload, api = apiFor(payload), mode: WorkspaceIdentity["mode"] = "reviewing") {
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(<CaseWorkspaceScreen identity={{ vaSid: "sid-1", mode }} api={api} onExit={jest.fn()} onDone={jest.fn()} />);
+      await flush();
+    });
+    return { tree, api };
+  }
+
+  it("masked Step 2 offers the reviewer's own Step 1 causes, then SmartVA, and fills the final field", async () => {
+    const payload = { ...workspace("reviewing", "final"), smartva } as unknown as WorkspacePayload;
+    payload.assessments.reviewer_final = null;
+    const { tree, api } = await open(payload);
+    expect(quickButtons(tree)).toEqual(["Use Step 1 underlying cause: B00", "Use Step 1 immediate cause: A00", "Use SmartVA result: I64 (Stroke, 0.5)"]);
+    await act(async () => pressByLabel(tree, "Use Step 1 immediate cause: A00"));
+    await act(async () => byLabel(tree, "Save Assessment").props.onPress());
+    expect(api.saveFinal).toHaveBeenCalledWith("sid-1", expect.objectContaining({ conclusive_cod: "A00" }), "reviewing");
+    await act(async () => tree.unmount());
+  });
+
+  it("SmartVA looks its ICD-10 code up through the case search and fills only an exact, selectable match", async () => {
+    const payload = { ...workspace("reviewing", "final"), smartva } as unknown as WorkspacePayload;
+    payload.assessments.reviewer_final = null;
+    const api = apiFor(payload, { searchIcd: jest.fn(async () => ({ results: [{ icd_code: "I64", icd_to_display: "I64 Stroke, not specified" }] })) });
+    const { tree } = await open(payload, api);
+    await act(async () => { pressByLabel(tree, "Use SmartVA result: I64 (Stroke, 0.5)"); await flush(); });
+    expect(api.searchIcd).toHaveBeenCalledWith("sid-1", "icd10", "I64", expect.objectContaining({ searchId: expect.any(String) }));
+    expect(textContent(tree.root)).toContain("Selected code: I64");
+    await act(async () => byLabel(tree, "Save Assessment").props.onPress());
+    expect(api.saveFinal).toHaveBeenCalledWith("sid-1", expect.objectContaining({ conclusive_cod: "I64" }), "reviewing");
+    expect((api.saveFinal as jest.Mock).mock.calls[0][1]).not.toHaveProperty("cod_search_id");
+    await act(async () => tree.unmount());
+
+    const refused = apiFor(payload, { searchIcd: jest.fn(async () => ({ results: [{ icd_code: "I64.9", icd_to_display: "I64.9 Other" }] })) });
+    const second = await open(payload, refused);
+    await act(async () => { pressByLabel(second.tree, "Use SmartVA result: I64 (Stroke, 0.5)"); await flush(); });
+    expect(textContent(second.tree.root)).toContain("I64 is not selectable for this case; search for a code instead.");
+    expect(textContent(second.tree.root)).not.toContain("Selected code: I64");
+    await act(async () => second.tree.unmount());
+  });
+
+  it("unmasked ICD-10 offers SmartVA on both cause fields and no Step 1 picks", async () => {
+    const payload = { ...workspace("reviewing", "final"), smartva } as unknown as WorkspacePayload;
+    payload.case.project_mode = "unmasked_simple";
+    payload.assessments.reviewer_final = null;
+    const { tree } = await open(payload);
+    expect(quickButtons(tree)).toEqual(["Use SmartVA result: I64 (Stroke, 0.5)", "Use SmartVA result: I64 (Stroke, 0.5)"]);
+    await act(async () => tree.unmount());
+  });
+
+  it("masked Step 1 offers no quick picks, and Step 2 none without sources", async () => {
+    const initial = { ...workspace("coding", "initial"), smartva } as unknown as WorkspacePayload;
+    const first = await open(initial, apiFor(initial), "coding");
+    expect(textContent(first.tree.root)).toContain("Cause of Death Ascertainment - Step 1");
+    expect(quickButtons(first.tree)).toEqual([]);
+    await act(async () => first.tree.unmount());
+
+    const bare = workspace("reviewing", "final");
+    bare.assessments.reviewer_final = null;
+    bare.assessments.reviewer_initial = { immediate_cod: "", antecedent_cod: "" };
+    const second = await open(bare);
+    expect(textContent(second.tree.root)).toContain("Cause of Death Ascertainment - Step 2");
+    expect(quickButtons(second.tree)).toEqual([]);
+    await act(async () => second.tree.unmount());
+  });
+});

@@ -27,6 +27,12 @@ class DorisRulesJsTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("doris_fields ok", done.stdout)
 
+    def test_final_cod_quick_picks(self):
+        check = Path(__file__).parent / "js" / "icd_quick_picks_check.mjs"
+        done = subprocess.run(["node", str(check)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("icd_quick_picks ok", done.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

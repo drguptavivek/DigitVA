@@ -514,3 +514,52 @@ class MaskedDorisFinalStepRenderTests(BaseTestCase):
         html = self._render(va_immediate_cod="Rev imm", va_antecedent_cod="Rev und", va_other_conditions="Rev oth")
         for text in ("Immediate cause: Rev imm", "Step 1 underlying cause: Rev und", "Other conditions: Rev oth"):
             self.assertIn(text, html)
+
+
+class UnmaskedDorisSmartvaQuickUseTests(BaseTestCase):
+    """digitva-2k8rz: the unmasked DORIS final step offers SmartVA; masked Step 1 never does."""
+
+    def _render(self, **context):
+        from flask import render_template
+
+        values = {
+            "va_sid": "VA-1", "project_mode": "unmasked_doris",
+            "doris_editor_id": "coder-doris-editor", "doris_form_id": "unmaskedFinalAssessmentForm",
+            "doris_role": "coder", "doris_final_cod_input": "va_conclusive_cod",
+            "smartva_icd11_alternatives": ["1A40.Z"], "smartva_icd11_label": "1A40.Z Gastroenteritis",
+            "smartva_cause_text": "Diarrhea, 0.5",
+        }
+        values.update(context)
+        with self.app.test_request_context("/"):
+            return render_template("va_form_partials/_doris_certificate_editor.html", **values)
+
+    def test_unmasked_doris_single_target_uses_the_code(self):
+        html = self._render()
+        self.assertIn("Use DORIS result", html)
+        self.assertIn('data-final-use-code="1A40.Z"', html)
+        self.assertIn("Use SmartVA result: 1A40.Z Gastroenteritis (Diarrhea, 0.5)", html)
+        # Inside the final panel, after the DORIS button.
+        self.assertLess(html.index("data-doris-final-panel"), html.index("data-final-use-code"))
+        self.assertLess(html.index("data-doris-final-use"), html.index("data-final-use-code"))
+
+    def test_unmasked_doris_several_targets_start_a_search(self):
+        html = self._render(smartva_icd11_alternatives=["1A00", "1A40.Z"])
+        self.assertIn('data-final-search-code="1A00"', html)
+        self.assertIn("Search SmartVA result:", html)
+
+    def test_no_button_without_a_target_or_outside_unmasked_doris(self):
+        self.assertIn("data-final-use-code", self._render())
+        for context in (
+            {"smartva_icd11_alternatives": []},
+            {"project_mode": "masked_doris"},
+            {"project_mode": None},
+        ):
+            with self.subTest(context=context):
+                html = self._render(**context)
+                self.assertIn("Use DORIS result", html)
+                self.assertNotIn("SmartVA result", html)
+
+    def test_editor_script_wires_the_smartva_buttons(self):
+        script = (ROOT / "app/static/js/doris_clinical.js").read_text(encoding="utf-8")
+        self.assertIn("editor.querySelectorAll('[data-final-use-code]')", script)
+        self.assertIn("editor.querySelectorAll('[data-final-search-code]')", script)

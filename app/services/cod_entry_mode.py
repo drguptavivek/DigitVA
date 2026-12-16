@@ -9,7 +9,6 @@ routes and services can both use it without an import cycle.
 
 from __future__ import annotations
 
-from app.services.icd_coding_value import extract_icd11_code_expression
 from app.services.smartva_icd11 import smartva_icd11_mapping
 from app.services.who_icd_api import DEFAULT_ICD11_RELEASE
 
@@ -62,21 +61,3 @@ def smartva_icd11_alternatives(smartva) -> list[str]:
     """
     target = smartva_icd11_mapping(smartva.va_smartva_cause1icd) if smartva else None
     return [part.strip().upper() for part in (target or "").split("/") if part.strip()]
-
-
-def final_ucod_source(final_value, step1_value, smartva_alternatives) -> str:
-    """Where a masked DORIS Step 2 final UCOD came from: doris, smartva or own.
-
-    Derived server-side from the saved code, never from the client.
-    ``step1_value`` is the Step 1 underlying cause (the cause confirmed in
-    the DORIS step, not necessarily DORIS's computed code). A code equal to
-    both it and a SmartVA target is recorded as ``doris``.
-    """
-    final_code = extract_icd11_code_expression(final_value)
-    if final_code is None:
-        return "own"
-    if final_code == extract_icd11_code_expression(step1_value):
-        return "doris"
-    if final_code in smartva_alternatives:
-        return "smartva"
-    return "own"

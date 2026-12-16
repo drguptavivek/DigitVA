@@ -564,6 +564,15 @@ def renderpartial(va_sid, va_partial):
             doris_source = doris_context_service.unmasked_seed_source(
                 va_sid, va_reviewer_final_assess
             )
+            # The unmasked DORIS final step offers SmartVA (digitva-2k8rz);
+            # only the active review panel renders it, so others skip the WHO title lookup.
+            if (
+                va_action == "vareview"
+                and va_actiontype in {"vastartreviewing", "varesumereviewing"}
+                and category_config
+                and category_config.render_mode == "workflow_panel"
+            ):
+                masked_reviewer_doris = doris_context_service.smartva_quick_use_context(smartva)
         elif (
             project_mode == "masked_doris"
             and va_action == "vareview"
@@ -1057,6 +1066,8 @@ def renderpartial(va_sid, va_partial):
                         va_initial_assess, smartva, should_redact_pii(current_user, project_id=pii_project_id)
                     )
                     if project_mode == "masked_doris"
+                    else doris_context_service.smartva_quick_use_context(smartva)
+                    if project_mode == "unmasked_doris"
                     else {}
                 ),
             )

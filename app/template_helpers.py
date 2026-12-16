@@ -9,6 +9,7 @@ from flask_login import current_user
 from app import _current_user_timezone
 from app.models.va_selectives import ROLE_LABELS
 from app.services.cod_certificate_service import cert_date
+from app.services.icd10_2019_2_service import is_icd10_catalogue_code
 from app.services.icd11_licence import DIGITVA_ADDITION_LABEL, ICD11_CITATION
 from app.services.icd11_titles import icd11_alternatives_label, stored_cod_label
 from app.services.icd_coding_value import (
@@ -30,6 +31,8 @@ def register_template_helpers(app):
     # (va_form_partials/_icd_classification_switch.html).
     app.add_template_global(get_icd_classification_for_submission, "icd_classification_for")
     app.add_template_global(classification_of_value, "icd_classification_of")
+    # Final COD quick picks: SmartVA's ICD-10 button only for a catalogue code.
+    app.add_template_global(is_icd10_catalogue_code, "icd10_catalogue_code")
     app.add_template_global(smartva_icd11_mapping, "smartva_icd11_mapping")
     app.add_template_global(icd11_alternatives_label, "icd11_alternatives_label")
     app.add_template_global(stored_cod_label, "stored_cod_label")

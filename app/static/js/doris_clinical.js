@@ -445,6 +445,14 @@ import { renderSummary, usableDorisCode, useDorisLabel } from './doris_result_su
     query(editor, '[data-doris-final-use]').addEventListener('click', function () {
       if (state.dorisCode) picker.resolveAndStage(query(editor, '[data-doris-final-panel]'), state.dorisCode, query(editor, '[data-doris-final-choice]'));
     });
+    // SmartVA quick-use in the unmasked final step (digitva-2k8rz), as doris_final_cod.js does for masked Step 2:
+    // one WHO target is checked on the click; several start a search from the first.
+    editor.querySelectorAll('[data-final-use-code]').forEach(function (node) {
+      node.addEventListener('click', function () { picker.resolveAndStage(query(editor, '[data-doris-final-panel]'), node.dataset.finalUseCode, query(editor, '[data-doris-final-choice]')); });
+    });
+    editor.querySelectorAll('[data-final-search-code]').forEach(function (node) {
+      node.addEventListener('click', function () { finalBox.value = node.dataset.finalSearchCode; autoFinal.mark(); search(null, true); finalBox.focus(); });
+    });
     finalBox.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); autoFinal.mark(); search(null, true); } });
     var form = document.getElementById(editor.dataset.formId); var save = form && form.querySelector('[type="submit"]'); if (save) save.disabled = true;
     // Public demo: replace this editor with a fresh one filled from `certificate` ({} = blank).

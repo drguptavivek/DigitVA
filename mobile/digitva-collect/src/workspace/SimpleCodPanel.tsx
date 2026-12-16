@@ -13,7 +13,7 @@ import { controls } from "../theme";
 import { BulletItem, RemovableChip } from "../ui/controls";
 import { Button, errorText, useUiStyles } from "../ui";
 import type { WorkspaceApi } from "./api";
-import type { IcdSearchItem, VaDefinition, VaDefinitionListItem, WorkspaceAssessment, WorkspacePayload } from "./contracts";
+import type { IcdSearchItem, JsonValue, VaDefinition, VaDefinitionListItem, WorkspaceAssessment, WorkspacePayload } from "./contracts";
 import { definitionPlainText } from "./doris/CodeDetailsSheet";
 import causeList from "../../assets/who-2022-va-cause-list.json";
 
@@ -168,8 +168,9 @@ export function SimpleCodPanel({
   const required = isInitial
     ? Boolean(codes.immediate_cod && codes.antecedent_cod)
     : Boolean(codes.conclusive_cod && (!unmasked || codes.immediate_cod));
-  const field = (name: FieldName, label: string, hint?: string, onChoice?: (choice: SearchChoice | null) => void) => (
+  const field = (name: FieldName, label: string, hint?: string, onChoice?: (choice: SearchChoice | null) => void, quick?: QuickPick[]) => (
     <IcdCodeField
+      quick={quick}
       label={label}
       hint={hint}
       value={codes[name]}
@@ -192,6 +193,12 @@ export function SimpleCodPanel({
   const previousFinal = identity.mode === "coding" ? workspace.assessments.final?.conclusive_cod : null;
 
   const smartvaInside = !isInitial && !unmasked;
+  // Final-field quick picks (digitva-2k8rz, docs/policy/final-cod-quick-picks.md); masked Step 1 gets none.
+  const smartvaPick = smartvaIcd10Pick(workspace.smartva);
+  const step1Picks: QuickPick[] = [
+    { key: "step1_underlying", label: "Use Step 1 underlying cause", code: leadingCode(step1?.antecedent_cod) },
+    { key: "step1_immediate", label: "Use Step 1 immediate cause", code: leadingCode(step1?.immediate_cod) },
+  ].filter((pick) => pick.code);
   return (
     <>
     {smartvaInside ? null : smartva}
@@ -211,8 +218,8 @@ export function SimpleCodPanel({
         <>
           <Text accessibilityRole="header" style={styles.headline}>Final Cause of Death Assessment</Text>
           <Notice items={["Enter the immediate and underlying causes in one final assessment. Associated conditions are optional."]} />
-          {field("immediate_cod", "Immediate cause")}
-          {field("conclusive_cod", "Underlying cause", undefined, setConclusive)}
+          {field("immediate_cod", "Immediate cause", undefined, undefined, smartvaPick)}
+          {field("conclusive_cod", "Underlying cause", undefined, setConclusive, smartvaPick)}
           <Text style={styles.fieldLabel}>Associated conditions (optional)</Text>
           <CardInput accessibilityLabel="Associated conditions (optional)" value={otherConditions.join(" | ")} onChangeText={(value) => setOtherConditions(value ? value.split("|").map((part) => part.trim()).filter(Boolean) : [])}  multiline />
         </>
@@ -231,7 +238,7 @@ export function SimpleCodPanel({
           {/* Owner order (2026-11-17): Step 1 causes, then SmartVA, then the final cause. */}
           {smartvaInside ? <View ref={smartvaBox} collapsable={false}>{smartva}</View> : null}
           {previousFinal ? <SummaryCard title="Previous Final COD (Before This Recode):" rows={[["Final Underlying / Antecedent COD:", previousFinal]]} /> : null}
-          {field("conclusive_cod", "Final Underlying / Antecedent Cause of Death", undefined, setConclusive)}
+          {field("conclusive_cod", "Final Underlying / Antecedent Cause of Death", undefined, setConclusive, [...step1Picks, ...smartvaPick])}
         </>
       )}
       {!isInitial ? (
@@ -385,7 +392,10 @@ function IcdCodeField({
   onAllocationLost,
   onChange,
   onChoice,
+  quick = [],
 }: {
+  /** One-click fills above the search; `lookup` codes go through the case's search first (age/sex allowability). */
+  quick?: QuickPick[];
   label: string;
   hint?: string;
   value: string;
@@ -455,12 +465,38 @@ function IcdCodeField({
     return () => clearTimeout(timer);
   }, [focused, reply, searching]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [quickError, setQuickError] = useState("");
+  const usePick = async (pick: QuickPick) => {
+    setQuickError("");
+    if (!pick.lookup) {
+      onChange(pick.code);
+      onChoice?.(null);
+      return;
+    }
+    try {
+      const found = await api.searchIcd(identity.vaSid, classification, pick.code, { searchId: searchUuid() });
+      const item = found.results.find((result) => (result.icd_code ?? "").toUpperCase() === pick.code.toUpperCase());
+      if (!item?.icd_code) {
+        setQuickError(`${pick.code} is not selectable for this case; search for a code instead.`);
+        return;
+      }
+      pickedDisplay.current = item.icd_to_display;
+      onChange(item.icd_code);
+      onChoice?.(null);
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 403) onAllocationLost();
+      else setQuickError("The code could not be looked up; search for it instead.");
+    }
+  };
+
   const remaining = MIN_QUERY - query.trim().length;
   return (
     <View style={{ gap: 4 }}>
       <RequiredLabel label={label} />
       <ReferenceLinks classification={classification} onShowSelectedCodes={onShowSelectedCodes} onShowDefinitions={onShowDefinitions} />
       {hint ? <Text style={styles.muted}>{hint}</Text> : null}
+      {quick.map((pick) => <Button key={pick.key} kind="secondary" size="sm" label={`${pick.label}: ${pick.display ?? pick.code}`} onPress={() => void usePick(pick)} />)}
+      {quickError ? <Text accessibilityRole="alert" style={styles.error}>{quickError}</Text> : null}
       <View ref={searchBox} collapsable={false} />
       <CardInput
         accessibilityLabel={label}
@@ -712,4 +748,23 @@ function blockedMessages(error: unknown): string {
   if (!(error instanceof ApiError) || error.code !== ErrorCode.FINAL_BLOCKED || !error.payload || typeof error.payload !== "object") return "";
   const messages = (error.payload as Record<string, unknown>).messages;
   return Array.isArray(messages) ? messages.filter((message): message is string => typeof message === "string").join("\n") : "";
+}
+
+/** A one-click fill for an ICD-10 final field (docs/policy/final-cod-quick-picks.md). */
+type QuickPick = { key: string; label: string; code: string; display?: string; lookup?: boolean };
+
+/** The leading code of a stored COD ("I21.9 Acute ..." or "I21.9"), or "". */
+function leadingCode(value: string | null | undefined): string {
+  return value ? value.trim().split(/\s+/)[0] ?? "" : "";
+}
+
+/** SmartVA's primary cause as an ICD-10 quick pick: its own ICD-10 code, looked up on press; none without one. */
+function smartvaIcd10Pick(smartva: JsonValue | null | undefined): QuickPick[] {
+  const record = smartva && typeof smartva === "object" && !Array.isArray(smartva) ? smartva as Record<string, JsonValue> : {};
+  const causes = Array.isArray(record.causes) ? record.causes : [];
+  const primary = causes[0] && typeof causes[0] === "object" && !Array.isArray(causes[0]) ? causes[0] as Record<string, JsonValue> : {};
+  const code = typeof primary.icd10 === "string" && primary.icd10 && primary.icd10 !== "NaN" ? primary.icd10 : "";
+  if (!code) return [];
+  const extra = [primary.cause, primary.likelihood].filter((part): part is string => typeof part === "string" && part !== "" && part !== "NaN");
+  return [{ key: "smartva", label: "Use SmartVA result", code, display: extra.length ? `${code} (${extra.join(", ")})` : code, lookup: true }];
 }

@@ -3,7 +3,7 @@ title: DORIS COD Workflow Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-11-26
+last_updated: 2026-12-16
 ---
 
 # DORIS COD Workflow Policy
@@ -91,7 +91,8 @@ so no production data is affected.
   starts as a copy of the coder's Step 1 certificate (or their own saved
   one); they process it with DORIS themselves and confirm their own
   underlying cause. The coder's records never change. Their Step 2 confirms
-  the final underlying COD with the same three choices.
+  the final underlying COD with the same quick picks as the coder, from
+  their own Step 1 (docs/policy/final-cod-quick-picks.md).
 - **SmartVA for the masked reviewer.** The masked reviewer sees SmartVA in
   Step 2 (never in Step 1) for every masked project, ICD-10 included.
 - The local ICD-11 catalogue search (`search_icd11_mms`) remains for the
@@ -182,6 +183,14 @@ DORIS never fills the final UCOD on its own. A "Use DORIS result" button in the
 final UCOD step copies DORIS's suggested code into the field only when the MO
 clicks it; the code is checked through WHO `codeinfo` and the selection check
 like a searched code, and the MO may replace it before saving.
+
+### Quick picks in the final step (owner 2026-12-16, `digitva-2k8rz`)
+
+Beside "Use DORIS result", every final UCOD step (masked Step 2 and the
+unmasked final, online and offline, coder and reviewer) offers the SmartVA
+result and, in masked Step 2, the coder's Step 1 underlying cause as
+one-click buttons. They
+only fill the field. Full rules: docs/policy/final-cod-quick-picks.md.
 
 A DORIS or CoDEdit failure does not by itself bar a human final UCOD when
 independent WHO codeinfo validation works. A whole WHO API outage blocks
@@ -288,7 +297,9 @@ accept a code the server would refuse.
   held unapplied until the coder recodes; a recode replaces the coding the
   server holds (pending, applied or refused), keeping the older one in the
   audit history and superseding, never deleting, an earlier final.
-- **SmartVA** is not available offline for now; this section covers DORIS only.
+- **SmartVA** runs on the device too; its result is offered as a quick
+  pick in the final step (docs/policy/final-cod-quick-picks.md). This
+  section covers DORIS coding.
 - **One step on a standalone phone.** With no second reviewer, the offline
   DORIS editor saves the cause of death directly ("Save cause of death") and
   shows no Step 1 or Step 2 wording. A coded case reopens read-only; "Revise"

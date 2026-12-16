@@ -1,3 +1,4 @@
+{% from "va_form_partials/_icd_quick_picks.html" import icd_quick_picks with context %}
 {% set is_active_coding_session = va_action == "vacode" and (va_actiontype == "vastartcoding" or va_actiontype == "vapickcoding" or va_actiontype == "varesumecoding" or va_actiontype == "vademo_start_coding") %}
 {% set is_active_reviewing_session = va_action == "vareview" and (va_actiontype == "vastartreviewing" or va_actiontype == "varesumereviewing") %}
 
@@ -89,8 +90,8 @@
       {% with icd_root_id="reviewer-unmasked-root", icd_preset=(va_reviewer_final_assess.va_conclusive_cod if va_reviewer_final_assess else none) %}{% include "va_form_partials/_icd_classification_switch.html" %}{% endwith %}
       <div class="alert alert-light border">Enter the immediate and underlying causes in one final reviewer assessment. The coder record remains unchanged.</div>
       <div class="row g-3 mb-4">
-        <div class="col-md-6"><label class="form-label fw-bold" for="reviewer-unmasked-immediate-select">Immediate cause <span class="text-danger">*</span></label><select id="reviewer-unmasked-immediate-select" class="form-select" data-icd-hidden="reviewer-unmasked-immediate" data-icd-ect="true"></select><input type="hidden" id="reviewer-unmasked-immediate"></div>
-        <div class="col-md-6"><label class="form-label fw-bold" for="reviewer-unmasked-final-select">Underlying cause <span class="text-danger">*</span></label><select id="reviewer-unmasked-final-select" class="form-select" data-icd-hidden="reviewer-unmasked-final" data-icd-ect="true"></select><input type="hidden" id="reviewer-unmasked-final"></div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="reviewer-unmasked-immediate-select">Immediate cause <span class="text-danger">*</span></label>{{ icd_quick_picks('reviewer-unmasked-immediate-select', [], smartva) }}<select id="reviewer-unmasked-immediate-select" class="form-select" data-icd-hidden="reviewer-unmasked-immediate" data-icd-ect="true"></select><input type="hidden" id="reviewer-unmasked-immediate"></div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="reviewer-unmasked-final-select">Underlying cause <span class="text-danger">*</span></label>{{ icd_quick_picks('reviewer-unmasked-final-select', [], smartva) }}<select id="reviewer-unmasked-final-select" class="form-select" data-icd-hidden="reviewer-unmasked-final" data-icd-ect="true"></select><input type="hidden" id="reviewer-unmasked-final"></div>
         <div class="col-12"><label class="form-label fw-bold" for="reviewer-unmasked-other">Associated conditions (optional)</label><textarea id="reviewer-unmasked-other" class="form-control" rows="3"></textarea></div>
       </div>
     {% else %}
@@ -315,6 +316,7 @@
               </button>
               <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#reviewerVaDefinitionsModal" title="VA codes, titles and definitions"><i class="fas fa-list-check me-1"></i>VA Definitions</button>
             </label>
+            {{ icd_quick_picks('reviewer-conclusive-cod-select', [{'label': 'Use Step 1 underlying cause', 'value': va_reviewer_initial_assess.va_antecedent_cod if va_reviewer_initial_assess else none}, {'label': 'Use Step 1 immediate cause', 'value': va_reviewer_initial_assess.va_immediate_cod if va_reviewer_initial_assess else none}], smartva) }}
             <select id="reviewer-conclusive-cod-select" class="form-select form-select-lg mb-2" data-icd-hidden="reviewer-conclusive-cod" data-icd-ect="true"></select>
             <input type="hidden" id="reviewer-conclusive-cod" name="conclusive_cod">
             <div class="text-danger small mt-1 d-none" id="reviewer-final-cod-error"></div>
@@ -496,7 +498,9 @@
           conclusive_cod: conclusiveCod,
           remark: (document.getElementById('reviewer-final-cod-remark').value || '').trim()
         };
-        if (conclusiveTelemetry && window.IcdCodingSearch) {
+        // A quick-pick fill is not a search pick (digitva-2k8rz): no telemetry for it.
+        var quickPicked = document.getElementById('reviewer-conclusive-cod-select')?.dataset.icdQuickPicked;
+        if (conclusiveTelemetry && window.IcdCodingSearch && !quickPicked) {
           var choice = window.IcdCodingSearch.resolveChoice(conclusiveTelemetry, conclusiveCod);
           if (choice) {
             body.cod_search_id = choice.searchId;

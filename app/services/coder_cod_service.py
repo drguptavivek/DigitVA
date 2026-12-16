@@ -25,7 +25,6 @@ from app.models import (
     VaCoderReview,
     VaFinalAssessments,
     VaInitialAssessments,
-    VaSmartvaResults,
     VaStatuses,
     VaSubmissionsAuditlog,
 )
@@ -33,11 +32,9 @@ from app.services import coding_search_telemetry_service
 from app.services.authz import Action, Reason, can, codes_as_tester
 from app.services.cod_entry_mode import (
     cod_entry_mode_snapshot,
-    final_ucod_source,
     is_masked,
     part1_line1_cod,
     project_mode,
-    smartva_icd11_alternatives,
 )
 from app.services.coder_dashboard_service import bust_coder_dashboard_cache
 from app.services.coding_allocation_service import (
@@ -856,7 +853,6 @@ def submit_coder_final_cod(
         )
 
     masked_initial = None
-    smartva = None
     tester_output = _is_tester_coding(user, va_sid, actiontype)
     if is_masked(mode):
         # The caller's own Step 1 (a coder's never a tester's row), newest first.
@@ -874,13 +870,6 @@ def submit_coder_final_cod(
         masked_initial = db.session.scalar(initial_query)
         if masked_initial is None:
             raise CoderCodingError(STEP1_REQUIRED_MESSAGE, 409, code="wrong_state")
-    if mode == "masked_doris":
-        smartva = db.session.scalar(
-            sa.select(VaSmartvaResults).where(
-                VaSmartvaResults.va_sid == va_sid,
-                VaSmartvaResults.va_smartva_status == VaStatuses.active,
-            )
-        )
     gen_uuid = uuid.uuid4()
     active_recode_episode = get_active_recode_episode(va_sid)
     prior_authoritative_final = get_authoritative_final_assessment(va_sid)
@@ -890,12 +879,6 @@ def submit_coder_final_cod(
         # them, recomputed here rather than trusted (digitva-hln).
         snapshot["doris_prefill"] = doris_prefill_record(
             joined_payload(active_payload_version), verified_certificate
-        )
-    if mode == "masked_doris":
-        snapshot["final_ucod_source"] = final_ucod_source(
-            conclusive_cod,
-            masked_initial.va_antecedent_cod if masked_initial else None,
-            smartva_icd11_alternatives(smartva),
         )
     final_icd11_provenance = record_final_cod_flags(
         final_icd11_provenance,

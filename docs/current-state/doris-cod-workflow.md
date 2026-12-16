@@ -3,7 +3,7 @@ title: DORIS COD Workflow
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-26
+last_updated: 2026-12-16
 ---
 
 # DORIS COD Workflow
@@ -139,10 +139,11 @@ A masked ICD-11 (`masked_doris`) coder keeps Step 1 and Step 2
   instead of the Step 2 form, as the Step 2 GET does. Step 1 is still saved.
 - **Step 2** shows the SmartVA table, a read-only summary of the Step 1 DORIS
   run (`doris_result_summary.js` over the Step 1 envelopes) with the Step 1
-  underlying cause, and three choices: "Use Step 1 underlying cause" (the
-  cause the coder confirmed in Step 1, not DORIS's computed code, which the
-  summary shows for information), "Use SmartVA result", or the coder's own code through
-  the picker's search (`app/static/js/doris_final_cod.js`, a small host of
+  underlying cause, and quick picks in this order: "Use DORIS result" (DORIS's
+  suggested code from the saved Step 1 run, shown by the script once WHO
+  `codeinfo` confirms it; `usableDorisCode`), "Use Step 1 underlying cause"
+  (the cause the coder confirmed in Step 1), "Use SmartVA result", or the
+  coder's own code through the picker's search (`app/static/js/doris_final_cod.js`, a small host of
   `digitva_icd11_picker.js`). There is no second certificate and no Process;
   a Step 2 save that posts a certificate or process proof is a 400. The
   SmartVA choice is WHO's ICD-10-to-11 target for SmartVA's primary cause
@@ -155,11 +156,10 @@ A masked ICD-11 (`masked_doris`) coder keeps Step 1 and Step 2
   cause of death" (template variables `doris_step1_title`,
   `doris_step2_title`); unmasked DORIS keeps "Step 1: DORIS" / "Step 2".
 - The final row stores no envelopes (they stay on the Step 1 row, linked by
-  `source_initial_assessment_id`). Its `cod_entry_mode_snapshot` adds
-  `final_ucod_source`: `doris` when the final code expression equals the
-  Step 1 underlying cause, else `smartva` when it equals any alternative of
-  the SmartVA target, else `own`. It is derived server-side; a code equal to
-  both is `doris`. Other modes' snapshots are unchanged.
+  `source_initial_assessment_id`) and only the final code: its
+  `cod_entry_mode_snapshot` has no record of which choice produced it
+  (`digitva-2k8rz`, owner 2026-12-16). Rows saved earlier still carry a
+  `final_ucod_source` key (`doris` / `smartva` / `own`); nothing reads it.
 
 ## Masked ICD-11 reviewer flow
 
@@ -185,13 +185,13 @@ where Step 1 and, once saved, Step 2 sit on one page.
 - **Reopening** shows the saved result and cause without a process token
   and offers "Continue to Step 2", an anchor to the Step 2 form below.
 - **Step 2** shows SmartVA, the reviewer's Step 1 DORIS summary and the
-  same three choices as the coder (`_masked_doris_final_cod.html` with
+  same quick picks as the coder, from the reviewer's own Step 1 (`_masked_doris_final_cod.html` with
   `masked_final_form_id='reviewerFinalCodForm'`), posted to
   `/api/v1/reviewing/finalize/<sid>`. Posting any envelope field is a 400.
-  The reviewer final row stores no envelopes (SQL NULL) and records
-  `final_ucod_source` against the reviewer's own Step 1 cause.
-- **Masked ICD-10 reviewer** Step 2 now also shows the SmartVA table
-  (display only); Step 1 and the save are unchanged.
+  The reviewer final row stores no envelopes (SQL NULL) and, like the
+  coder's, no `final_ucod_source`.
+- **Masked ICD-10 reviewer** Step 2 also shows the SmartVA table and the
+  ICD-10 quick picks (below); Step 1 and the save are unchanged.
 - The reviewer saves are not refused for a missing NQA (the NQA only
   blocks moving on from the narration section), so the coder's Step 1 NQA
   notice has no reviewer counterpart.
@@ -633,8 +633,12 @@ solid 1.5px border (remove in red) in light and dark.
 "Step 2: Final underlying cause of death" is always shown, says to process
 Step 1 first, and shows the final UCOD field once a result exists. Each
 step is its own card. Step 2 offers "Use DORIS result: <code>" when DORIS
-suggested a code; clicking it runs the code through `codeinfo` and the
-selection check, like a searched code. The Help field takes one verified code and is not saved;
+suggested a code and, in the unmasked final only (coder and reviewer, not
+masked Step 1), "Use SmartVA result" when the case has a SmartVA result with
+an ICD-11 target (`smartva_quick_use_context`; several targets give "Search
+SmartVA result", which starts the search from the first). Clicking either
+runs the code through `codeinfo` and the selection check, like a searched
+code. The Help field takes one verified code and is not saved;
 certificate edits clear it with the results.
 
 A new clinical certificate starts with the non-cause fields the interview
@@ -893,3 +897,32 @@ debug aid, off by default, and must be switched off once the fault is found.
   `doris_call engine=… case=… outcome=… status=… ms=… error="…"`; read with
   `docker logs minerva_app_service 2>&1 | grep doris_call`.
 - Logging never raises: a failed write is warned once and the check proceeds.
+
+## Final COD quick picks (`digitva-2k8rz`)
+
+Policy: docs/policy/final-cod-quick-picks.md. UI only: nothing records which
+button was used, and save payloads are unchanged.
+
+- **ICD-11 (DORIS):** described above (masked Step 2 and the unmasked final).
+  Collect and Collect Plus use the same choices in `DorisPanel.tsx`
+  (`dorisQuickChoices`, `step2QuickChoices`, `smartvaQuickChoices`); the
+  offline one-step editor offers the on-device SmartVA result.
+- **ICD-10 (web):** `va_form_partials/_icd_quick_picks.html` (macro
+  `icd_quick_picks`) and `app/static/js/icd_quick_picks.js` put buttons above
+  six Select2 fields: coder masked Step 2 `conclusive-cod-select` and
+  reviewer `reviewer-conclusive-cod-select` (Step 1 underlying, Step 1
+  immediate, SmartVA); coder unmasked `unmasked-immediate-cod-select` and
+  `unmasked-underlying-cod-select`, reviewer
+  `reviewer-unmasked-immediate-select` and `reviewer-unmasked-final-select`
+  (SmartVA). Step 1 selects get none. A Step 1 button fills its stored value;
+  the SmartVA button shows only for an active ICD-10 catalogue code
+  (`icd10_catalogue_code`, a primary-key lookup) and, on click, takes the
+  case search's exact `"CODE "` row, so age/sex allowability applies; no such
+  row says "not selectable", a failed search says "could not be looked up". A
+  fill clears the form's `cod_search_id` / `cod_chosen_*` inputs and flags
+  the select (`data-icd-quick-picked`), which the reviewer final checks
+  before resolving search telemetry; a later search pick clears the flag.
+  Node check: `tests/js/icd_quick_picks_check.mjs`.
+- **ICD-10 (Collect):** `SimpleCodPanel.tsx` passes `quick` to
+  `IcdCodeField` with the same buttons; SmartVA's code goes through
+  `searchIcd` and fills only an exact match.

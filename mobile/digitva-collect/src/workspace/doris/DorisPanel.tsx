@@ -358,6 +358,10 @@ export function DorisPanel({
   // The DORIS suggestion's title for the Step 1 quick-add (its certificate line, else WHO's codeinfo title).
   const dorisStem = stemAndKnownTitle(state.processing, state.processing?.certificate ?? {});
   const dorisTitle = useCodeTitle(api, identity.vaSid, dorisStem.stem, dorisStem.known);
+  // Masked Step 2's DORIS quick pick reads the saved Step 1 run (digitva-2k8rz, docs/policy/final-cod-quick-picks.md).
+  const step1Run = workspace.doris?.step1_processing ?? null;
+  const step1Stem = stemAndKnownTitle(step1Run, workspace.doris?.step1_certificate ?? {});
+  const step1DorisTitle = useCodeTitle(api, identity.vaSid, step1Stem.stem, step1Stem.known);
 
   const layout = useLayout();
   // The outer card blends with the case workspace card (app palette); inner primitives keep the zinc tokens.
@@ -721,7 +725,7 @@ export function DorisPanel({
         {workspace.smartva !== null ? <SmartVaReference value={workspace.smartva} /> : null}
         {ownFinal?.conclusive_cod ? <Muted>Previously saved final: <CodeWithTitle api={api} vaSid={identity.vaSid} value={ownFinal.conclusive_cod} /></Muted> : null}
         <FinalCausePicker api={api} label="Choose and confirm the final underlying cause" value={selected} searching={pickerTarget !== null} onOpen={(query) => setPickerTarget({ kind: "final", query })}
-          quick={step2QuickChoices(ownInitial, workspace.smartva)} onQuick={(codes) => void chooseCode(codes)} onDetails={setDetailCode} onClear={clearFinalCause} />
+          quick={[...dorisQuickChoices(step1 as DorisProcessReply | null, step1DorisTitle), ...step2QuickChoices(ownInitial, workspace.smartva)]} onQuick={(codes) => void chooseCode(codes)} onDetails={setDetailCode} onClear={clearFinalCause} />
         <Textarea accessibilityLabel="COD remark" placeholder="Remark" value={state.remark} onChangeText={setRemark} />
         {state.error ? <Alert variant="destructive">{state.error}</Alert> : null}
         <Button label="Save final cause" disabled={!selected || state.busy} loading={state.busy} onPress={() => void saveMaskedFinal()} />
@@ -795,7 +799,7 @@ export function DorisPanel({
       {processing ? <ProcessingSummary processing={processing} api={api} vaSid={identity.vaSid} /> : null}
       {processing || state.selectedCause ? (
         <FinalCausePicker api={api} label={direct ? tr("dorisDirectConfirmCause") : isInitial ? "Confirm Step 1 underlying cause" : "Choose and confirm the final underlying cause"} value={state.selectedCause} searching={pickerTarget !== null} onOpen={(query) => setPickerTarget({ kind: "final", query })}
-          quick={processing ? dorisQuickChoices(processing, dorisTitle) : []} onQuick={(codes) => void chooseCode(codes)} onDetails={setDetailCode} onClear={clearFinalCause} />
+          quick={processing ? [...dorisQuickChoices(processing, dorisTitle), ...(masked ? [] : smartvaQuickChoices(workspace.smartva))] : []} onQuick={(codes) => void chooseCode(codes)} onDetails={setDetailCode} onClear={clearFinalCause} />
       ) : null}
       {state.reconfirm ? <Alert variant="destructive">Fresh processing replaced the previous result; confirm your final cause again.</Alert> : null}
       {isInitial && !offline ? null : <Textarea accessibilityLabel="COD remark" placeholder="Remark" value={state.remark} onChangeText={setRemark} />}
@@ -904,6 +908,15 @@ function step2QuickChoices(initial: WorkspaceAssessment | null, smartva: JsonVal
   // The web stores Step 1 as "CODE title"; WHO is asked about the code alone.
   const step1Code = step1 ? step1.trim().split(/\s+/)[0] : "";
   if (step1Code) choices.push({ key: "step1", label: `Use Step 1 underlying cause: ${initial?.antecedent_cod_label || step1}`, codes: [step1Code] });
+  return [...choices, ...smartvaQuickChoices(smartva)];
+}
+
+/**
+ * SmartVA's primary ICD-11 target as a quick-add (one click, or a search for several); none without a mapped target.
+ * Masked Step 2 and the unmasked DORIS final step share it (digitva-2k8rz).
+ */
+function smartvaQuickChoices(smartva: JsonValue | null): QuickChoice[] {
+  const choices: QuickChoice[] = [];
   const causes = Array.isArray(object(smartva).causes) ? (object(smartva).causes as JsonValue[]) : [];
   const primary = object(causes[0]);
   const alternatives = icd11Alternatives(primary.icd11);

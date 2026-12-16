@@ -1,0 +1,29 @@
+{#-
+  Quick-pick buttons above an ICD-10 final COD Select2 field
+  (docs/policy/final-cod-quick-picks.md, digitva-2k8rz). UI only: a click
+  fills the field like a search pick; the save path validates as before.
+
+  icd_quick_picks(target, picks, smartva): target is the Select2's element
+  id; picks are {"label", "value"} for saved Step 1 causes (stored
+  "CODE title"; skipped when empty); smartva, when given, adds "Use SmartVA
+  result" with SmartVA's own ICD-10 code, looked up through the case's ICD-10
+  search on click so age/sex allowability applies; no button for a code
+  outside the ICD-10 catalogue.
+-#}
+{% macro icd_quick_picks(target, picks, smartva=none) -%}
+{%- set values = picks | selectattr('value') | list -%}
+{%- set sv_code = smartva.va_smartva_cause1icd if smartva and icd10_catalogue_code(smartva.va_smartva_cause1icd) else none -%}
+{%- if values or sv_code -%}
+<div class="d-flex flex-wrap gap-2 mb-2" data-icd-quick-picks="{{ target }}">
+  {%- for pick in values %}
+  <button type="button" class="btn btn-sm btn-outline-primary text-wrap text-start" data-icd-quick-value="{{ pick.value }}">{{ pick.label }}: {{ pick.value }}</button>
+  {%- endfor %}
+  {%- if sv_code %}
+  {%- set sv_extra = [smartva.va_smartva_cause1, smartva.va_smartva_likelihood1] | reject('in', (none, '', 'NaN')) | join(', ') %}
+  <button type="button" class="btn btn-sm btn-outline-primary text-wrap text-start" data-icd-quick-code="{{ sv_code }}">Use SmartVA result: {{ sv_code }}{% if sv_extra %} ({{ sv_extra }}){% endif %}</button>
+  {%- endif %}
+  <span class="small text-danger w-100" role="status" aria-live="polite" data-icd-quick-status></span>
+</div>
+<script src="{{ url_for('static', filename='js/icd_quick_picks.js') }}?v={{ config.STATIC_ASSET_VERSION|urlencode }}-2"></script>
+{%- endif -%}
+{%- endmacro %}

@@ -1,3 +1,4 @@
+{% from "va_form_partials/_icd_quick_picks.html" import icd_quick_picks with context %}
 {% if project_mode|default('masked_simple') in ('unmasked_simple', 'unmasked_doris') %}
 {% if form_error_messages %}
 <div class="alert alert-warning" role="alert">
@@ -16,8 +17,8 @@
     {% with icd_root_id="unmasked-select2-root", icd_preset=pre_conclusive_cod %}{% include "va_form_partials/_icd_classification_switch.html" %}{% endwith %}
     <div class="alert alert-light border">Enter the immediate and underlying causes in one final assessment. Associated conditions are optional.</div>
     <div class="row g-3 mb-4">
-      <div class="col-md-6"><label class="form-label fw-bold" for="unmasked-immediate-cod-select">Immediate cause <span class="text-danger">*</span></label><select id="unmasked-immediate-cod-select" class="form-select" data-icd-hidden="va_immediate_cod" data-icd-ect="true"></select><input type="hidden" id="va_immediate_cod" name="va_immediate_cod" value="{{ pre_immediate_cod or '' }}"></div>
-      <div class="col-md-6"><label class="form-label fw-bold" for="unmasked-underlying-cod-select">Underlying cause <span class="text-danger">*</span></label><select id="unmasked-underlying-cod-select" class="form-select" data-icd-hidden="va_conclusive_cod" data-icd-ect="true"></select><input type="hidden" id="va_conclusive_cod" name="va_conclusive_cod" value="{{ pre_conclusive_cod or '' }}"></div>
+      <div class="col-md-6"><label class="form-label fw-bold" for="unmasked-immediate-cod-select">Immediate cause <span class="text-danger">*</span></label>{{ icd_quick_picks('unmasked-immediate-cod-select', [], smartva) }}<select id="unmasked-immediate-cod-select" class="form-select" data-icd-hidden="va_immediate_cod" data-icd-ect="true"></select><input type="hidden" id="va_immediate_cod" name="va_immediate_cod" value="{{ pre_immediate_cod or '' }}"></div>
+      <div class="col-md-6"><label class="form-label fw-bold" for="unmasked-underlying-cod-select">Underlying cause <span class="text-danger">*</span></label>{{ icd_quick_picks('unmasked-underlying-cod-select', [], smartva) }}<select id="unmasked-underlying-cod-select" class="form-select" data-icd-hidden="va_conclusive_cod" data-icd-ect="true"></select><input type="hidden" id="va_conclusive_cod" name="va_conclusive_cod" value="{{ pre_conclusive_cod or '' }}"></div>
       <div class="col-12"><label class="form-label fw-bold" for="va_other_conditions">Associated conditions (optional)</label><textarea id="va_other_conditions" name="va_other_conditions" class="form-control" rows="3">{{ pre_other_conditions or '' }}</textarea></div>
     </div>
   {% else %}
@@ -156,6 +157,7 @@
                 Final Underlying / Antecedent Cause of Death <span style="color: red">*</span>
                 <a href="https://icd.who.int/browse10/2019/en" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary ms-2 js-icd-browser" title="Open ICD-10 Browser"><i class="fas fa-book-medical me-1"></i><span class="js-icd-browser-label">ICD-10 Browser</span></a> <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#icdCodesModal" title="Selected ICD-10 and ICD-11 Codes"><i class="fas fa-file-pdf me-1"></i>Selected ICD Codes</button> <a href="/static/WHO_2022_VA_CODES.pdf" target="_blank" rel="noopener noreferrer" class="ms-1" title="Open in new tab" style="font-size:0.75rem;color:#6c757d;"><i class="fas fa-external-link-alt"></i></a> <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#vaDefinitionsModal" title="VA codes, titles and definitions"><i class="fas fa-list-check me-1"></i>VA Definitions</button>
               </label>  
+              {{ icd_quick_picks('conclusive-cod-select', [{'label': 'Use Step 1 underlying cause', 'value': va_antecedent_cod}, {'label': 'Use Step 1 immediate cause', 'value': va_immediate_cod}], smartva) }}
               <select id="conclusive-cod-select" class="form-select form-select-lg mb-2" data-icd-hidden="va_conclusive_cod" data-icd-ect="true"></select>
               {# Forwarded to the save so the chosen code links back to the coding search that found it (digitva-zpe.3). #}
               <input type="hidden" name="cod_search_id" id="cod-search-id-input">

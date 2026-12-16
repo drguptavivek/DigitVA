@@ -41,6 +41,7 @@ class AdminApiTests(TrainingDemoTestBase):
         detail = self.client.get(API + "/S001").get_json()
         self.assertEqual(detail["coder_slots_used"], 1)
         self.assertEqual(detail["participants"][0]["email"], user.email)
+        self.assertIs(detail["participants"][0]["email_verified"], bool(user.email_verified))
         again = self._post("/S001/participants", {"email": user.email, "role": "coder"})
         self.assertEqual(again.status_code, 409)
         removed = self._post("/S001/participants/remove", {"user_id": str(user.user_id), "role": "coder"})
@@ -80,6 +81,15 @@ class AdminApiTests(TrainingDemoTestBase):
             if depth == 0:
                 self.assertEqual(markup[tag.end():].strip(), "", "panel div closes before its end")
         self.assertEqual(depth, 0, "panel div left unclosed")
+
+    def test_confirm_resets_its_answer_before_each_prompt(self):
+        # Esc closes a <dialog> without touching returnValue, so a stale 'ok'
+        # from an earlier Confirm would reissue a sign-in code on Esc.
+        page = self.client.get("/admin/panels/training-sessions").get_data(as_text=True)
+        ask = page[page.index("function ask(text)"):]
+        ask = ask[:ask.index("\n")]
+        self.assertIn("d.returnValue = ''", ask)
+        self.assertLess(ask.index("d.returnValue = ''"), ask.index("d.showModal()"))
 
     def test_panel_offers_role_checkboxes(self):
         page = self.client.get("/admin/panels/training-sessions").data

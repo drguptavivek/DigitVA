@@ -6,11 +6,13 @@ a POST with the X-CSRFToken header (the app-wide CSRF check). Policy:
 docs/policy/training-demo-project.md.
 """
 import logging
+from datetime import UTC
 
+import sqlalchemy as sa
 from flask import Response, jsonify, render_template, request
 from flask_login import current_user
 
-from app import limiter
+from app import db, limiter
 from app.decorators import role_required
 from app.models.mas_training import PARTICIPANT_ROLES, SESSION_TYPES
 from app.routes._json import _json_error
@@ -167,10 +169,28 @@ def training_candidates(ref):
 @limiter.limit("60 per minute")
 def training_user_suggestions():
     """Up to 8 active accounts whose name, email or mobile contains ``q``,
-    for the add-participant box (the Add worker lookup, admin channel)."""
+    for the add-participant box (the Add worker lookup, admin channel), each
+    with when the account was added and whether it is activated (knows a
+    working password, as the People grid's "Activated"); one extra query."""
+    from app.models import VaUsers
     from app.services.organization_service import suggest_existing_users
+    from app.services.user_account_service import has_usable_password
 
-    return jsonify({"suggestions": suggest_existing_users(request.args.get("q"), is_admin=True)})
+    suggestions = suggest_existing_users(request.args.get("q"), is_admin=True)
+    users = {
+        str(user.user_id): user
+        for user in db.session.scalars(
+            sa.select(VaUsers).where(VaUsers.user_id.in_([s["user_id"] for s in suggestions]))
+        )
+    } if suggestions else {}
+    for suggestion in suggestions:
+        user = users.get(suggestion["user_id"])
+        created = user.user_created_at if user else None
+        if created is not None and created.tzinfo is None:
+            created = created.replace(tzinfo=UTC)  # stored naive UTC, as the People grid reads it
+        suggestion["added_at"] = created.isoformat() if created else None
+        suggestion["activated"] = bool(user and has_usable_password(user))
+    return jsonify({"suggestions": suggestions})
 
 
 @admin.post(f"{_API}/sessions/<ref>/participants/bulk")

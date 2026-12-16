@@ -3,7 +3,7 @@ title: Admin And Setup Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 ---
 
 # Admin And Setup Model
@@ -451,6 +451,11 @@ project (`docs/policy/training-demo-project.md`) and is a thin client of
   interviews, last sync and graduated state; Close needs "Every trainee has
   synced" ticked (panel only; the service and route are unchanged).
 - A link opens the trainer report (below).
+- Onboarding actions: each active participant row has Resend invite (unverified
+  email) or Password email (verified), plus Sign-in code and Sign-in QR. They use
+  the existing admin-only user endpoints; a code or QR is shown once, in the row.
+  The existing-user search lists name · email, the date added, whether the
+  account is activated, and mobile.
 
 JSON API under `/admin/api/training/sessions` (`GET` list and detail, `POST`
 create, `/<code>/participants` (`roles: [...]`, or the legacy `role`),

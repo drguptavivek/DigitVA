@@ -72,14 +72,15 @@
     </div>
 
     <form id="training-add" class="row g-2 mb-3">
-      <div class="col-md-5">
+      <div class="col-md-5 position-relative">
         <label class="form-label" for="training-email">Existing user's email</label>
         <input id="training-email" name="email" type="email" class="form-control" maxlength="254" required
-               list="training-email-options" autocomplete="off" placeholder="Type a name or email">
-        <datalist id="training-email-options"></datalist>
+               autocomplete="off" placeholder="Type a name or email (3 letters or more)">
+        <div id="training-email-options" class="list-group position-absolute start-0 end-0 mx-1 shadow small bg-white overflow-auto"
+             style="z-index: 1050; max-height: 22rem;" role="listbox" aria-label="Matching users"></div>
       </div>
       <fieldset class="col-md-4" id="training-roles">
-        <legend class="form-label fs-6">Roles in this session (at least one)</legend>
+        <legend class="form-label fs-6 float-none">Roles in this session (at least one)</legend>
         {% for role in roles %}
         <div class="form-check">
           <input class="form-check-input" type="checkbox" name="roles" value="{{ role }}" id="training-role-{{ role }}">
@@ -127,7 +128,7 @@
       </div>
       <div class="row g-2 mb-2">
         <fieldset class="col-md-4" id="training-bulk-roles">
-          <legend class="form-label fs-6">Roles for all selected (at least one)</legend>
+          <legend class="form-label fs-6 float-none">Roles for all selected (at least one)</legend>
           {% for role in roles %}
           <div class="form-check">
             <input class="form-check-input" type="checkbox" value="{{ role }}" id="training-bulk-role-{{ role }}">
@@ -282,7 +283,7 @@
     return data;
   }
   function cell(row, text) { const td = row.insertCell(); td.textContent = text == null ? '' : text; return td; }
-  function ask(text) { return new Promise(resolve => { el('confirm-text').textContent = text; const d = el('confirm'); d.addEventListener('close', () => resolve(d.returnValue === 'ok'), {once: true}); d.showModal(); }); }
+  function ask(text) { return new Promise(resolve => { el('confirm-text').textContent = text; const d = el('confirm'); d.returnValue = ''; d.addEventListener('close', () => resolve(d.returnValue === 'ok'), {once: true}); d.showModal(); }); }
   function guard(fn) { return async (...args) => { if (busy) return; busy = true; try { await fn(...args); } catch (e) { message(e.message, true); } finally { busy = false; } }; }
   const roleName = r => r.replace(/_/g, ' ');
   const TYPE_NAMES = {interviewer: 'Interviewer', coder: 'Coder', self_coding: 'Self-coding'};
@@ -294,21 +295,35 @@
     el('slots').required = !interviewer;
   });
 
-  // Name or email suggestions while typing; picking one fills the email.
+  // Name, email or mobile matches while typing, listed under the box (a
+  // datalist only shows options whose email contains the typed text, so a
+  // typed name showed nothing); picking one fills the email.
   let suggestTimer = null, suggestSeq = 0;
+  // Closing also drops a pending lookup, so a closed list never reappears.
+  const closeSuggestions = () => { clearTimeout(suggestTimer); ++suggestSeq; el('email-options').replaceChildren(); };
+  el('email').addEventListener('keydown', e => { if (e.key === 'Escape') closeSuggestions(); });
+  // Pressing a suggestion keeps focus in the box, so blur means leaving it.
+  el('email-options').addEventListener('mousedown', e => e.preventDefault());
+  el('email').addEventListener('blur', closeSuggestions);
   el('email').addEventListener('input', () => {
     clearTimeout(suggestTimer);
     const q = el('email').value.trim();
-    if (q.length < 3) { el('email-options').replaceChildren(); return; }
+    if (q.length < 3) { closeSuggestions(); return; }
     suggestTimer = setTimeout(async () => {
       const seq = ++suggestSeq;
       const response = await fetch('/admin/api/training/user-suggestions?q=' + encodeURIComponent(q)).catch(() => null);
       const data = response && response.ok ? await response.json() : {suggestions: []};
       if (seq !== suggestSeq) return;
       el('email-options').replaceChildren(...data.suggestions.filter(u => u.email).map(u => {
-        const option = document.createElement('option');
-        option.value = u.email;
-        option.label = u.name + (u.mobile ? ' · ' + u.mobile : '');
+        const option = document.createElement('button');
+        option.type = 'button'; option.className = 'list-group-item list-group-item-action py-1'; option.setAttribute('role', 'option');
+        const top = document.createElement('div'); top.className = 'fw-semibold'; top.textContent = u.name + ' · ' + u.email;
+        const sub = document.createElement('div'); sub.className = 'text-muted';
+        sub.textContent = (u.added_at ? 'Added ' + new Date(u.added_at).toLocaleDateString() + ' · ' : '')
+          + (u.activated ? 'Activated' : 'Not activated yet') + (u.mobile ? ' · ' + u.mobile : '');
+        option.append(top, sub);
+        option.tabIndex = -1;
+        option.onclick = () => { el('email').value = u.email; closeSuggestions(); };
         return option;
       }));
     }, 250);
@@ -356,6 +371,7 @@
       cell(row, p.onboarded_at ? new Date(p.onboarded_at).toLocaleDateString() : 'Not yet'); cell(row, p.status);
       const td = row.insertCell();
       if (p.status === 'active') {
+        accountActions(td, p);
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm btn-outline-secondary'; b.textContent = 'Remove';
         b.onclick = guard(async () => { if (!await ask('Remove this participant? Their training access is deactivated; you can add them again later.')) return; await call('/' + encodeURIComponent(current.session_code) + '/participants/remove', {user_id: p.user_id, role: p.role}); message('Participant removed.'); await detail(current.session_code); await list(); });
         td.append(b);
@@ -374,7 +390,7 @@
     const roles = pickedRoles('roles');
     if (!roles.length) { message('Select at least one role.', true); return; }
     await call('/' + encodeURIComponent(current.session_code) + '/participants', {email: el('email').value, roles: roles});
-    el('email').value = ''; message('Participant added.'); await detail(current.session_code); await list();
+    el('email').value = ''; closeSuggestions(); message('Participant added.'); await detail(current.session_code); await list();
   })(); };
   const when = v => v ? new Date(v).toLocaleString() : 'Never';
   el('close-synced').onchange = () => { el('close-ok').disabled = !el('close-synced').checked; };
@@ -389,6 +405,50 @@
     await call('/' + encodeURIComponent(current.session_code) + '/close', {}); message('Session closed.'); await detail(current.session_code); await list();
   });
   el('reopen').onclick = guard(async () => { await call('/' + encodeURIComponent(current.session_code) + '/reopen', {}); message('Session reopened.'); await detail(current.session_code); await list(); });
+  // Onboarding help per trainee, as on the Users and project People screens:
+  // resend the invite (or a password link once verified), a one-time sign-in
+  // code, or a sign-in QR. A code or QR is shown once, in the row, never kept.
+  async function postJson(url, body) {
+    const response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': window._adminCsrf}, body: JSON.stringify(body || {})});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || 'Request failed. Refresh and retry.');
+    return data;
+  }
+  function accountActions(td, p) {
+    const users = '/admin/api/users/' + encodeURIComponent(p.user_id);
+    const out = document.createElement('div'); out.className = 'small mt-1';
+    const link = (text, label, run) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm btn-link p-0 me-2'; b.textContent = text;
+      b.setAttribute('aria-label', label + ' ' + p.name);
+      b.onclick = guard(async () => { b.disabled = true; try { await run(); } finally { b.disabled = false; } });
+      td.append(b);
+    };
+    // Show a code or QR with a Hide button, so it does not stay on screen.
+    const show = (...nodes) => {
+      const hide = document.createElement('button'); hide.type = 'button'; hide.className = 'btn btn-sm btn-link p-0 ms-2'; hide.textContent = 'Hide';
+      hide.onclick = () => out.replaceChildren();
+      out.replaceChildren(...nodes, hide);
+    };
+    if (p.email && !p.email_verified) {
+      link('Resend invite', 'Resend the verification email to', async () => message((await postJson(users + '/resend-verification')).message || 'Verification email sent.'));
+    } else if (p.email) {
+      link('Password email', 'Send a password reset email to', async () => message((await postJson(users + '/send-password-reset')).message || 'Password reset link sent.'));
+    }
+    link('Sign-in code', 'Generate a sign-in code for', async () => {
+      if (!await ask('Generate a new sign-in code for ' + p.name + '? Any earlier code for them stops working.')) return;
+      const data = await postJson(users + '/sign-in-code');
+      const code = document.createElement('span'); code.className = 'font-monospace fw-semibold'; code.textContent = data.sign_in_code;
+      show(code, ' valid ' + (data.expires_in_hours || 6) + ' hours, shown once');
+    });
+    link('Sign-in QR', 'Show a sign-in QR for', async () => {
+      if (!await ask('Show a new sign-in QR for ' + p.name + '? Any earlier QR for them stops working.')) return;
+      const data = await postJson('/api/v1/users/' + encodeURIComponent(p.user_id) + '/sign-in-qr', {delivery: 'show'});
+      const img = document.createElement('img'); img.src = 'data:image/png;base64,' + data.qr_png; img.alt = 'Sign-in QR for ' + p.name;
+      img.width = 180; img.height = 180; img.className = 'd-block border rounded bg-white p-1';
+      show(img, 'Scan in the DigitVA app' + (data.expires_at ? ', valid until ' + new Date(data.expires_at).toLocaleString() : '') + '; shown once');
+    });
+    td.append(out);
+  }
   function gradLink() {
     if (!current) return;
     el('grad-link').href = api + '/' + encodeURIComponent(current.session_code) + '/graduation.csv';

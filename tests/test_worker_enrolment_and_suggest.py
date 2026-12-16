@@ -5,6 +5,7 @@ Policy: docs/policy/organization-model.md (lookup + suggestions) and
 docs/policy/mobile-sign-in.md section 6 (enrolment email).
 """
 import json
+import uuid
 from datetime import UTC, datetime
 from unittest.mock import patch
 
@@ -127,6 +128,13 @@ class UserSuggestionTests(_OrgProjectCase):
         res = self.client.get(url, query_string={"q": "asha two"})
         self.assertEqual(res.status_code, 200)
         self.assertEqual([s["email"] for s in res.get_json()["suggestions"]], ["asha.sugg.two@example.org"])
+        found = res.get_json()["suggestions"][0]
+        self.assertTrue(found["added_at"].endswith("+00:00"), found["added_at"])
+        self.assertFalse(found["activated"])  # invited, never signed in
+        user = db.session.get(VaUsers, uuid.UUID(found["user_id"]))
+        user.pw_reset_t_and_c = True
+        db.session.commit()
+        self.assertTrue(self.client.get(url, query_string={"q": "asha two"}).get_json()["suggestions"][0]["activated"])
         self._login(str(self.base_project_pi_id))
         self.assertEqual(self.client.get(url, query_string={"q": "asha"}).status_code, 403)
 

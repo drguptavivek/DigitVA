@@ -1256,6 +1256,7 @@ def _participant_dict(participant, user) -> dict:
         "user_id": str(participant.user_id),
         "name": user.name,
         "email": user.email,
+        "email_verified": bool(user.email_verified),
         "role": participant.role,
         "coder_slot": participant.coder_slot,
         "status": participant.status,

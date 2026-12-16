@@ -163,6 +163,11 @@ occurs (case-insensitive, whole word).
   gives the copy none (a trainee may still press Run SmartVA). Copies made
   before this get theirs from `flask training-demo backfill-smartva` (active
   sessions, dry run by default, `--revert` deactivates only its own rows).
+  On apply, the backfill locks candidate training submissions in SID order,
+  as SmartVA writers do, then rechecks eligibility after acquiring the locks
+  (`digitva-ulqtr`). This prevents the backfill from creating a second active
+  result when a concurrent SmartVA run has already created one. No migration
+  is needed.
 
 ## Participants and grants
 

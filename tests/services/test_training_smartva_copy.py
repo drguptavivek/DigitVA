@@ -89,3 +89,42 @@ class TrainingCopySmartvaTests(TrainingDemoTestBase):
         undone = svc.backfill_copy_smartva(code, apply=True, revert=True, actor_id=self.admin.user_id)
         self.assertEqual(undone, {"backfilled_results_active": 1, "reverted": True})
         self.assertEqual(copy_results(), [])
+
+    def test_backfill_rechecks_after_locking_a_copy(self):
+        session = svc.create_training_session("Training race", self.admin, source_form_id="TRNSRC000001")
+        db.session.commit()
+        copy_sid = db.session.scalar(sa.select(MapTrainingCase.va_sid).where(
+            MapTrainingCase.training_session_id == session["training_session_id"],
+            MapTrainingCase.source_va_sid == "src-004",
+        ))
+        self.assertIsNotNone(copy_sid)
+        copy_version = db.session.get(VaSubmissions, copy_sid).active_payload_version_id
+        self._result("src-004", cause="Stroke")
+        self._result("src-005", cause="Other")
+        db.session.commit()
+        inserted = []
+
+        def writer_before_lock(conn, cursor, statement, parameters, context, executemany):
+            if "FOR UPDATE" not in statement or inserted:
+                return
+            self.assertIn("FOR UPDATE OF va_submissions", statement)
+            self.assertIn("ORDER BY va_submissions.va_sid", statement)
+            inserted.append(True)
+            conn.execute(sa.insert(VaSmartvaResults).values(
+                va_sid=copy_sid, payload_version_id=copy_version,
+                va_smartva_outcome=VaSmartvaResults.OUTCOME_SUCCESS,
+                va_smartva_cause1="Writer result",
+            ))
+
+        sa.event.listen(db.engine, "before_cursor_execute", writer_before_lock)
+        try:
+            result = svc.backfill_copy_smartva(session["session_code"], apply=True)
+        finally:
+            sa.event.remove(db.engine, "before_cursor_execute", writer_before_lock)
+        self.assertEqual(inserted, [True])
+        self.assertEqual((result["results_to_copy"], result["applied"]), (1, True))
+        results = db.session.scalars(sa.select(VaSmartvaResults).where(
+            VaSmartvaResults.va_sid == copy_sid,
+            VaSmartvaResults.va_smartva_status == VaStatuses.active,
+        )).all()
+        self.assertEqual([row.va_smartva_cause1 for row in results], ["Writer result"])

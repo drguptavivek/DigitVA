@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta, timezone
 import uuid
+from unittest.mock import Mock, patch
 
 import requests
+import sqlalchemy as sa
 
 from app import db
 from app.models import MasOdkConnections, VaStatuses
@@ -177,3 +179,84 @@ class OdkConnectionGuardServiceTests(BaseTestCase):
                 _callback, connection_id=conn.connection_id, max_wait_seconds=0.0
             )
         self.assertEqual(calls["count"], 1)
+
+    def test_bounded_call_fails_on_locked_row_without_reserving(self):
+        conn = self._create_connection()
+        connection_id = conn.connection_id
+        key = "ODK_CONNECTION_MIN_REQUEST_INTERVAL_SECONDS"
+        original = self.app.config[key]
+        self.app.config[key] = 0.25
+        self.addCleanup(self.app.config.__setitem__, key, original)
+        before = snapshot_connection_guard_state(connection_id)
+        self.assertIsNotNone(before)
+        calls = []
+
+        with db.engine.begin() as locker:
+            locker.execute(
+                sa.select(MasOdkConnections.connection_id)
+                .where(MasOdkConnections.connection_id == connection_id)
+                .with_for_update()
+            ).one()
+            with self.assertRaises(OdkRequestSlotBusyError):
+                guarded_odk_call(
+                    lambda: calls.append(True),
+                    connection_id=connection_id,
+                    max_wait_seconds=5.0,
+                )
+
+        after = snapshot_connection_guard_state(connection_id)
+        self.assertIsNotNone(after)
+        self.assertEqual(before.last_request_started_at, after.last_request_started_at)
+        self.assertEqual(calls, [])
+        self.assertEqual(reserve_odk_request_slot(connection_id, max_wait_seconds=0), 0)
+
+    def test_lock_acquisition_time_reduces_pacing_budget(self):
+        conn = self._create_connection()
+        key = "ODK_CONNECTION_MIN_REQUEST_INTERVAL_SECONDS"
+        original = self.app.config[key]
+        self.app.config[key] = 10.0
+        self.addCleanup(self.app.config.__setitem__, key, original)
+        reserve_odk_request_slot(conn.connection_id)
+        before = snapshot_connection_guard_state(conn.connection_id)
+        self.assertIsNotNone(before)
+
+        with patch(
+            "app.services.odk_connection_guard_service.time",
+            monotonic=Mock(side_effect=[0.0, 4.0]),
+        ):
+            with self.assertRaises(OdkRequestSlotBusyError):
+                reserve_odk_request_slot(conn.connection_id, max_wait_seconds=12.0)
+
+        after = snapshot_connection_guard_state(conn.connection_id)
+        self.assertIsNotNone(after)
+        self.assertEqual(before.last_request_started_at, after.last_request_started_at)
+
+    def test_bounded_call_fails_on_locked_table_without_reserving(self):
+        conn = self._create_connection()
+        connection_id = conn.connection_id
+        db.session.rollback()
+        key = "ODK_CONNECTION_MIN_REQUEST_INTERVAL_SECONDS"
+        original = self.app.config[key]
+        self.app.config[key] = 0.25
+        self.addCleanup(self.app.config.__setitem__, key, original)
+        before = snapshot_connection_guard_state(connection_id)
+        self.assertIsNotNone(before)
+        calls = []
+
+        with db.engine.begin() as locker:
+            locker.execute(sa.select(sa.func.set_config("lock_timeout", "2s", True)))
+            locker.execute(sa.text(
+                "LOCK TABLE mas_odk_connections IN ACCESS EXCLUSIVE MODE"
+            ))
+            with self.assertRaises(OdkRequestSlotBusyError):
+                guarded_odk_call(
+                    lambda: calls.append(True),
+                    connection_id=connection_id,
+                    max_wait_seconds=0.1,
+                )
+
+        after = snapshot_connection_guard_state(connection_id)
+        self.assertIsNotNone(after)
+        self.assertEqual(before.last_request_started_at, after.last_request_started_at)
+        self.assertEqual(calls, [])
+        self.assertEqual(reserve_odk_request_slot(connection_id, max_wait_seconds=0), 0)

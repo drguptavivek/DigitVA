@@ -46,7 +46,12 @@ If the ODK Central write-back fails:
 ## Never waiting on Central (owner 2026-12-16, `digitva-p0qar`)
 
 The Central write for a coder's or data manager's Not Codeable, and the clear
-after a final COD, wait at most 5 seconds for a Central request slot. A busy
+after a final COD, allow at most 5 seconds for request-slot pacing. Bounded
+callers fail immediately on contention for the connection table or row lock;
+time spent acquiring locks is deducted from the pacing allowance. Database pool
+checkout, the subsequent HTTP request and the cooldown-only check when pacing
+is disabled are not bounded by this allowance. Unbounded sync callers retain
+their existing wait behavior (`digitva-x5x4n`). A busy
 slot, like any other Central failure, is recorded as
 `odk review state update failed` and logged as a warning with the error class
 only (Central messages can carry URLs); the local save is never held or

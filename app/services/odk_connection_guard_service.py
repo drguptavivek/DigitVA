@@ -52,7 +52,7 @@ class OdkConnectionCooldownError(RuntimeError):
 
 
 class OdkRequestSlotBusyError(RuntimeError):
-    """Raised when a bounded-wait caller would have to queue behind pacing.
+    """Raised when a bounded-wait caller cannot acquire a slot promptly.
 
     The sync path is happy to sleep out the minimum request interval; a coder's
     attachment request is not, because the sleep occupies a web worker. Request
@@ -228,8 +228,10 @@ def is_retryable_odk_connectivity_error(exc: Exception) -> bool:
 def reserve_odk_request_slot(connection_id, *, max_wait_seconds: float | None = None) -> float:
     """Reserve the next allowed request slot for a connection and return wait time.
 
-    ``max_wait_seconds`` bounds how far ahead the caller is willing to be
-    scheduled. ``None`` (the default, and what every sync caller uses) accepts
+    ``max_wait_seconds`` bounds lock acquisition and pacing, not connection
+    pool checkout, the subsequent HTTP call, or the cooldown-only check when
+    pacing is disabled. Bounded reservations fail immediately on row or table
+    lock contention. ``None`` (the default for sync callers) accepts
     any wait. A caller that passes a bound and would exceed it gets
     ``OdkRequestSlotBusyError`` and reserves **nothing** — the reservation is
     rolled back with the surrounding transaction, so a fast-failing request
@@ -244,53 +246,68 @@ def reserve_odk_request_slot(connection_id, *, max_wait_seconds: float | None = 
         ensure_connection_not_in_cooldown(conn_id)
         return 0.0
 
-    now = _utcnow()
+    started = time.monotonic()
     wait_seconds = 0.0
 
-    with db.engine.begin() as connection:
-        row = connection.execute(
-            sa.select(
-                MasOdkConnections.connection_name,
-                MasOdkConnections.cooldown_until,
-                MasOdkConnections.last_failure_message,
-                MasOdkConnections.last_request_started_at,
+    try:
+        with db.engine.begin() as connection:
+            if max_wait_seconds is not None:
+                # Acquire the UPDATE table lock before taking the row lock.
+                connection.execute(sa.text(
+                    "LOCK TABLE mas_odk_connections IN ROW EXCLUSIVE MODE NOWAIT"
+                ))
+            row = connection.execute(
+                sa.select(
+                    MasOdkConnections.connection_name,
+                    MasOdkConnections.cooldown_until,
+                    MasOdkConnections.last_failure_message,
+                    MasOdkConnections.last_request_started_at,
+                )
+                .where(MasOdkConnections.connection_id == conn_id)
+                .with_for_update(nowait=max_wait_seconds is not None)
+            ).mappings().first()
+
+            if row is None:
+                return 0.0
+
+            now = _utcnow()
+            cooldown_until = row["cooldown_until"]
+            if cooldown_until and cooldown_until > now:
+                raise OdkConnectionCooldownError(
+                    row["connection_name"],
+                    cooldown_until,
+                    row["last_failure_message"],
+                )
+
+            reserved_for = now
+            last_started = row["last_request_started_at"]
+            if last_started is not None:
+                next_allowed = last_started + timedelta(seconds=min_interval)
+                if next_allowed > reserved_for:
+                    reserved_for = next_allowed
+
+            wait_seconds = max(0.0, (reserved_for - now).total_seconds())
+            remaining = (
+                max(0.0, max_wait_seconds - (time.monotonic() - started))
+                if max_wait_seconds is not None else None
             )
-            .where(MasOdkConnections.connection_id == conn_id)
-            .with_for_update()
-        ).mappings().first()
+            if remaining is not None and wait_seconds > remaining:
+                # Raising here rolls the enclosing transaction back, so no slot is
+                # taken and the pacing queue is left exactly as it was.
+                raise OdkRequestSlotBusyError(row["connection_name"], wait_seconds)
 
-        if row is None:
-            return 0.0
-
-        cooldown_until = row["cooldown_until"]
-        if cooldown_until and cooldown_until > now:
-            raise OdkConnectionCooldownError(
-                row["connection_name"],
-                cooldown_until,
-                row["last_failure_message"],
+            connection.execute(
+                sa.update(MasOdkConnections)
+                .where(MasOdkConnections.connection_id == conn_id)
+                .values(
+                    last_request_started_at=reserved_for,
+                    updated_at=now,
+                )
             )
-
-        reserved_for = now
-        last_started = row["last_request_started_at"]
-        if last_started is not None:
-            next_allowed = last_started + timedelta(seconds=min_interval)
-            if next_allowed > reserved_for:
-                reserved_for = next_allowed
-
-        wait_seconds = max(0.0, (reserved_for - now).total_seconds())
-        if max_wait_seconds is not None and wait_seconds > max_wait_seconds:
-            # Raising here rolls the enclosing transaction back, so no slot is
-            # taken and the pacing queue is left exactly as it was.
-            raise OdkRequestSlotBusyError(row["connection_name"], wait_seconds)
-
-        connection.execute(
-            sa.update(MasOdkConnections)
-            .where(MasOdkConnections.connection_id == conn_id)
-            .values(
-                last_request_started_at=reserved_for,
-                updated_at=now,
-            )
-        )
+    except sa.exc.DBAPIError as exc:
+        if max_wait_seconds is None or getattr(exc.orig, "pgcode", None) != "55P03":
+            raise
+        raise OdkRequestSlotBusyError("ODK Central", 0.0) from exc
 
     return wait_seconds
 

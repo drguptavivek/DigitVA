@@ -1237,7 +1237,7 @@ def backfill_copy_smartva(session_ref=None, *, apply: bool = False, revert: bool
         )
         .exists()
     )
-    candidates = db.session.execute(
+    candidate_query = (
         sa.select(copy.va_sid, copy.active_payload_version_id, source.active_payload_version_id)
         .join(MapTrainingCase, MapTrainingCase.va_sid == copy.va_sid)
         .join(source, source.va_sid == MapTrainingCase.source_va_sid)
@@ -1247,7 +1247,20 @@ def backfill_copy_smartva(session_ref=None, *, apply: bool = False, revert: bool
             source.active_payload_version_id.is_not(None),
             ~has_result,
         )
-    ).all()  # ponytail: one session is at most 1000 copies; batch if all-session runs grow large
+    )
+    candidates = db.session.execute(candidate_query).all()  # ponytail: one session is at most 1000 copies; batch if all-session runs grow large
+    if apply and candidates:
+        candidate_sids = [sid for sid, _, _ in candidates]
+        db.session.execute(
+            sa.select(VaSubmissions.va_sid)
+            .where(VaSubmissions.va_sid.in_(candidate_sids))
+            .order_by(VaSubmissions.va_sid)
+            .with_for_update(of=VaSubmissions)
+        ).all()
+        # Recheck in a new statement after waiting for any SmartVA writer.
+        candidates = db.session.execute(
+            candidate_query.where(copy.va_sid.in_(candidate_sids))
+        ).all()
     created = copy_source_smartva_results(candidates, actor_id, note=SMARTVA_BACKFILL_NOTE)
     result = {"copies_without_result": len(candidates), "results_to_copy": len(created), "applied": False}
     if not apply or not created:

@@ -31,15 +31,15 @@ replaces the unit-prefixed id described in `docs/policy/web-intake.md`
   - The site PI report (`/sitepi/`) shows `va_sid`
     (`web-7359fc53-…-demohpo00301`).
 - **The prefix depends on the unit.** The register's `unique_id`
-  (`DH01-000501`) starts with a unit code.
-  - Unit codes repeat across projects (DH01 is in both DEMOHP and POD001).
+  (`XM01-000045`) starts with a unit code.
+  - Unit codes repeat across projects (one unit code can appear in several projects).
   - The prefix no longer fits once a case moves to another unit.
   - Only the 6-digit number, `death_number`, is unique, because it comes
-    from one global sequence. The highest value on staging was 697 on
-    2026-12-15.
+    from one global sequence. On 2026-12-15 the highest value on
+    staging was under 1,000.
 - **Most interviews have no short id.** On staging (2026-12-15), 8,812 of
   9,322 submissions have no register row, mostly from older ODK projects.
-- **The interview label is unusable.** `unique_id2` (`DH01-000501_055434341`)
+- **The interview label is unusable.** `unique_id2` (`XM01-000045_055434341`)
   can't be read aloud, and 175 of its values are duplicated.
 - **Offline cases have nothing to quote.** A case started offline on a phone
   gets its number only at sync.
@@ -47,21 +47,21 @@ replaces the unit-prefixed id described in `docs/policy/web-intake.md`
 ## Owner decisions (2026-12-15)
 
 1. **Case number format**: `<project_id>-<6 digits>`, for example
-   `POD001-000697`.
+   `XMP001-000123`.
    - Each project has its own sequence.
    - The number grows to 7 digits after 999,999.
    - There is no check digit.
 2. **Existing numbers keep their digits.** A case that already has a number
-   keeps it, so `DH01-000697` becomes `POD001-000697`. Gaps are accepted.
+   keeps it, so `XM01-000123` becomes `XMP001-000123`. Gaps are accepted.
    - Each project's sequence starts above that project's own highest
      number (owner, 2026-12-15).
    - The same digits can therefore name cases in two projects (for example
-     `DEMOHP-000501` and `ICMR01-000501`). Screens always show the project
+     `XMP002-000045` and `XMP003-000045`). Screens always show the project
      code, and a bare number is resolved within the projects in scope.
 3. **Phone alias.** A case started offline on a phone also has the phone's
    own number, `<device code>-<n>`, for example `K4821-003`.
    - It is shown in square brackets after the case number:
-     **`POD001-000697 [K4821-003]`**.
+     **`XMP001-000123 [K4821-003]`**.
    - It is kept for good, and searching for it finds the case.
    - **Phone code format** (owner, 2026-12-15): one letter and 4 digits,
      for example `K4821`.
@@ -80,13 +80,13 @@ replaces the unit-prefixed id described in `docs/policy/web-intake.md`
      999. Search ignores the leading zeros, so `K4821-3` also finds it.
 4. **Interview number.**
    - The first interview of a case shows the case number alone
-     (`POD001-000697`).
-   - A second or later interview adds `/<n>`: `POD001-000697/2`, `/3`.
+     (`XMP001-000123`).
+   - A second or later interview adds `/<n>`: `XMP001-000123/2`, `/3`.
      Interviews are numbered in the order the server receives them.
    - A revision updates the same interview and keeps its number.
      `revise_submission` (`app/services/web_intake/revision.py`) locks and
      updates the submission it is given and never creates a new `va_sid`.
-   - Searching for `POD001-000697/1` finds the first interview.
+   - Searching for `XMP001-000123/1` finds the first interview.
    - Second interviews are rare: on 2026-12-15, 1 death on staging had two
      submitted interviews and 525 had one.
 5. **One format everywhere.** Every screen, export and search shows and
@@ -98,7 +98,7 @@ replaces the unit-prefixed id described in `docs/policy/web-intake.md`
    - The phone alias is shown to everyone who can see the case, including
      viewers without staff-identity access: it names a phone enrolment,
      not a person (owner, 2026-12-16).
-6. **Old ids are aliases.** Existing `unique_id` values (`DH01-000501`) stay
+6. **Old ids are aliases.** Existing `unique_id` values (`XM01-000045`) stay
    searchable, and searching for one finds its case.
 7. **Older interviews are backfilled lightly**, the training project
    included (owner, 2026-12-16). The 8,812 submissions that
@@ -243,7 +243,7 @@ columns.
 - **`auth_devices`**: add `device_code`, unique.
 - **`va_death_register`**:
   - **`unique_id` is rewritten in place at cutover** (owner, 2026-12-15),
-    for example `DH01-000697` becomes `POD001-000697`.
+    for example `XM01-000123` becomes `XMP001-000123`.
     - The old value moves to `map_case_number_aliases`.
     - No separate `case_number` column is added to the register.
     - Old APKs read only `unique_id`, so they show the new number for
@@ -335,11 +335,11 @@ The switch happens in one go, during announced downtime (owner,
 
 Every search box treats these as the same case:
 
-- `POD001-000697`
-- `pod001 697`
-- `000697`, when one project is in scope
+- `XMP001-000123`
+- `xmp001 123`
+- `000123`, when one project is in scope
 - `K4821-003`
-- an old id such as `DH01-000697`
+- an old id such as `XM01-000123`
 
 Case, spaces, extra zeros, and spaces around the dash are ignored. Search
 returns every match in the caller's scope, so a form that fits two cases

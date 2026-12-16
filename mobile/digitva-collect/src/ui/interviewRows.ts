@@ -45,7 +45,7 @@ export interface InterviewItem {
   deathId?: string;
   projectId?: string;
   uniqueId?: string;
-  /** The case number as shown (`POD001-000697/2 [K4821-003]`, or `K4821-003` before sync), for copy text and labels. */
+  /** The case number as shown (`XMP001-000123/2 [K4821-003]`, or `K4821-003` before sync), for copy text and labels. */
   caseLabel?: string;
   /** The card shows a call icon: a downloaded case with a dialable number, or a listed row that says it has one. */
   hasPhone?: boolean;
@@ -99,7 +99,7 @@ interface FlatCase {
   phone_alias?: string | null; interview_seq?: number | null;
 }
 
-/** A case or submitted interview's shown number: `POD001-000697`, `/n` from the second interview, `[alias]` after. */
+/** A case or submitted interview's shown number: `XMP001-000123`, `/n` from the second interview, `[alias]` after. */
 const shownNumber = (row: { unique_id?: string | null; phone_alias?: string | null; interview_seq?: number | null }): string =>
   formatCaseNumber(row.unique_id, { interviewSeq: row.interview_seq, phoneAlias: row.phone_alias });
 

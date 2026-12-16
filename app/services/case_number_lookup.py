@@ -8,11 +8,11 @@ list), so a number outside the caller's reach and a number that does not
 exist give the same empty answer; nothing is looked up beforehand.
 
 Accepted (case, spaces, extra zeros and spaces around the dash ignored):
-``POD001-000697``, ``pod001 697``, ``000697`` / ``697`` (every project in
-scope), ``POD001-000697/2`` and ``/1``, a phone alias ``K4821-003`` /
-``K4821-3``, an old id ``DH01-000501`` (``map_case_number_aliases``).
+``XMP001-000123``, ``xmp001 123``, ``000123`` / ``123`` (every project in
+scope), ``XMP001-000123/2`` and ``/1``, a phone alias ``K4821-003`` /
+``K4821-3``, an old id ``XM01-000045`` (``map_case_number_aliases``).
 
-Display: ``case_label`` gives ``POD001-000697``, ``POD001-000697/2`` from the
+Display: ``case_label`` gives ``XMP001-000123``, ``XMP001-000123/2`` from the
 second interview, and `` [K4821-003]`` after it for a phone alias.
 ``submission_case_fields`` / ``death_case_fields`` load the three additive
 API fields (``case_number``, ``interview_seq``, ``phone_alias``) for a page
@@ -121,7 +121,7 @@ def register_condition(text: str | None):
 
 def case_label(case_number: str | None, interview_seq: int | None = None,
                phone_alias: str | None = None) -> str | None:
-    """``POD001-000697``, ``POD001-000697/2`` from the second interview, then
+    """``XMP001-000123``, ``XMP001-000123/2`` from the second interview, then
     `` [K4821-003]`` for a phone alias. None without a case number."""
     if not case_number:
         return None
@@ -172,7 +172,7 @@ def search_text(fields: dict, old_ids=()) -> str:
     """Words a client-side table search matches a row on (site PI report, web
     dashboards): the label, the number without padding, ``/1`` for a first
     interview, the alias without padding and old ids. A table that filters
-    on every word (DataTables) then finds ``pod001 697`` and ``K4821-3``."""
+    on every word (DataTables) then finds ``xmp001 123`` and ``K4821-3``."""
     number, seq, alias = fields.get("case_number"), fields.get("interview_seq"), fields.get("phone_alias")
     words = []
     if number:

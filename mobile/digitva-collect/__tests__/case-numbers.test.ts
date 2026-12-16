@@ -38,51 +38,51 @@ describe("display", () => {
   test("before sync the alias alone; after sync the number with or without the alias; /n from 2, never /1", () => {
     expect(formatCaseNumber(null, { phoneAlias: "K4821-003" })).toBe("K4821-003");
     expect(formatCaseNumber(null)).toBe("");
-    expect(formatCaseNumber("POD001-000697", { phoneAlias: "K4821-003" })).toBe("POD001-000697 [K4821-003]");
-    expect(formatCaseNumber("POD001-000697")).toBe("POD001-000697");
-    expect(formatCaseNumber("POD001-000697", { interviewSeq: 1 })).toBe("POD001-000697");
-    expect(formatCaseNumber("POD001-000697", { interviewSeq: 2 })).toBe("POD001-000697/2");
-    expect(formatCaseNumber("POD001-000697", { interviewSeq: 3, phoneAlias: "K4821-003" })).toBe("POD001-000697/3 [K4821-003]");
+    expect(formatCaseNumber("XMP001-000123", { phoneAlias: "K4821-003" })).toBe("XMP001-000123 [K4821-003]");
+    expect(formatCaseNumber("XMP001-000123")).toBe("XMP001-000123");
+    expect(formatCaseNumber("XMP001-000123", { interviewSeq: 1 })).toBe("XMP001-000123");
+    expect(formatCaseNumber("XMP001-000123", { interviewSeq: 2 })).toBe("XMP001-000123/2");
+    expect(formatCaseNumber("XMP001-000123", { interviewSeq: 3, phoneAlias: "K4821-003" })).toBe("XMP001-000123/3 [K4821-003]");
   });
 
   test("a masked id loses only its import stamp, new and old shapes alike; anything else as given", () => {
-    expect(fullCaseNumber("POD001-000697_172313647")).toBe("POD001-000697");
+    expect(fullCaseNumber("XMP001-000123_172313647")).toBe("XMP001-000123");
     expect(fullCaseNumber("AAM02-000008_055434341")).toBe("AAM02-000008");
-    expect(fullCaseNumber("POD001-000697")).toBe("POD001-000697");
+    expect(fullCaseNumber("XMP001-000123")).toBe("XMP001-000123");
     expect(fullCaseNumber("CODER-MASKED-1")).toBe("CODER-MASKED-1");
     expect(caseNumberLabel("PHC01-000274_172313647")).toBe("PHC01-000274");
-    expect(caseNumberLabel("POD001-000697", { interview_seq: 2, phone_alias: "K4821-003" })).toBe("POD001-000697/2 [K4821-003]");
+    expect(caseNumberLabel("XMP001-000123", { interview_seq: 2, phone_alias: "K4821-003" })).toBe("XMP001-000123/2 [K4821-003]");
   });
 });
 
 describe("search", () => {
-  const fields = ["Asha Devi", "POD001-000697", "K4821-003"];
-  test.each(["POD001-000697", "pod001 697", "pod001 - 000697", "000697", "697", "K4821-003", "k4821-3", "K4821 3", "POD001-000697/1"])(
+  const fields = ["Asha Devi", "XMP001-000123", "K4821-003"];
+  test.each(["XMP001-000123", "xmp001 123", "xmp001 - 000123", "000123", "123", "K4821-003", "k4821-3", "K4821 3", "XMP001-000123/1"])(
     "%s finds the case", (query) => {
       expect(matchesSearch(fields, query)).toBe(true);
     });
 
   test("an old id stays searchable in any spelling", () => {
-    expect(matchesSearch(["DH01-000697"], "dh01 697")).toBe(true);
-    expect(matchesSearch(["DH01-000697"], "DH01-000697")).toBe(true);
+    expect(matchesSearch(["XM01-000123"], "xm01 123")).toBe(true);
+    expect(matchesSearch(["XM01-000123"], "XM01-000123")).toBe(true);
   });
 
   test("other numbers do not match", () => {
-    expect(matchesSearch(fields, "POD001-000698")).toBe(false);
-    expect(matchesSearch(fields, "POD001-000697/2")).toBe(false);
+    expect(matchesSearch(fields, "XMP001-000124")).toBe(false);
+    expect(matchesSearch(fields, "XMP001-000123/2")).toBe(false);
     expect(matchesSearch(fields, "K4821-004")).toBe(false);
-    expect(matchesSearch(fields, "ICMR01-000697")).toBe(false);
+    expect(matchesSearch(fields, "ICMR01-000123")).toBe(false);
   });
 
   test("the second interview answers to /2, not /1; an alias counter alone names nothing", () => {
-    expect(caseNumberKeys("POD001-000697/2")).toEqual(expect.arrayContaining(["pod001-697/2", "697/2"]));
-    expect(matchesSearch(["POD001-000697/2"], "pod001-697/2")).toBe(true);
-    expect(matchesSearch(["POD001-000697/2"], "POD001-000697/1")).toBe(false);
+    expect(caseNumberKeys("XMP001-000123/2")).toEqual(expect.arrayContaining(["xmp001-123/2", "123/2"]));
+    expect(matchesSearch(["XMP001-000123/2"], "xmp001-123/2")).toBe(true);
+    expect(matchesSearch(["XMP001-000123/2"], "XMP001-000123/1")).toBe(false);
     expect(caseNumberKeys("K4821-003")).toEqual(["k4821-3"]);
   });
 
   test("keys ignore case, spaces and leading zeros; all zeros stays a number; prose is not a number", () => {
-    expect(caseNumberKey(" Pod001 - 000697 ")).toBe("pod001-697");
+    expect(caseNumberKey(" Xmp001 - 000123 ")).toBe("xmp001-123");
     expect(caseNumberKey("000")).toBe("0");
     expect(caseNumberKey("2026-10-03")).toBeNull();
     expect(caseNumberKey("Asha Devi")).toBeNull();
@@ -118,17 +118,17 @@ describe("Interviews list rows", () => {
 
   test("after sync: the number with the alias, or alone; a later interview adds /n, the first never /1", () => {
     const row = (deathId: string, extra: Partial<CaseDetail>) => ({
-      death_id: deathId, project_id: "P1", unique_id: "POD001-000697", state: "submitted", unit_name: null,
+      death_id: deathId, project_id: "P1", unique_id: "XMP001-000123", state: "submitted", unit_name: null,
       deceased_name: null, updated_at: "2026-12-15T00:00:00Z", my_draft_id: null, ...extra,
     }) as unknown as InterviewSources["onlineCases"][number];
     const items = buildInterviewItems(sources({ onlineCases: [
       row("d1", { phone_alias: "K4821-003" }),
-      row("d2", { unique_id: "POD001-000698", phone_alias: null, interview_seq: 1 }),
-      row("d3", { unique_id: "POD001-000699", interview_seq: 2 }),
+      row("d2", { unique_id: "XMP001-000124", phone_alias: null, interview_seq: 1 }),
+      row("d3", { unique_id: "XMP001-000125", interview_seq: 2 }),
     ] }));
-    expect(items.map((item) => item.title).sort()).toEqual(["POD001-000697 [K4821-003]", "POD001-000698", "POD001-000699/2"]);
-    expect(filterInterviews(items, "all", "K4821-3").map((item) => item.title)).toEqual(["POD001-000697 [K4821-003]"]);
-    expect(filterInterviews(items, "all", "pod001 699").map((item) => item.title)).toEqual(["POD001-000699/2"]);
+    expect(items.map((item) => item.title).sort()).toEqual(["XMP001-000123 [K4821-003]", "XMP001-000124", "XMP001-000125/2"]);
+    expect(filterInterviews(items, "all", "K4821-3").map((item) => item.title)).toEqual(["XMP001-000123 [K4821-003]"]);
+    expect(filterInterviews(items, "all", "xmp001 125").map((item) => item.title)).toEqual(["XMP001-000125/2"]);
   });
 
   test("a draft waiting on a registration made here shows that registration's alias", () => {
@@ -140,11 +140,11 @@ describe("Interviews list rows", () => {
 
   test("a draft of a synced case shows the case number and the case's alias", () => {
     const items = buildInterviewItems(sources({
-      drafts: [localDraft({ death_id: "d1", unique_id: "POD001-000697", phone_case_seq: 3 })],
-      onlineCases: [{ death_id: "d1", project_id: "P1", unique_id: "POD001-000697", state: "registered", phone_alias: "K4821-003", deceased_name: "Asha", updated_at: "" } as never],
+      drafts: [localDraft({ death_id: "d1", unique_id: "XMP001-000123", phone_case_seq: 3 })],
+      onlineCases: [{ death_id: "d1", project_id: "P1", unique_id: "XMP001-000123", state: "registered", phone_alias: "K4821-003", deceased_name: "Asha", updated_at: "" } as never],
       deviceCode: "K4821",
     }));
-    expect(items[0]).toMatchObject({ title: "Asha", caseId: "POD001-000697 [K4821-003]" });
+    expect(items[0]).toMatchObject({ title: "Asha", caseId: "XMP001-000123 [K4821-003]" });
   });
 });
 

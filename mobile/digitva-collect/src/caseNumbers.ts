@@ -2,10 +2,10 @@
  * Case and interview numbers as shown and searched (docs/policy/case-numbers.md). Pure: no React, no I/O, so the
  * browser and the phone format and match the same way.
  *
- * - Case number: `POD001-000697`, from the server only (`unique_id`).
- * - Interview: the first shows the case number alone; the second and later add `/n` (`POD001-000697/2`).
+ * - Case number: `XMP001-000123`, from the server only (`unique_id`).
+ * - Interview: the first shows the case number alone; the second and later add `/n` (`XMP001-000123/2`).
  * - Phone alias: `<device code>-<counter>`, counter padded to 3 digits (`K4821-003`), shown in brackets after the
- *   case number: `POD001-000697 [K4821-003]`. Before sync a phone case shows its alias alone.
+ *   case number: `XMP001-000123 [K4821-003]`. Before sync a phone case shows its alias alone.
  */
 
 /** `K4821-003` for a phone code and counter; null without either. */
@@ -14,7 +14,7 @@ export function phoneAlias(deviceCode: string | null | undefined, counter: numbe
   return `${deviceCode}-${String(counter).padStart(3, "0")}`;
 }
 
-/** The case or interview number with its alias: `POD001-000697/2 [K4821-003]`. Missing parts are left out. */
+/** The case or interview number with its alias: `XMP001-000123/2 [K4821-003]`. Missing parts are left out. */
 export function formatCaseNumber(
   caseNumber: string | null | undefined,
   extra: { interviewSeq?: number | null; phoneAlias?: string | null } = {},
@@ -26,7 +26,7 @@ export function formatCaseNumber(
   return base ? `${base} [${alias}]` : alias;
 }
 
-/** A coding-queue masked id without its import stamp: `POD001-000697_172313647` -> `POD001-000697`; else as given. */
+/** A coding-queue masked id without its import stamp: `XMP001-000123_172313647` -> `XMP001-000123`; else as given. */
 export function fullCaseNumber(masked: string): string {
   return /^([A-Za-z0-9]+-\d{4,})_\d+$/.exec(masked)?.[1] ?? masked;
 }
@@ -38,14 +38,14 @@ const NUMBER = /^(?:([a-z0-9]*[a-z][a-z0-9]*)-)?(\d+)(?:\/(\d+))?$/;
 
 const noZeros = (digits: string) => digits.replace(/^0+(?=\d)/, "");
 
-/** Lower case, no spaces around `-` or `/`, inner spaces as `-` (`pod001 697` reads as `pod001-697`). */
+/** Lower case, no spaces around `-` or `/`, inner spaces as `-` (`xmp001 123` reads as `xmp001-123`). */
 function compact(value: string): string {
   return value.trim().toLowerCase().replace(/\s*([-/])\s*/g, "$1").replace(/\s+/g, "-");
 }
 
 /**
  * The search key of a typed case number, phone alias or old id, ignoring case, spaces and leading zeros
- * (`POD001-000697`, `pod001 697` -> `pod001-697`; `000697` -> `697`; `K4821-3` -> `k4821-3`). Null when the text is
+ * (`XMP001-000123`, `xmp001 123` -> `xmp001-123`; `000123` -> `123`; `K4821-3` -> `k4821-3`). Null when the text is
  * not shaped like one, so the caller's plain text search decides alone.
  */
 export function caseNumberKey(query: string): string | null {
@@ -58,7 +58,7 @@ export function caseNumberKey(query: string): string | null {
 /**
  * Every key one stored id answers to: the full key, `/1` for a case number without `/n` (the first interview), and
  * the bare number of a case number (not of a phone alias, whose counter alone names nothing). Old ids such as
- * `DH01-000697` are keyed the same way, so they stay searchable.
+ * `XM01-000123` are keyed the same way, so they stay searchable.
  */
 export function caseNumberKeys(value: string | null | undefined): string[] {
   const keys: string[] = [];

@@ -1707,12 +1707,12 @@ describe("queue counts, pager, tiles and cards (owner 2026-11-27)", () => {
   test("the title is the server's case number with /n and the phone alias when sent (docs/policy/case-numbers.md)", async () => {
     const coding = await render("coding", makeApi({
       getCodingAvailable: jest.fn().mockResolvedValue({ forms: [
-        { ...cardRow, va_sid: "s-new", va_uniqueid_masked: "DH01-000697_055434341", case_number: "POD001-000697", interview_seq: 2, phone_alias: "K4821-003" },
-        { ...cardRow, va_sid: "s-first", va_uniqueid_masked: "DH01-000698_055434342", case_number: "POD001-000698", interview_seq: 1, phone_alias: null },
+        { ...cardRow, va_sid: "s-new", va_uniqueid_masked: "XM01-000123_055434341", case_number: "XMP001-000123", interview_seq: 2, phone_alias: "K4821-003" },
+        { ...cardRow, va_sid: "s-first", va_uniqueid_masked: "XM01-000124_055434342", case_number: "XMP001-000124", interview_seq: 1, phone_alias: null },
       ], count: 2, limit: 50, offset: 0, has_more: false }),
     }));
-    expect(texts(cardOf(coding.renderer, 0))[0]).toBe("POD001-000697/2 [K4821-003]");
-    expect(texts(cardOf(coding.renderer, 1))[0]).toBe("POD001-000698");
+    expect(texts(cardOf(coding.renderer, 0))[0]).toBe("XMP001-000123/2 [K4821-003]");
+    expect(texts(cardOf(coding.renderer, 1))[0]).toBe("XMP001-000124");
     await unmount(coding.renderer);
   });
 

@@ -12,7 +12,7 @@ page's size:
   draws no place line.
 - ``va_deceased_age_normalized_days`` (a number or null): the age chip.
 - ``case_number``, ``interview_seq`` and ``phone_alias`` (each null until
-  set): the case title, ``POD001-000697/2 [K4821-003]``
+  set): the case title, ``XMP001-000123/2 [K4821-003]``
   (docs/policy/case-numbers.md); the alias is the case's register row's.
 - ``date_of_death`` (ISO date or null): the earliest date of death of the
   case's live register rows (not duplicate, not cancelled), the rule of

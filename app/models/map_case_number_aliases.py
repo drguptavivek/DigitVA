@@ -36,7 +36,7 @@ def _utcnow():
 
 
 class MapCaseNumberAlias(db.Model):
-    """Another label that finds a case: an old ``unique_id`` (``DH01-000501``),
+    """Another label that finds a case: an old ``unique_id`` (``XM01-000045``),
     a number from an earlier project, or a phone alias (``K4821-003``).
     Labels for search only, never access keys. One text may name several
     cases (an old id that is now another case's number, a phone alias equal

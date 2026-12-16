@@ -120,7 +120,7 @@ export interface SyncResult {
   sent: number;
   failed: number;
   remaining: number;
-  /** Superseded and server-kept interviews by their shown number (`POD001-000697/2`), for the notices only. */
+  /** Superseded and server-kept interviews by their shown number (`XMP001-000123/2`), for the notices only. */
   supersededUniqueIds: string[];
   serverKeptUploads?: { uniqueId: string; locked: boolean }[];
   canCodeNowUniqueIds?: string[];
@@ -798,7 +798,7 @@ export async function uploadQueuedWork(
       }
       if (body.superseded || body.kept === "server") {
         if (typeof body.case?.unique_id !== "string" || !body.case.unique_id.trim()) throw new Error("invalid_case_ack");
-        // The notice names the interview as every screen does (`POD001-000697/2 [K4821-003]`); the extra fields are optional.
+        // The notice names the interview as every screen does (`XMP001-000123/2 [K4821-003]`); the extra fields are optional.
         const shown = acknowledgedNumber(responseBody, body.case.unique_id);
         if (body.superseded) {
           supersededUniqueIds.push(shown);

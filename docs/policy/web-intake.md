@@ -79,7 +79,7 @@ submission enters the workflow. Plan:
   `dob_precision`, `dob_month_year` or `dob_year` for partial values; WHO
   sentinel days stay confined to those precision fields, never `Id10021`.
 - **Unique id**: the human-readable case number `<project_id>-<6 digits>`
-  (for example `POD001-000697`), drawn from the project's own sequence
+  (for example `XMP001-000123`), drawn from the project's own sequence
   `case_number_seq_<project_id>` when a death is registered, or when a
   direct-mode draft is first started. It is stored in `unique_id`. Gaps are
   accepted. The scheme, aliases (old ids, phone alias) and interview numbers

@@ -323,7 +323,7 @@ when the export is present (`VaUsers.landing_url()`, policy
   N / Next row shows only past page one or when a next page exists. Every case
   card is one component (`QueueCaseCard`, the same rows on web and phone):
   1. the title (the deceased's name when the item carries one, else the case
-     case number label from `src/caseNumbers.ts`: `PROJECT-######`, then ` [CODE-NNN]` for a phone alias and `/n` from the second interview on, e.g. `POD001-000697/2 [K4821-003]`; an ODK id as given) with the
+     case number label from `src/caseNumbers.ts`: `PROJECT-######`, then ` [CODE-NNN]` for a phone alias and `/n` from the second interview on, e.g. `XMP001-000123/2 [K4821-003]`; an ODK id as given) with the
      language pill (accent) and a grey last-action pill: Coding Available
      "Interviewed"; Review Available "Coded" / "Recoded"; Coding history
      "Coded" / "Recoded" / "Not codeable"; Review history "Reviewed";
@@ -1586,8 +1586,8 @@ Phase 3 of `digitva-awv5d` (`docs/policy/case-numbers.md`).
 
 - **Format and search.** `src/caseNumbers.ts` is pure (no React, no I/O), so
   web and native share it.
-  - `formatCaseNumber` gives `POD001-000697`. A second or later interview adds
-    `/n`, never `/1`. The phone alias goes in brackets: `POD001-000697/2
+  - `formatCaseNumber` gives `XMP001-000123`. A second or later interview adds
+    `/n`, never `/1`. The phone alias goes in brackets: `XMP001-000123/2
     [K4821-003]`.
   - `phoneAlias` pads the counter to 3 digits (`K4821-003`).
   - `fullCaseNumber` strips the import stamp from a masked id.

@@ -2459,7 +2459,7 @@ describe("case numbers on the phone (docs/policy/case-numbers.md)", () => {
     const answer = extra(call);
     if (answer) return answer;
     if (call.url.endsWith("/fixture-reference")) return json(200, referenceFixture());
-    if (call.url.endsWith("/deaths")) return json(201, { case: { ...detail(), unique_id: "P1-000697", phone_alias: "K4821-001" } });
+    if (call.url.endsWith("/deaths")) return json(201, { case: { ...detail(), unique_id: "P1-000123", phone_alias: "K4821-001" } });
     if (call.url.endsWith("/submissions")) return submissionSuccess(call);
     if (call.url.endsWith("/outstanding")) return json(200, { device_code: "K4821" });
     return json(200, { cases: [], next_cursor: null });
@@ -2542,26 +2542,26 @@ describe("case numbers on the phone (docs/policy/case-numbers.md)", () => {
   it("a renumbered case refreshes the id stored on its drafts, matched by death_id only", async () => {
     const db = memoryDb();
     await migrate(db);
-    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, deathId: DEATH, uniqueId: "DH01-000697" } }).save(draft(DRAFT));
+    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, deathId: DEATH, uniqueId: "XM01-000123" } }).save(draft(DRAFT));
     const other = "aaaaaaaa-0000-4000-8000-000000000008";
-    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, uniqueId: "DH01-000697" } }).save(draft(other));
-    expect((await getDraftRow(db, DRAFT))?.unique_id).toBe("DH01-000697");
-    await upsertCase(db, { ...detail(), unique_id: "P1-000697" });
-    expect((await getDraftRow(db, DRAFT))?.unique_id).toBe("P1-000697");
+    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, uniqueId: "XM01-000123" } }).save(draft(other));
+    expect((await getDraftRow(db, DRAFT))?.unique_id).toBe("XM01-000123");
+    await upsertCase(db, { ...detail(), unique_id: "P1-000123" });
+    expect((await getDraftRow(db, DRAFT))?.unique_id).toBe("P1-000123");
     // A draft that only shares the old number (no death_id) is never touched.
-    expect((await getDraftRow(db, other))?.unique_id).toBe("DH01-000697");
+    expect((await getDraftRow(db, other))?.unique_id).toBe("XM01-000123");
   });
 
   it("the superseded notice names the interview with /n and the alias from the ack", async () => {
     const db = memoryDb();
     await migrate(db);
-    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, deathId: DEATH, uniqueId: "P1-000697" } }).save(draft(DRAFT));
+    await createDraftStore(db, { projectId: PROJECT, siteId: SITE, binding: { projectId: PROJECT, deathId: DEATH, uniqueId: "P1-000123" } }).save(draft(DRAFT));
     await markCompleted(db, DRAFT, { valid: true, issues: [] });
     caseServer((call) => call.url.endsWith("/submissions") ? submissionSuccess(call, {
       superseded: true, interview_seq: 2,
-      case: { death_id: DEATH, unique_id: "P1-000697", status: "registered", phone_alias: "K4821-003" },
+      case: { death_id: DEATH, unique_id: "P1-000123", status: "registered", phone_alias: "K4821-003" },
     }) : undefined);
     const result = await uploadQueuedWork(USER, db);
-    expect(result.supersededUniqueIds).toEqual(["P1-000697/2 [K4821-003]"]);
+    expect(result.supersededUniqueIds).toEqual(["P1-000123/2 [K4821-003]"]);
   });
 });

@@ -7,7 +7,7 @@
     return at > 0 && /^[0-9]+$/.test(digits) ? `${label.slice(0, at)}-${Number(digits)}` : label;
   }
 
-  // "POD001-000697", "/2" from the second interview, " [K4821-003]" for a
+  // "XMP001-000123", "/2" from the second interview, " [K4821-003]" for a
   // phone alias; the masked id while the case has no number.
   window.caseLabel = function (row) {
     if (!row || !row.case_number) return row ? row.va_uniqueid_masked || '' : '';

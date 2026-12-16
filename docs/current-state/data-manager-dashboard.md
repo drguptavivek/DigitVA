@@ -260,7 +260,7 @@ Current filter behavior includes:
 - optional column toggles
 
 Case numbers (docs/policy/case-numbers.md, digitva-awv5d): the table's case
-column shows `case_label` (`POD001-000697`, `/2` from the second interview,
+column shows `case_label` (`XMP001-000123`, `/2` from the second interview,
 ` [K4821-003]` for a phone alias), else `va_uniqueid_masked` while the
 submission has no number; it still sorts on the masked id. Each grid row
 carries `case_number`, `interview_seq`, `phone_alias` and `case_label` (one

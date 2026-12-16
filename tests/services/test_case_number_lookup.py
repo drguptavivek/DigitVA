@@ -1,8 +1,8 @@
 """Case-number lookup and display (docs/policy/case-numbers.md, digitva-awv5d).
 
-One case AZTA01-000697 in the authz fixture's unit P1 has two interviews
+One case AZTA01-000123 in the authz fixture's unit P1 has two interviews
 (``cn-a`` first, ``cn-b`` second), the phone alias K4821-003 and the old id
-DH01-000697. ``cn-x`` is AZTB01-000697 in project AZTB01, which ``coder_p1``
+XM01-000123. ``cn-x`` is AZTB01-000123 in project AZTB01, which ``coder_p1``
 and ``dm_ta`` cannot reach. ``cn-n`` has no case number yet (before the
 backfill).
 """
@@ -35,43 +35,43 @@ SIDS = ("cn-a", "cn-b", "cn-x", "cn-n", "cn-r")
 class ParseAndLabelTests(unittest.TestCase):
     def test_every_input_form(self):
         expect = {
-            "POD001-000697": ("POD001", 697, None),
-            "pod001 697": ("POD001", 697, None),
-            "  Pod001 -  000697 ": ("POD001", 697, None),
-            "POD001-697": ("POD001", 697, None),
-            "000697": (None, 697, None),
-            "697": (None, 697, None),
-            "POD001-000697/2": ("POD001", 697, 2),
-            "pod001-000697 / 1": ("POD001", 697, 1),
+            "XMP001-000123": ("XMP001", 123, None),
+            "xmp001 123": ("XMP001", 123, None),
+            "  Xmp001 -  000123 ": ("XMP001", 123, None),
+            "XMP001-123": ("XMP001", 123, None),
+            "000123": (None, 123, None),
+            "123": (None, 123, None),
+            "XMP001-000123/2": ("XMP001", 123, 2),
+            "xmp001-000123 / 1": ("XMP001", 123, 1),
             "K4821-003": ("K4821", 3, None),
             "k4821-3": ("K4821", 3, None),
-            "DH01-000501": ("DH01", 501, None),
-            "POD001-1000000": ("POD001", 1000000, None),
+            "XM01-000045": ("XM01", 45, None),
+            "XMP001-1000000": ("XMP001", 1000000, None),
         }
         for text, parsed in expect.items():
             with self.subTest(text=text):
                 self.assertEqual(lookup.parse(text), lookup.CaseQuery(*parsed))
 
     def test_text_that_is_no_case_number_is_left_to_the_name_search(self):
-        for text in ("", None, "Ramesh", "POD001697", "2026-01-01", "POD001-", "-697", "697/", "१२३"):
+        for text in ("", None, "Ramesh", "XMP001697", "2026-01-01", "XMP001-", "-123", "123/", "१२३"):
             with self.subTest(text=text):
                 self.assertIsNone(lookup.parse(text))
                 self.assertIsNone(lookup.submission_condition(text))
                 self.assertIsNone(lookup.register_condition(text))
 
     def test_label(self):
-        self.assertEqual(lookup.case_label("POD001-000697", 1), "POD001-000697")
-        self.assertEqual(lookup.case_label("POD001-000697", None), "POD001-000697")
-        self.assertEqual(lookup.case_label("POD001-000697", 2), "POD001-000697/2")
-        self.assertEqual(lookup.case_label("POD001-000697", 1, "K4821-003"), "POD001-000697 [K4821-003]")
-        self.assertEqual(lookup.case_label("POD001-000697", 3, "K4821-003"), "POD001-000697/3 [K4821-003]")
+        self.assertEqual(lookup.case_label("XMP001-000123", 1), "XMP001-000123")
+        self.assertEqual(lookup.case_label("XMP001-000123", None), "XMP001-000123")
+        self.assertEqual(lookup.case_label("XMP001-000123", 2), "XMP001-000123/2")
+        self.assertEqual(lookup.case_label("XMP001-000123", 1, "K4821-003"), "XMP001-000123 [K4821-003]")
+        self.assertEqual(lookup.case_label("XMP001-000123", 3, "K4821-003"), "XMP001-000123/3 [K4821-003]")
         self.assertIsNone(lookup.case_label(None, None, "K4821-003"))
 
     def test_search_text_carries_every_form(self):
         words = lookup.search_text(
-            {"case_number": "POD001-000697", "interview_seq": 1, "phone_alias": "K4821-003"}, ["DH01-000697"]
+            {"case_number": "XMP001-000123", "interview_seq": 1, "phone_alias": "K4821-003"}, ["XM01-000123"]
         ).split()
-        for word in ("POD001-000697", "POD001-000697/1", "POD001-697", "K4821-003", "K4821-3", "DH01-000697"):
+        for word in ("XMP001-000123", "XMP001-000123/1", "XMP001-123", "K4821-003", "K4821-3", "XM01-000123"):
             self.assertIn(word, words)
         self.assertEqual(lookup.search_text({"case_number": None}), "")
 
@@ -81,9 +81,9 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
     def setUpClass(cls):
         super().setUpClass()
         for sid, form, number, seq in (
-            ("cn-a", "ta1", "AZTA01-000697", 1),
-            ("cn-b", "ta1", "AZTA01-000697", 2),
-            ("cn-x", "tb1", "AZTB01-000697", 1),
+            ("cn-a", "ta1", "AZTA01-000123", 1),
+            ("cn-b", "ta1", "AZTA01-000123", 2),
+            ("cn-x", "tb1", "AZTB01-000123", 1),
             ("cn-n", "ta1", None, None),
             ("cn-r", "ta1", "AZTA01-000700", 1),
         ):
@@ -104,7 +104,7 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
                 workflow_reason="test_seed", workflow_updated_by_role="vasystem",
             ))
         death = VaDeathRegister(
-            project_id=TA, site_id=FORMS["ta1"][2], death_number=697, unique_id="AZTA01-000697",
+            project_id=TA, site_id=FORMS["ta1"][2], death_number=123, unique_id="AZTA01-000123",
             phone_alias="K4821-003", deceased_name="Asha Rao", has_deceased_name=True,
             deceased_sex="female", date_of_death=date(2026, 2, 20),
             registered_by=cls.users["interviewer_p1"].user_id, source="direct", status="submitted",
@@ -113,7 +113,7 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
         db.session.add(death)
         db.session.flush()
         cls.death_id = death.death_id
-        db.session.add(MapCaseNumberAlias(alias="DH01-000697", kind="old_unique_id", death_id=death.death_id))
+        db.session.add(MapCaseNumberAlias(alias="XM01-000123", kind="old_unique_id", death_id=death.death_id))
         db.session.add(MapCaseNumberAlias(alias="K4821-003", kind="phone", death_id=death.death_id))
         db.session.commit()
 
@@ -127,14 +127,14 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
     def test_numbers_aliases_and_old_ids_find_the_interviews(self):
         both = {"cn-a", "cn-b"}
         expect = {
-            "AZTA01-000697": both, "azta01 697": both, "AZTA01 - 000697": both,
-            "AZTA01-000697/1": {"cn-a"}, "AZTA01-000697/2": {"cn-b"}, "AZTA01-000697/3": set(),
+            "AZTA01-000123": both, "azta01 123": both, "AZTA01 - 000123": both,
+            "AZTA01-000123/1": {"cn-a"}, "AZTA01-000123/2": {"cn-b"}, "AZTA01-000123/3": set(),
             "K4821-003": both, "k4821-3": both, "K4821-003/2": {"cn-b"},
-            "DH01-000697": both, "dh01-697": both,
+            "XM01-000123": both, "xm01-123": both,
             # A bare number names that number in every project; the caller's scope narrows it.
-            "000697": {"cn-a", "cn-b", "cn-x"}, "697": {"cn-a", "cn-b", "cn-x"},
-            "AZTB01-000697": {"cn-x"},
-            "AZTA01-000698": set(), "K4821-004": set(), "ZZ99-000697": set(),
+            "000123": {"cn-a", "cn-b", "cn-x"}, "123": {"cn-a", "cn-b", "cn-x"},
+            "AZTB01-000123": {"cn-x"},
+            "AZTA01-000124": set(), "K4821-004": set(), "ZZ99-000123": set(),
         }
         for text, sids in expect.items():
             with self.subTest(text=text):
@@ -145,10 +145,10 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
             return set(db.session.scalars(sa.select(VaDeathRegister.death_id).where(
                 VaDeathRegister.death_id == self.death_id, lookup.register_condition(text))))
 
-        for text in ("AZTA01-000697", "azta01 697", "697", "AZTA01-000697/2", "K4821-3", "DH01-000697"):
+        for text in ("AZTA01-000123", "azta01 123", "123", "AZTA01-000123/2", "K4821-3", "XM01-000123"):
             with self.subTest(text=text):
                 self.assertEqual(deaths(text), {self.death_id})
-        for text in ("AZTA01-000698", "AZTB01-000697", "K4821-004", "698"):
+        for text in ("AZTA01-000124", "AZTB01-000123", "K4821-004", "124"):
             with self.subTest(text=text):
                 self.assertEqual(deaths(text), set())
 
@@ -157,24 +157,24 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
         keeps it, search returns every case it names, and the caller's
         scope still narrows the answer."""
         other = VaDeathRegister(
-            project_id="AZTB01", site_id=FORMS["tb1"][2], death_number=697, unique_id="AZTB01-000697",
+            project_id="AZTB01", site_id=FORMS["tb1"][2], death_number=123, unique_id="AZTB01-000123",
             deceased_name="Other case", has_deceased_name=True, deceased_sex="male",
             date_of_death=date(2026, 2, 21), registered_by=self.users["interviewer_p1"].user_id,
             source="direct", status="submitted", va_sid="cn-x",
         )
         db.session.add(other)
         db.session.flush()
-        db.session.add(MapCaseNumberAlias(alias="DH01-000697", kind="old_unique_id", death_id=other.death_id))
+        db.session.add(MapCaseNumberAlias(alias="XM01-000123", kind="old_unique_id", death_id=other.death_id))
         db.session.commit()
         self.assertEqual(set(db.session.scalars(sa.select(MapCaseNumberAlias.death_id).where(
-            MapCaseNumberAlias.alias == "DH01-000697"))), {self.death_id, other.death_id})
-        self.assertEqual(self._sids("DH01-000697"), {"cn-a", "cn-b", "cn-x"})
+            MapCaseNumberAlias.alias == "XM01-000123"))), {self.death_id, other.death_id})
+        self.assertEqual(self._sids("XM01-000123"), {"cn-a", "cn-b", "cn-x"})
         self.assertEqual(set(db.session.scalars(sa.select(VaDeathRegister.death_id).where(
-            lookup.register_condition("DH01-000697")))), {self.death_id, other.death_id})
+            lookup.register_condition("XM01-000123")))), {self.death_id, other.death_id})
         # Present for an admin, narrowed to the coder's own project.
-        found = dm_submissions_page(self.users["admin"], search="DH01-000697", per_page=100)["data"]
+        found = dm_submissions_page(self.users["admin"], search="XM01-000123", per_page=100)["data"]
         self.assertTrue({"cn-a", "cn-x"} <= {row["va_sid"] for row in found})
-        self.assertEqual({r["va_sid"] for r in self._queue("DH01-000697").get_json()["forms"]} & set(SIDS),
+        self.assertEqual({r["va_sid"] for r in self._queue("XM01-000123").get_json()["forms"]} & set(SIDS),
                          {"cn-a", "cn-b"})
 
     # -- the queues -----------------------------------------------------------
@@ -186,11 +186,11 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
         return response
 
     def test_queue_search_finds_the_case_and_carries_the_fields(self):
-        forms = {row["va_sid"]: row for row in self._queue("azta01 697").get_json()["forms"]}
+        forms = {row["va_sid"]: row for row in self._queue("azta01 123").get_json()["forms"]}
         self.assertEqual(set(forms) & set(SIDS), {"cn-a", "cn-b"})
         self.assertEqual(
             {k: forms["cn-b"][k] for k in ("case_number", "interview_seq", "phone_alias")},
-            {"case_number": "AZTA01-000697", "interview_seq": 2, "phone_alias": "K4821-003"},
+            {"case_number": "AZTA01-000123", "interview_seq": 2, "phone_alias": "K4821-003"},
         )
         self.assertEqual({r["va_sid"] for r in self._queue("K4821-3").get_json()["forms"]} & set(SIDS),
                          {"cn-a", "cn-b"})
@@ -201,10 +201,10 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
                          (None, None, None))
 
     def test_out_of_scope_and_missing_numbers_answer_the_same(self):
-        # Present first: AZTB01-000697 exists, and an admin's data-management search finds it.
-        found = dm_submissions_page(self.users["admin"], search="AZTB01-000697", per_page=100)["data"]
+        # Present first: AZTB01-000123 exists, and an admin's data-management search finds it.
+        found = dm_submissions_page(self.users["admin"], search="AZTB01-000123", per_page=100)["data"]
         self.assertIn("cn-x", {row["va_sid"] for row in found})
-        hidden, missing = self._queue("AZTB01-000697"), self._queue("AZTB01-000999")
+        hidden, missing = self._queue("AZTB01-000123"), self._queue("AZTB01-000999")
         self.assertEqual(hidden.status_code, missing.status_code)
         self.assertEqual(hidden.get_json(), missing.get_json())
         self.assertEqual(hidden.get_json()["forms"], [])
@@ -225,24 +225,24 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
     # -- data management --------------------------------------------------------
 
     def test_dm_search_and_rows(self):
-        data = dm_submissions_page(self.users["dm_ta"], search="AZTA01-000697", per_page=100)["data"]
+        data = dm_submissions_page(self.users["dm_ta"], search="AZTA01-000123", per_page=100)["data"]
         rows = {row["va_sid"]: row for row in data}
         self.assertEqual(set(rows) & set(SIDS), {"cn-a", "cn-b"})
-        self.assertEqual(rows["cn-a"]["case_label"], "AZTA01-000697 [K4821-003]")
-        self.assertEqual(rows["cn-b"]["case_label"], "AZTA01-000697/2 [K4821-003]")
-        for text in ("DH01-000697", "K4821-3", "AZTA01-000697/2"):
+        self.assertEqual(rows["cn-a"]["case_label"], "AZTA01-000123 [K4821-003]")
+        self.assertEqual(rows["cn-b"]["case_label"], "AZTA01-000123/2 [K4821-003]")
+        for text in ("XM01-000123", "K4821-3", "AZTA01-000123/2"):
             with self.subTest(text=text):
                 found = {r["va_sid"] for r in dm_submissions_page(self.users["dm_ta"], search=text, per_page=100)["data"]}
                 self.assertTrue(found & {"cn-a", "cn-b"})
         # Outside dm_ta's project: nothing, as for a number that does not exist.
-        self.assertEqual(dm_submissions_page(self.users["dm_ta"], search="AZTB01-000697", per_page=100)["data"], [])
+        self.assertEqual(dm_submissions_page(self.users["dm_ta"], search="AZTB01-000123", per_page=100)["data"], [])
         self.assertEqual(dm_submissions_page(self.users["dm_ta"], search="AZTB01-000999", per_page=100)["data"], [])
         # Before the backfill the masked id still finds the case; it has no label.
         unnumbered = dm_submissions_page(self.users["dm_ta"], search="MASK-cn-n", per_page=100)["data"]
         self.assertEqual([(r["va_sid"], r["case_label"]) for r in unnumbered], [("cn-n", None)])
 
     def test_export_appends_the_case_columns(self):
-        text = dm_submissions_export_csv(self.users["dm_ta"], search="AZTA01-000697")
+        text = dm_submissions_export_csv(self.users["dm_ta"], search="AZTA01-000123")
         reader = csv.DictReader(io.StringIO(text))
         header = reader.fieldnames
         # The existing columns keep their place; the new ones come last.
@@ -251,7 +251,7 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
         self.assertEqual(tuple(header[-3:]), CSV_EXPORT_CASE_NUMBER_HEADERS)
         rows = {row["va_sid"]: row for row in reader}
         self.assertEqual((rows["cn-b"]["case_number"], rows["cn-b"]["interview_seq"], rows["cn-b"]["phone_alias"]),
-                         ("AZTA01-000697", "2", "K4821-003"))
+                         ("AZTA01-000123", "2", "K4821-003"))
 
     # -- page helpers -----------------------------------------------------------
 
@@ -259,9 +259,9 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
         report = get_sitepi_dashboard_data(TA, FORMS["ta1"][2])
         rows = {r["va_sid"]: r for r in report["submission_rows"]}
         self.assertTrue({"cn-a", "cn-b", "cn-n"} <= set(rows))
-        self.assertEqual(rows["cn-a"]["case_label"], "AZTA01-000697 [K4821-003]")
-        self.assertEqual(rows["cn-b"]["case_label"], "AZTA01-000697/2 [K4821-003]")
-        for word in ("AZTA01-697", "K4821-3", "DH01-000697", "AZTA01-000697/1", "cn-a"):
+        self.assertEqual(rows["cn-a"]["case_label"], "AZTA01-000123 [K4821-003]")
+        self.assertEqual(rows["cn-b"]["case_label"], "AZTA01-000123/2 [K4821-003]")
+        for word in ("AZTA01-123", "K4821-3", "XM01-000123", "AZTA01-000123/1", "cn-a"):
             self.assertIn(word, rows["cn-a"]["case_search"].split())
         self.assertIsNone(rows["cn-n"]["case_label"])
         self.assertEqual(rows["cn-n"]["case_search"], "cn-n")
@@ -270,5 +270,5 @@ class CaseNumberLookupTests(AuthzFixtureMixin, BaseTestCase):
         missing = uuid.uuid4()
         found = lookup.death_case_fields([self.death_id, missing])
         self.assertEqual(found[self.death_id], {
-            "case_number": "AZTA01-000697", "interview_seq": 1, "phone_alias": "K4821-003"})
+            "case_number": "AZTA01-000123", "interview_seq": 1, "phone_alias": "K4821-003"})
         self.assertNotIn(missing, found)

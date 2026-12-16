@@ -74,7 +74,7 @@
         row.site_id,
         row.va_narration_language,
       ].map(asText).join(' ').toLowerCase();
-      // Every word must match, so "pod001 697" finds POD001-000697.
+      // Every word must match, so "xmp001 123" finds XMP001-000123.
       if (!search.split(/\s+/).every(word => haystack.includes(word))) {
         return false;
       }

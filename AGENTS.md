@@ -51,6 +51,26 @@ Rules every role follows:
   Writers by complexity: Haiku for mechanical, Sonnet for intermediate, Opus
   only for design and risky changes (auth, migrations, cross-module, data
   repair).
+- Fixers always run on Sonnet (Terra in Codex). Never launch a fixer on Opus
+  unless the owner approves it for that task.
+- Long conversations: every turn re-reads the whole history, so a session
+  past about 120 turns (or one that has gone quiet on a finished task) takes
+  stock: record state in `handoff.md` / beads, then continue in a fresh
+  session (`hand_off_to_session`) instead of carrying on.
+- Review cost (owner 2026-12-16): first reviews and audits of risky changes
+  (auth, PII, migrations, data repair) may run on Opus; re-checks, delta
+  reviews and documentation updates run on Sonnet. For a re-check, start a
+  fresh reviewer with a short brief (the findings and the fix) instead of
+  resuming the earlier reviewer, which reloads its whole history.
+- No advisor (Fable) calls for routine coordination; keep it for a real
+  design fork or when stuck.
+- Fresh agent per run (owner 2026-12-16): start a new, independent
+  `full-test-runner` for each full suite and a new `gh-committer` for each
+  landing.
+  - Never resume or reuse an earlier runner or committer; resuming reloads
+    its whole history.
+  - Give it a short, complete brief: the tree, the database, the commits and
+    the file lists.
 - **Code search: semble first.** For "where does X happen" use
   `mcp__semble__search` (load it with ToolSearch if deferred); grep only for
   an exact name or every occurrence.

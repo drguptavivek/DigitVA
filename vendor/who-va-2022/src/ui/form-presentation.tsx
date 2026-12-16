@@ -200,7 +200,8 @@ export const formStyles = {
     { color: T.text, fontSize: 16, fontWeight: "600" as const, lineHeight: 24, marginBottom: 8 },
     { color: "ink" }
   ),
-  // The answered badge keeps its size; a long label wraps inside the space left.
+  // On every question label in the header row (answered or not): a long label wraps
+  // inside the space left, and the answered badge keeps its size.
   labelWithStatus: { flex: 1, flexShrink: 1, minWidth: 0 },
   // An interviewer instruction: read by the interviewer, not to the respondent.
   labelInstruction: withWebTheme(

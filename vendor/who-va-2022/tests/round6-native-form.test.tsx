@@ -142,6 +142,18 @@ async function pressNext(container: HTMLElement) {
   await vi.waitFor(() => expect(container.textContent).toContain("This question is required."));
 }
 
+describe("question label before an answer", () => {
+  it("can shrink and wrap in the header row, so Android does not clip it to one line", async () => {
+    const { card } = await mount(true);
+    const label = Array.from(card()?.querySelectorAll<HTMLElement>("div") ?? []).find(
+      (node) => styleOf(node).fontWeight === "600" && node.textContent?.startsWith("needed")
+    );
+    expect(label).toBeDefined();
+    expect(card()?.querySelector('[data-testid="question-status-needed"]')).toBeNull();
+    expect(styleOf(label)).toMatchObject({ flexShrink: 1, minWidth: 0 });
+  });
+});
+
 describe("round-6 form on the phone bar", () => {
   it("lays the form on the host canvas with a borderless, shadowed section card and no draft caption", async () => {
     const { container, root, card } = await mount(true);

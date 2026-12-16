@@ -731,7 +731,9 @@ export function createWhoVaForm(
                 style={[
                   styles.label,
                   instruction && styles.labelInstruction,
-                  isQuestionComplete && styles.labelWithStatus
+                  // Always, not only once answered: in the header row an unshrinkable
+                  // label is laid out as one line on Android and clipped at the card edge.
+                  styles.labelWithStatus
                 ]}
                 {...(instruction
                   ? { "aria-label": `${messages.interviewerInstruction}: ${plainText(label)}` }

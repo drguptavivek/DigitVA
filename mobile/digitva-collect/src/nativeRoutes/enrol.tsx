@@ -404,7 +404,9 @@ export default function Enrol() {
         importantForAutofill="no"
         editable={!busy}
         value={server}
-        onChangeText={setServer}
+        // Some autofill services ignore the hints above and write the picked
+        // email here too. A server address never holds "@", so drop that write.
+        onChangeText={(value) => { if (!value.includes("@")) setServer(value); }}
       />
       <SegmentedControl
         accessibilityLabel={t("signInIdentifierType")}

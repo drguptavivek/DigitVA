@@ -125,6 +125,17 @@ it("redeems a code, shows the password once, and I have saved it signs in with t
   expect(logged(GENERATED) || logged("K7PQ")).toBe(false);
 });
 
+it("keeps the server address when autofill writes the picked email into it", async () => {
+  const tree = await render();
+  await press(tree, "welcomeManualTitle");
+  type(tree, "enrolServerAddress", SERVER);
+  // An autofill service that ignores importantForAutofill fills both boxes.
+  type(tree, "enrolServerAddress", "asha@example.org");
+  type(tree, "email", "asha@example.org");
+  expect(field(tree, "enrolServerAddress").props.value).toBe(SERVER);
+  expect(field(tree, "email").props.value).toBe("asha@example.org");
+});
+
 it("needs the terms tick and a code-shaped code before it sends anything", async () => {
   const tree = await render();
   await press(tree, "redeemCode");

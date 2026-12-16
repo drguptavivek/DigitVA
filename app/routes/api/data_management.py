@@ -38,7 +38,7 @@ from app.decorators import export_required, role_required
 from app.models import VaSyncRun
 from app.models.va_background_jobs import JOB_DONE, JOB_KIND_DM_EXPORT
 from app.routes.api.request_helpers import error as api_error
-from app.routes.api.request_helpers import optional_object_body
+from app.routes.api.request_helpers import intake_error, optional_object_body, parse_body
 from app.services.data_management_service import (
     DmFilters,
     NotPermitted,
@@ -68,6 +68,8 @@ from app.services.data_management_service import (
     write_dm_submissions_export_csv,
 )
 from app.services import collection_hold, smartva_service
+from app.services.case_transition_service import WebIntakeError
+from app.services.interview_send_back_service import send_back_not_codeable
 from app.services.authz import Action, AuthzError, begin_export, can, require
 from app.services import dm_dashboard_cache
 from app.utils import va_user_timezone_name
@@ -776,6 +778,7 @@ def sync_submission(va_sid: str):
 # POST /submissions/<sid>/accept-upstream-change
 # POST /submissions/<sid>/reject-upstream-change
 # POST /submissions/<sid>/cancel-revision-request
+# POST /submissions/<sid>/send-back-not-codeable
 # ---------------------------------------------------------------------------
 
 @bp.post("/submissions/<va_sid>/accept-upstream-change")
@@ -937,6 +940,27 @@ def cancel_revision_request(va_sid: str):
         db.session.rollback()
         log.error("cancel_revision_request failed for %s", va_sid, exc_info=True)
         return api_error("Operation failed. Check server logs.", "server_error", 500)
+
+
+@bp.post("/submissions/<va_sid>/send-back-not-codeable")
+@role_required("data_manager", "admin")
+def send_back_not_codeable_route(va_sid: str):
+    """Send a Not codeable web or device interview back to its interviewer
+    for correction (docs/policy/interview-revisions.md, "Data manager sends a
+    Not codeable case back"). Body: ``reason_code`` (a send-back code). 200
+    ``{va_sid, workflow_state, reason_code}``: the state stays Not codeable.
+    404 an unknown submission; 403 out of the caller's triage scope or no
+    triage grant; 409 ``not_web_submission`` / ``case_closed`` (duplicate,
+    cancelled or consent-withdrawn case) / ``wrong_state``; 422
+    ``invalid_reason``."""
+    try:
+        reply = send_back_not_codeable(current_user, va_sid, reason_code=parse_body().get("reason_code"))
+        db.session.commit()
+    except WebIntakeError as exc:
+        db.session.rollback()
+        return intake_error(exc)
+    _refresh_dm_dashboard_analytics()
+    return jsonify(reply)
 
 
 # ---------------------------------------------------------------------------

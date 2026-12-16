@@ -369,7 +369,9 @@ export function DeathsList({ list, headerAction, showProject = true }: { list: D
         }];
         // After submission the card says where coding stands (Awaiting coding, In coding, Coded, Not codeable).
         const coding = row.coding_status ? CODING_STATUS_LABELS[row.coding_status] : undefined;
-        if (coding) badges.push({ label: t(coding), tone: row.coding_status === "not_codeable" ? "warning" : "neutral" });
+        // A send-back or reopen (a data manager's Not codeable one included) says so instead.
+        if (row.revision_requested) badges.push({ label: t("dataWf_sent_back_for_revision"), tone: "warning" });
+        else if (coding) badges.push({ label: t(coding), tone: row.coding_status === "not_codeable" ? "warning" : "neutral" });
         if (row.my_draft_id && !TERMINAL_CASE_STATES.has(state) && !IN_PROGRESS_CASE_STATES.has(state)) {
           badges.push({ label: t("draftInProgress"), tone: "accent" });
         }

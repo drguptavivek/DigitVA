@@ -99,9 +99,10 @@ function cell(row: DmSubmissionRow, key: ColumnKey): ReactNode {
 export function rowActions(row: DmSubmissionRow, manage: boolean): { action: RowAction; label: StringKey }[] {
   const actions: { action: RowAction; label: StringKey }[] = [{ action: "view", label: "dataActionView" }];
   if (!manage) return actions;
-  if (row.workflow_state !== "finalized_upstream_changed") {
-    if (fromOdk(row)) actions.push({ action: "edit", label: "dataActionEdit" });
-  } else actions.push(row.revision_requested ? { action: "cancel", label: "dataActionCancel" } : { action: "changes", label: "dataActionChanges" });
+  // An open send-back or reopen, a Not codeable one included, is cancelled; an ODK change is reviewed.
+  if (row.revision_requested) actions.push({ action: "cancel", label: "dataActionCancel" });
+  else if (row.workflow_state === "finalized_upstream_changed") actions.push({ action: "changes", label: "dataActionChanges" });
+  else if (fromOdk(row)) actions.push({ action: "edit", label: "dataActionEdit" });
   return actions;
 }
 

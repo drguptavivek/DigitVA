@@ -312,6 +312,20 @@ describe("DeathsList cards", () => {
     await act(async () => tree.unmount());
   });
 
+  it("says Sent back for revision on a card whose case is sent back, a Not codeable one included", async () => {
+    mockGetCases.mockResolvedValue({ cases: [
+      { ...rows[2], death_id: "c1", coding_status: "not_codeable", revision_requested: true },
+      { ...rows[2], death_id: "c2", coding_status: "not_codeable", revision_requested: false },
+    ], counts: {}, next_cursor: null });
+    const tree = await render(<DeathsListPanel />);
+    const card = (id: string) => JSON.stringify(tree.root.findAll((n) => n.props.testID === `death-card-${id}`)[0].findAll((n) => typeof n.props.children === "string").map((n) => n.props.children));
+    expect(card("c1")).toContain("dataWf_sent_back_for_revision");
+    expect(card("c1")).not.toContain("caseStatus_not_codeable");
+    expect(card("c2")).toContain("caseStatus_not_codeable");
+    expect(card("c2")).not.toContain("dataWf_sent_back_for_revision");
+    await act(async () => tree.unmount());
+  });
+
   it("shows the ID once, a status badge on every card and exactly one primary action", async () => {
     const tree = await render(<DeathsListPanel />);
     const rendered = text(tree);

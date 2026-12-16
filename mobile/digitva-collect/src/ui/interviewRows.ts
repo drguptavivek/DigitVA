@@ -97,6 +97,8 @@ interface FlatCase {
   /** The register stored only the year (1 July placeholder): show just the year. Absent from older servers. */
   diedYearOnly?: boolean; hasPhone?: boolean; phone?: string;
   phone_alias?: string | null; interview_seq?: number | null; old_ids?: string[];
+  /** A send-back or reopen is open (the server's case row and detail); absent from older servers. */
+  revision_requested?: boolean;
 }
 
 /** A case or submitted interview's shown number: `XMP001-000123`, `/n` from the second interview, `[alias]` after. */
@@ -290,7 +292,8 @@ export function buildInterviewItems(src: InterviewSources): InterviewItem[] {
       caseId: row.name ? label : undefined, caseLabel: label, ageYears: row.age, sex: row.sex, dateOfDeath: diedText(row.died, row.diedYearOnly),
       unit: row.unit_name ?? undefined,
       deathId: row.death_id, projectId: row.project_id, uniqueId: row.unique_id, hasPhone: row.hasPhone, phone: row.phone,
-      badge: terminal ? { label: t("badgeSent"), tone: "neutral" } : { label: t("badgeTodo"), tone: "accent" },
+      badge: row.revision_requested ? { label: t("dataWf_sent_back_for_revision"), tone: "warning" }
+        : terminal ? { label: t("badgeSent"), tone: "neutral" } : { label: t("badgeTodo"), tone: "accent" },
       action: { type: "case", deathId: row.death_id, projectId: row.project_id, label: startable ? t("actionStart") : t("viewDetails") },
       // Only a finished case has a key time: the server's last change is when it was accepted.
       timeText: terminal ? whenText("interviewSubmittedAt", row.updated_at) : undefined,

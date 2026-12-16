@@ -379,6 +379,7 @@ export default function NewCaseDetailScreen() {
             </Text>
             <Text style={styles.muted}>
               {caseNumberLabel(row.unique_id, row)} · {stateLabel(state)}
+              {row.revision_requested === true ? ` · ${t("dataWf_sent_back_for_revision")}` : ""}
             </Text>
             {row.code_now === true && canCode && typeof row.va_sid === "string" && workspaceApi ? (
               <CodeNowButton

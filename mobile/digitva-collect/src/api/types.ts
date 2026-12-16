@@ -459,6 +459,8 @@ export interface CaseRow {
   code_now?: boolean;
   /** Coding state of the case's submission (GET /intake/cases); null or absent before a submission. */
   coding_status?: "awaiting_coding" | "in_coding" | "coded" | "not_codeable" | null;
+  /** A send-back or reopen is open on the case's submission: "Sent back for revision". Absent from older servers. */
+  revision_requested?: boolean;
   /** The caller registered this death (GET /intake/cases). */
   registered_by_me?: boolean;
   /** False for a death the caller reaches only as its death_reporter: no interview or case detail. */

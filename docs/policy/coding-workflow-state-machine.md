@@ -900,6 +900,19 @@ submissions make no Central call
 ([Not Codeable ODK Central Sync](not-codeable-odk-central-sync.md), "Forms
 not synced from ODK").
 
+### Not codeable sent back to the interviewer
+
+Owner decision 2026-12-16 (`digitva-wc76f`). A web or device interview in
+either not-codeable state stays with the data manager until they send it
+back to the interviewer without leaving the state: a self-transition
+`not_codeable_sent_back` with reason `sent_back_for_revision`. The
+interviewer's changed revision (released to `smartva_pending`) or the data
+manager's cancel (a second self-transition, reason
+`data_manager_cancelled_revision_request`, which returns it to the data
+manager) closes the request. While the request is open the coder's recode of
+their own Not Codeable is refused. See "Sent back or reopened for revision"
+below and [Interview Revisions Policy](interview-revisions.md).
+
 ### Not coded / partial coded reversion
 
 If a coder does not complete the case within the active allocation window, the
@@ -1298,6 +1311,14 @@ transition reason, and the reason is what tells the two apart:
 | `upstream_odk_data_changed` | system or admin (ODK sync) | `coder_finalized`, `reviewer_eligible`, `reviewer_finalized`, `finalized_upstream_changed` |
 | `sent_back_for_revision` | the coder who finalised it, or a reviewer working on or eligible for it | `coder_finalized`, `reviewer_eligible`, `reviewer_finalized` (a reviewer's unfinished session is released first, so `reviewer_coding_in_progress` enters through `reviewer_eligible`) |
 | `reopened_for_revision` | interview supervisor, data manager (supervision reach) or admin | `coder_finalized`, `reviewer_eligible`, `reviewer_finalized` |
+
+A data manager's send-back of a Not codeable web or device interview
+(`digitva-wc76f`, signed off 2026-12-16) is the exception. It carries
+`sent_back_for_revision` on the self-transition `not_codeable_sent_back` and
+leaves the case in its not-codeable state (`not_codeable_by_coder` or
+`not_codeable_by_data_manager`). "Open" therefore means a latest event into
+`finalized_upstream_changed` **or** a not-codeable state with a
+revision-request reason.
 
 Only these two reasons admit coder, reviewer, data-manager and
 interview-supervisor actors; the ODK reason stays system and admin. Send-back

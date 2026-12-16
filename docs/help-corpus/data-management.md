@@ -3,7 +3,7 @@ title: How-Do-I Corpus - Data Management
 doc_type: help-corpus
 status: draft
 owner: engineering
-last_updated: 2026-11-06
+last_updated: 2026-12-16
 ---
 
 # How-Do-I Corpus - Data Management
@@ -139,6 +139,19 @@ against the working tree on 2026-11-06.
 - notes: The Not Codeable decision stands locally either way; the case stays out of the coding pool. ODK Central write-back is a follow-up step, not a gate.
 - sources: `docs/policy/not-codeable-odk-central-sync.md`; `app/routes/va_form.py`; `app/templates/admin/panels/sync_dashboard.html`
 - checked: 2026-11-06
+
+### How do I send a Not Codeable web case back to the interviewer?
+
+- id: hdi-datamgmt-047
+- roles: data_manager, admin
+- surfaces: web
+- steps:
+  1. On the dashboard, find a Not Codeable case that came from a web or phone interview.
+  2. Press **Send back** on its row and pick a reason.
+  3. Confirm. The interviewer is notified and can correct the interview.
+- notes: Web dashboard only; the Collect app does not offer it yet. The case stays Not Codeable and shows "Sent back for revision" until the interviewer's changed revision re-routes it to coding. Use **Cancel request** to withdraw it. ODK cases have no such button.
+- sources: `app/routes/api/data_management.py`; `docs/policy/interview-revisions.md`
+- checked: 2026-12-16
 
 ### Why can't I see the Mark Not Codeable button?
 

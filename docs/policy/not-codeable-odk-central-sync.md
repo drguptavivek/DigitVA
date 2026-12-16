@@ -81,8 +81,10 @@ intake submissions follow the same coding state machine, but have no Central
 submission: DigitVA makes no Central call for them and records no Central
 failure or warning. Their own equivalent of `hasIssues` and its notes (what
 the interviewer must fix, shown in DigitVA Collect and on the web) belong to
-the send-back workflow (`digitva-wc76f`); until that lands, the local Not
-Codeable record and its audit rows are their only flag.
+the send-back workflow (`digitva-wc76f`): the case stays with the data
+manager and reaches its interviewer only through the data manager's send-back
+([Interview Revisions Policy](interview-revisions.md), "Data manager sends a
+Not codeable case back").
 
 ## A coded case clears `hasIssues` (owner 2026-12-16, `digitva-p0qar`)
 

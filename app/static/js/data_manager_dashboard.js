@@ -480,6 +480,11 @@
       this.eGui = document.createElement('span');
       const state = params.value;
       const label = (params.data && params.data.workflow_label) || state || '';
+      if (params.data && params.data.revision_requested) {
+        // Any open send-back or reopen, a Not codeable one included.
+        this.eGui.innerHTML = `<span class="badge" style="background:#0d9488;">${label}</span>`;
+        return;
+      }
       if (state === 'finalized_upstream_changed') {
         // A send-back or reopen shares the state with an ODK change; the
         // server marks it (revision_requested) and labels it.
@@ -528,12 +533,18 @@
         // Viewers open the read-only area view; no data-manager actions.
         this.eGui.innerHTML = `
           <a href="/coding/area/${encodeURIComponent(sid)}" class="btn btn-sm btn-outline-primary py-0 px-1 dm-nav-link" data-sid="${sid}">View</a>`;
-      } else if (state === 'finalized_upstream_changed' && params.data.revision_requested) {
+      } else if (params.data.revision_requested) {
         // Send-back / reopen: there is no upstream ODK data to review, only a
         // request to cancel while the interviewer revises.
         this.eGui.innerHTML = `
           <a href="/data-management/view/${sid}" class="btn btn-sm btn-outline-primary py-0 px-1 dm-nav-link" data-sid="${sid}">View</a>
           <button class="btn btn-sm btn-outline-danger py-0 px-1 dm-cancel-revision-btn" data-sid="${sid}">Cancel request</button>`;
+      } else if ((state === 'not_codeable_by_coder' || state === 'not_codeable_by_data_manager')
+                 && params.data.form_source === 'web') {
+        // A web or device Not codeable stays with the DM until sent back.
+        this.eGui.innerHTML = `
+          <a href="/data-management/view/${sid}" class="btn btn-sm btn-outline-primary py-0 px-1 dm-nav-link" data-sid="${sid}">View</a>
+          <button class="btn btn-sm btn-outline-warning py-0 px-1 dm-send-back-nc-btn" data-sid="${sid}">Send back</button>`;
       } else if (state === 'finalized_upstream_changed') {
         const formId = params.data ? params.data.va_uniqueid_masked : '';
         this.eGui.innerHTML = `
@@ -800,7 +811,40 @@
       });
     });
 
+    // Send a Not codeable web or device case back to its interviewer: the
+    // coder's (or DM's) reason and remark first, then a fixed reason code.
+    const SEND_BACK_REASONS = [
+      ['missing_information', 'Missing information'],
+      ['inconsistent_answers', 'Inconsistent answers'],
+      ['wrong_respondent_or_case', 'Wrong respondent or case'],
+      ['needs_clarification', 'Needs clarification'],
+    ];
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('.dm-send-back-nc-btn');
+      if (!btn || !btn.dataset.sid || !gridApi) return;
+      let row = null;
+      gridApi.forEachNode(node => { if (node.data && node.data.va_sid === btn.dataset.sid) row = node.data; });
+      const reason = (row && (row.not_codeable_reason_label || row.not_codeable_reason)) || '—';
+      const remark = (row && row.not_codeable_remark) || '—';
+      openConfirm({
+        sid: btn.dataset.sid,
+        action: 'send-back-nc',
+        title: 'Send Back For Revision',
+        body: `Not codeable reason: ${reason}\nRemark: ${remark}\n\nThe interviewer is asked to correct the interview. Choose why:`,
+        buttonClass: 'btn-warning',
+        buttonLabel: 'Send Back',
+      });
+      // textContent above keeps the free-text remark inert; the picker is built as DOM.
+      confirmBodyEl.style.whiteSpace = 'pre-line';
+      const select = document.createElement('select');
+      select.className = 'form-select form-select-sm mt-2';
+      select.id = 'dm-send-back-reason';
+      SEND_BACK_REASONS.forEach(([value, text]) => select.add(new Option(text, value)));
+      confirmBodyEl.appendChild(select);
+    });
+
     const ACTION_LABELS = {
+      'send-back-nc': 'Send Back',
       accept: 'Accept And Recode',
       reject: 'Keep Current ICD Decision',
       'cancel-revision': 'Cancel Request',
@@ -812,10 +856,19 @@
       if (!sid || !action) return;
       confirmSubmitBtn.disabled = true;
       confirmSubmitBtn.textContent = '…';
-      const path = action === 'cancel-revision' ? 'cancel-revision-request' : `${action}-upstream-change`;
-      jsonFetch(`/api/v1/data-management/submissions/${sid}/${path}`, { method: 'POST' })
+      const path = action === 'cancel-revision' ? 'cancel-revision-request'
+        : action === 'send-back-nc' ? 'send-back-not-codeable' : `${action}-upstream-change`;
+      const opts = { method: 'POST' };
+      if (action === 'send-back-nc') {
+        const select = document.getElementById('dm-send-back-reason');
+        opts.headers = { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': CSRF };
+        opts.body = JSON.stringify({ reason_code: select ? select.value : '' });
+      }
+      jsonFetch(`/api/v1/data-management/submissions/${sid}/${path}`, opts)
         .then(() => {
-          if (action === 'accept') {
+          if (action === 'send-back-nc') {
+            toast('Sent back to the interviewer for revision', 'success');
+          } else if (action === 'accept') {
             toast('Upstream change accepted for recoding — submission moved to SmartVA pending.', 'success');
           } else if (action === 'cancel-revision') {
             toast('Revision request cancelled', 'success');

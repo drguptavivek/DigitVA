@@ -183,6 +183,9 @@ EXEMPT = {
     "services/web_intake/worklist.py::_worklist_select": (
         "worklist rows are register rows; ready_for_coding excludes VaDeathRegister.status duplicate directly"
     ),
+    "routes/api/data_management.py::send_back_not_codeable_route": (
+        "thin route over send_back_not_codeable, which refuses a confirmed duplicate (409 case_closed)"
+    ),
     "routes/api/intake/supervision.py::reopen_for_revision": (
         "thin route over reopen_for_revision, which refuses a confirmed duplicate (409 case_closed)"
     ),

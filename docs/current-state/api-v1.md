@@ -411,6 +411,21 @@ duplicate) / `wrong_state`, 422 `invalid_reason`. The final COD stays active
 until the interviewer's revision arrives; a data manager's reject cancels the
 send-back.
 
+## Data manager Not codeable send-back (`POST /api/v1/data-management/submissions/<va_sid>/send-back-not-codeable`, `app/routes/api/data_management.py`)
+
+A data manager (with triage on the submission) or admin sends a Not codeable
+web or device interview back to its interviewer
+([Interview Revisions Policy](../policy/interview-revisions.md), "Data manager
+sends a Not codeable case back"). Browser cookie with `X-CSRFToken`. Body
+`reason_code`, one of the send-back codes above (the route takes no remark). 200
+`{va_sid, workflow_state, reason_code}`: the state stays Not codeable and the
+open request lets the interviewer revise. Errors `{error, code}`: 422
+`invalid_reason`; 404 unknown submission; 403 outside the caller's triage scope;
+409 `not_web_submission` / `case_closed` / `wrong_state` (not Not codeable, or
+already sent back). Cancel goes through the existing
+`POST /api/v1/data-management/submissions/<va_sid>/cancel-revision-request`.
+Web dashboard only; the Collect app does not offer it (`digitva-2ig4a`).
+
 ## SmartVA run (`POST /api/v1/coding/submissions/<va_sid>/smartva`, `app/routes/api/coding.py`)
 
 Queues `run_smartva_for_submission` for a case from the coding page's SmartVA

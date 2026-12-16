@@ -1,7 +1,7 @@
 import { act, create, type ReactTestInstance } from "react-test-renderer";
 
 import type { DmSubmissionRow, UpstreamChangeDetails } from "../src/data/api";
-import { parseDataQuery } from "../src/data/query";
+import { parseDataQuery, rowState } from "../src/data/query";
 import { DataTable, rowActions } from "../src/web/data/DataTable";
 import { UpstreamChangesDialog } from "../src/web/data/UpstreamChangesDialog";
 
@@ -18,6 +18,15 @@ describe("row actions", () => {
     expect(actions(row({}), true)).toEqual(["view", "edit"]);
     expect(actions(row({ workflow_state: "finalized_upstream_changed" }), true)).toEqual(["view", "changes"]);
     expect(actions(row({ workflow_state: "finalized_upstream_changed", revision_requested: true }), true)).toEqual(["view", "cancel"]);
+  });
+
+  test("a Not codeable case the data manager sent back is cancelled and labelled as sent back (digitva-wc76f)", () => {
+    const sent = row({ workflow_state: "not_codeable_by_coder", form_source: "web", revision_requested: true });
+    expect(actions(sent, true)).toEqual(["view", "cancel"]);
+    expect(rowState(sent)).toBe("sent_back_for_revision");
+    const held = row({ workflow_state: "not_codeable_by_coder", form_source: "web" });
+    expect(actions(held, true)).toEqual(["view"]);
+    expect(rowState(held)).toBe("not_codeable_by_coder");
   });
 });
 

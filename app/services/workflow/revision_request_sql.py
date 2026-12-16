@@ -18,8 +18,9 @@ revision reason. Per-event sites (C-11, D-WT-04, SitePI event counts) use the
 event row's own reason instead; ``odk_detected_event_sql`` and
 ``dm_reopen_event_sql`` are those predicates.
 
-This module imports no service at load time (models and the transitions
-constants import lazily) so any reader may import it without a cycle.
+This module imports no service at load time but the plain state constants of
+``workflow.definition`` (models and the transitions constants import lazily)
+so any reader may import it without a cycle.
 """
 
 from __future__ import annotations
@@ -28,10 +29,17 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import aliased
 
+from app.services.workflow.definition import NOT_CODEABLE_STATES
+
 #: Virtual state key for an open revision request; never stored.
 SENT_BACK_FOR_REVISION = "sent_back_for_revision"
 
 _FUC = "finalized_upstream_changed"
+#: States an open request can hold: fuc, and a data manager's Not Codeable
+#: send-back, which keeps its not-codeable state (digitva-wc76f). Counts and
+#: filters stay fuc-only: a sent-back Not Codeable is counted and filtered as
+#: Not Codeable (owner, 2026-12-16); only its row badge and Cancel read it.
+_OPEN_STATES = (_FUC, *sorted(NOT_CODEABLE_STATES))
 
 
 def revision_reasons_sql() -> str:
@@ -75,12 +83,14 @@ def revision_request_open_condition(va_sid_expr):
 
     Same definition as ``get_open_revision_request``: the latest event (by
     ``event_created_at``, limit 1) moved the case into
-    ``finalized_upstream_changed`` with a revision-request reason. One
+    ``finalized_upstream_changed`` or a not-codeable state with a
+    revision-request reason. One
     correlated scalar subquery returning one boolean from that row, so a stale
     ``finalized_upstream_changed`` reading (the analytics MV) whose latest
     event has since left the state is not open. Null-safe: no events means
     False, so ``not_()`` of it is still true. Callers AND
-    ``workflow_state = 'finalized_upstream_changed'`` themselves.
+    ``workflow_state = 'finalized_upstream_changed'`` (or a not-codeable
+    state) themselves.
     """
     from app.models import VaSubmissionWorkflowEvent
     from app.services.workflow.transitions import REVISION_REQUEST_REASONS
@@ -89,7 +99,7 @@ def revision_request_open_condition(va_sid_expr):
     latest_is_open = (
         sa.select(
             sa.and_(
-                ev.current_state == _FUC,
+                ev.current_state.in_(_OPEN_STATES),
                 sa.func.coalesce(ev.transition_reason, "").in_(sorted(REVISION_REQUEST_REASONS)),
             )
         )
@@ -151,7 +161,9 @@ def workflow_filter_conditions(workflow: str, state_col, va_sid_col) -> list:
 
     ``finalized_upstream_changed`` means the ODK kind only and the virtual
     ``sent_back_for_revision`` means fuc with an open revision request; any
-    other value is a plain stored-state match. *state_col* / *va_sid_col* are
+    other value is a plain stored-state match, so a Not Codeable sent back
+    to its interviewer stays under its not-codeable state, as the counts keep
+    it (owner, 2026-12-16, digitva-wc76f). *state_col* / *va_sid_col* are
     the caller's workflow-state and submission-id columns (ORM or Core).
     """
     if workflow == _FUC:
@@ -177,7 +189,7 @@ def open_revision_request_sids(sids) -> set[str]:
         db.session.scalars(
             sa.select(VaSubmissionWorkflow.va_sid).where(
                 VaSubmissionWorkflow.va_sid.in_(sids),
-                VaSubmissionWorkflow.workflow_state == _FUC,
+                VaSubmissionWorkflow.workflow_state.in_(_OPEN_STATES),
                 revision_request_open_condition(VaSubmissionWorkflow.va_sid),
             )
         )

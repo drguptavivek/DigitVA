@@ -17,7 +17,7 @@ from app.models import (
     VaStatuses,
 )
 from app.services.submission_payload_version_service import get_payload_version, payload_copy
-from app.services.workflow.definition import WORKFLOW_FINALIZED_UPSTREAM_CHANGED
+from app.services.workflow.definition import NOT_CODEABLE_STATES, WORKFLOW_FINALIZED_UPSTREAM_CHANGED
 from app.services.workflow.transitions import REVISION_REQUEST_REASONS
 
 
@@ -42,12 +42,16 @@ def get_latest_pending_upstream_change(va_sid: str) -> VaSubmissionUpstreamChang
     )
 
 
+_OPEN_REQUEST_STATES = NOT_CODEABLE_STATES | {WORKFLOW_FINALIZED_UPSTREAM_CHANGED}
+
+
 def get_open_revision_request(va_sid: str) -> VaSubmissionWorkflowEvent | None:
     """The send-back or reopen event that holds *va_sid* open for its
     interviewer's revision, else None.
 
     Open means: the latest workflow event moved the case into
-    ``finalized_upstream_changed`` with a revision-request reason
+    ``finalized_upstream_changed``, or a not-codeable state (a data manager's
+    Not Codeable send-back, digitva-wc76f), with a revision-request reason
     (``sent_back_for_revision`` / ``reopened_for_revision``). An ODK upstream
     change, or any later move, closes it. One lookup on
     ``ix_va_submission_workflow_events_sid_created``. The event's
@@ -61,7 +65,7 @@ def get_open_revision_request(va_sid: str) -> VaSubmissionWorkflowEvent | None:
     )
     if (
         event is not None
-        and event.current_state == WORKFLOW_FINALIZED_UPSTREAM_CHANGED
+        and event.current_state in _OPEN_REQUEST_STATES
         and event.transition_reason in REVISION_REQUEST_REASONS
     ):
         return event

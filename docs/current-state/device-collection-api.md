@@ -3,7 +3,7 @@ title: Device Collection API (Path B server side)
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-25
+last_updated: 2026-12-16
 ---
 
 # Device Collection API (Path B server side)
@@ -274,7 +274,7 @@ one section named `device` (taken from the request's `answers_json`, not from `d
   answers a `replaced` row, a KPI recount queued); an older one is stored as a
   `replaced` history row only (`meta {source: "resubmission",
   effectiveSavedAt, receivedAt}`), once per hash, a retry stores no second
-  row (`kept: "server"`). Coding finished (a protected workflow state with no
+  row (`kept: "server"`). Coding finished (a protected or Not codeable workflow state with no
   open send-back or reopen), a case `duplicate` or `cancelled`, or one a
   teammate's winning submission has overtaken: history only, `kept: "server"`,
   `locked: true`. A resend of a superseded copy with other answers is history
@@ -399,8 +399,8 @@ behaviour.
   case's submission or a supervisor of the case, else null;
   `can_view_answers` follows it; `can_revise` only for that interviewer,
   while `POST /intake/submissions/<va_sid>/revisions` would take a revision
-  (case not `duplicate`/`cancelled`, workflow not protected unless sent back
-  or reopened; open during active coding); `revise_reason_required` is
+  (case not `duplicate`/`cancelled`, workflow not protected or Not codeable unless
+  sent back or reopened; open during active coding); `revise_reason_required` is
   always true; `links.revise` when `can_revise`. The answers open read-only
   at `GET /api/v1/va/<va_sid>/workspace?mode=view`, which admits that
   interviewer and that supervisor without `Action.VIEW`
@@ -729,8 +729,8 @@ credential, CSRF for a cookie; body cap 2 MB). Code:
 - **Who**: only the user whose draft became the submission (`draft.va_sid`,
   `user_id`, `status = submitted`); anything else, a superseded copy
   included, is 404 `not_found`.
-- **Errors** (nothing stored): 409 `revision_locked` (an ODK-protected
-  workflow state; `revision_unlocked` is False until part B), 409
+- **Errors** (nothing stored): 409 `revision_locked` (a protected or Not codeable
+  workflow state with no open send-back or reopen, ODK-changed ones included; `revision_unlocked` is False until part B), 409
   `case_already_submitted` (finishing a partial after a teammate's complete
   submission), 409 `case_closed` (case duplicate or cancelled), 409
   `case_state_conflict` (an incomplete outcome changed to another while the

@@ -119,6 +119,15 @@ describe("interview items", () => {
     expect(items.map((item) => item.kind)).toEqual(["drafts", "revisions", "todo", "sent", "sent"]);
   });
 
+  it("badges a sent case Sent back for revision while a send-back is open (digitva-wc76f)", () => {
+    const items = buildInterviewItems(sources({
+      cases: [caseRow("C1", { state: "submitted", revision_requested: true }), caseRow("C2", { state: "submitted" })],
+    }));
+    const byKey = Object.fromEntries(items.map((item) => [item.key, item]));
+    expect(byKey["case-C1"]).toMatchObject({ kind: "sent", badge: { label: "Sent back for revision", tone: "warning" } });
+    expect(byKey["case-C2"]).toMatchObject({ kind: "sent", badge: { label: "Sent", tone: "neutral" } });
+  });
+
   it("keeps the web other-draft wording free of the phone's last-sync phrasing", () => {
     for (const lang of ["en", "hi"]) {
       const strings = require(`../src/strings/${lang}.json`);

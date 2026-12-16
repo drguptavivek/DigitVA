@@ -3,7 +3,7 @@ title: Data Manager Workflow Policy
 doc_type: policy
 status: draft
 owner: engineering
-last_updated: 2026-12-07
+last_updated: 2026-12-16
 ---
 
 # Data Manager Workflow Policy
@@ -189,6 +189,20 @@ ODK changes only), and offers `Cancel request` instead of `View Changes`:
 `POST /api/v1/data-management/submissions/<va_sid>/cancel-revision-request`
 returns the case to the state it was sent back from, its coding untouched.
 Rejecting such a case through the upstream reject route cancels it the same way.
+
+**Send back a Not codeable case (`digitva-wc76f`, signed off 2026-12-16).** A web or
+device interview that a coder or data manager marks Not codeable stays with
+the data manager; the interviewer cannot correct it. The dashboard shows the
+Not codeable reason and remark and offers `Send back`, with a
+fixed send-back reason code. The case keeps its not-codeable state, is
+labelled "Sent back for revision" while the request is open, and is
+revisable only then. The interviewer gets the usual revision notification;
+a changed revision sends the case through SmartVA and coding again.
+`Cancel request` closes the request and returns the case to the data
+manager. Rules, scope and open
+questions: [Interview Revisions Policy](interview-revisions.md), "Data
+manager sends a Not codeable case back". ODK cases have no such action; their
+Not codeable already flags ODK Central.
 
 For pending ODK `finalized_upstream_changed` submissions, data managers may also:
 

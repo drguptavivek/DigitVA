@@ -36,6 +36,7 @@ from app.services.reviewer_final_assessment_service import (
     get_latest_active_reviewer_final_assessment,
 )
 from app.services.workflow.definition import (
+    NOT_CODEABLE_STATES,
     PROTECTED_WORKFLOW_STATES,
     WORKFLOW_CODER_FINALIZED,
     WORKFLOW_FINALIZED_UPSTREAM_CHANGED,
@@ -51,9 +52,11 @@ from app.services.workflow.transitions import (
     coder_actor,
     data_manager_actor,
     interview_supervisor_actor,
+    mark_not_codeable_sent_back,
     mark_upstream_change_detected,
     reviewer_actor,
 )
+from app.services.workflow.upstream_changes import get_open_revision_request
 
 #: Fixed reasons, no free text: a reason carries no personal data.
 SEND_BACK_REASONS = ("missing_information", "inconsistent_answers", "wrong_respondent_or_case", "needs_clarification")
@@ -135,6 +138,13 @@ def _open_for_revision(user, va_sid: str, draft: VaWebIntakeDraft, actor: Workfl
         mark_upstream_change_detected(va_sid, reason=transition_reason, actor=actor)
     except WorkflowTransitionError as exc:
         raise WebIntakeError("The interview changed state; try again.", 409, "wrong_state") from exc
+    _audit_and_notify(user, va_sid, draft, actor, transition_reason=transition_reason, reason_code=reason_code)
+    return {"va_sid": va_sid, "workflow_state": WORKFLOW_FINALIZED_UPSTREAM_CHANGED, "reason_code": reason_code}
+
+
+def _audit_and_notify(user, va_sid: str, draft: VaWebIntakeDraft, actor: WorkflowActor, *, transition_reason: str, reason_code: str) -> None:
+    """The request's audit row, and ``REVISION_REQUESTED`` to the interviewer
+    unless they sent it themselves."""
     db.session.add(VaSubmissionsAuditlog(
         va_sid=va_sid,
         va_audit_byrole=actor.audit_role,
@@ -148,7 +158,6 @@ def _open_for_revision(user, va_sid: str, draft: VaWebIntakeDraft, actor: Workfl
             [draft.user_id], notification_service.REVISION_REQUESTED, project_id=draft.project_id,
             death_id=draft.death_id, draft_id=draft.draft_id, va_sid=va_sid,
         )
-    return {"va_sid": va_sid, "workflow_state": WORKFLOW_FINALIZED_UPSTREAM_CHANGED, "reason_code": reason_code}
 
 
 def send_back_for_revision(user, va_sid: str, *, reason_code: str) -> dict:
@@ -217,3 +226,44 @@ def reopen_for_revision(user, va_sid: str, *, reason_code: str) -> dict:
     if get_submission_workflow_state(va_sid) not in _REOPEN_STATES:
         raise WebIntakeError("Only an interview with a final COD can be reopened.", 409, "wrong_state")
     return _open_for_revision(user, va_sid, draft, actor, transition_reason=REOPENED, reason_code=reason_code)
+
+
+def send_back_not_codeable(user, va_sid: str, *, reason_code: str) -> dict:
+    """A data manager or admin sends the Not Codeable web or device interview
+    *va_sid* back to its interviewer (docs/policy/interview-revisions.md,
+    "Data manager sends a Not codeable case back"); returns ``{va_sid,
+    workflow_state, reason_code}``.
+
+    The state stays: a self-transition (``not_codeable_sent_back``, reason
+    ``sent_back_for_revision``) opens the request, which ``revision_unlocked``
+    reads. Who: ``Action.TRIAGE`` on the submission (admin passes), the
+    check the cancel uses. Refusals: 422 ``invalid_reason``; 404 an unknown
+    submission; 403 out of the caller's triage scope (or no triage grant);
+    409 ``not_web_submission``, ``case_closed`` (a confirmed duplicate, a
+    cancelled or consent-withdrawn case), ``wrong_state`` (not Not Codeable,
+    or already sent back).
+    """
+    _check_reason(reason_code, SEND_BACK_REASONS)
+    decision = can(user, Action.TRIAGE, va_sid)
+    if not decision:
+        if decision.reason is Reason.NOT_FOUND:
+            raise WebIntakeError("Submission not found.", 404)
+        raise WebIntakeError("You may not send this interview back.", 403)
+    db.session.get(VaSubmissions, va_sid, with_for_update=True)
+    state = get_submission_workflow_state(va_sid)  # read under the lock
+    draft = _web_draft(va_sid)
+    if draft is None:
+        raise WebIntakeError("Only a web or device interview can be sent back here; ODK has its own needs-revision path.", 409, "not_web_submission")
+    death = db.session.get(VaDeathRegister, draft.death_id) if draft.death_id else None
+    closed = death is not None and (death.status in ("duplicate", "cancelled") or death.consent_withdrawn_at is not None)
+    if closed or is_confirmed_duplicate(va_sid):
+        raise WebIntakeError("This case is closed.", 409, "case_closed")
+    if state not in NOT_CODEABLE_STATES or get_open_revision_request(va_sid) is not None:
+        raise WebIntakeError("Only a Not codeable interview not already sent back can be sent back here.", 409, "wrong_state")
+    actor = admin_actor(user.user_id) if user.is_admin() else data_manager_actor(user.user_id)
+    try:
+        mark_not_codeable_sent_back(va_sid, actor=actor, state=state)
+    except WorkflowTransitionError as exc:
+        raise WebIntakeError("The interview changed state; try again.", 409, "wrong_state") from exc
+    _audit_and_notify(user, va_sid, draft, actor, transition_reason=SENT_BACK, reason_code=reason_code)
+    return {"va_sid": va_sid, "workflow_state": state, "reason_code": reason_code}

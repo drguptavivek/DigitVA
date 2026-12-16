@@ -24,6 +24,8 @@ from app.models import (
     VaAccessScopeTypes,
     VaAllocation,
     VaAllocations,
+    VaCoderReview,
+    VaDataManagerReview,
     VaDeathRegister,
     VaFinalAssessments,
     VaFinalCodAuthority,
@@ -50,6 +52,8 @@ from app.services.submission_payload_version_service import (
 from app.services.workflow.definition import (
     WORKFLOW_CODER_FINALIZED,
     WORKFLOW_FINALIZED_UPSTREAM_CHANGED,
+    WORKFLOW_NOT_CODEABLE_BY_CODER,
+    WORKFLOW_NOT_CODEABLE_BY_DATA_MANAGER,
     WORKFLOW_READY_FOR_CODING,
     WORKFLOW_REVIEWER_CODING_IN_PROGRESS,
     WORKFLOW_REVIEWER_ELIGIBLE,
@@ -655,3 +659,233 @@ class InterviewSendBackTests(BaseTestCase):
         db.session.commit()
 
         self._assert_state(va_sid, WORKFLOW_REVIEWER_ELIGIBLE)
+
+    # ── a data manager sends a Not codeable case back (digitva-wc76f) ──────
+
+    def _not_codeable(self, state=WORKFLOW_NOT_CODEABLE_BY_CODER):
+        """A submitted interview marked Not codeable in *state* (the coder's
+        review, or the data manager's); returns its va_sid."""
+        va_sid = self._submit()
+        now = datetime.now(UTC)
+        if state == WORKFLOW_NOT_CODEABLE_BY_CODER:
+            db.session.add(VaCoderReview(
+                va_sid=va_sid, va_creview_by=self.coder.user_id, va_creview_reason="narration_language",
+                va_creview_other="Narration is in another language", va_creview_status=VaStatuses.active,
+                va_creview_createdat=now,
+            ))
+        else:
+            db.session.add(VaDataManagerReview(
+                va_sid=va_sid, va_dmreview_by=self.dm.user_id, va_dmreview_reason="others",
+                va_dmreview_other="Wrong deceased", va_dmreview_status=VaStatuses.active,
+            ))
+        db.session.flush()
+        self._state(va_sid, state)
+        return va_sid
+
+    def _send_back_nc(self, va_sid, user_id, reason="missing_information"):
+        return self._post(f"/api/v1/data-management/submissions/{va_sid}/send-back-not-codeable", user_id, reason_code=reason)
+
+    def _case_detail(self, va_sid):
+        death_id = db.session.scalar(sa.select(VaWebIntakeDraft.death_id).where(VaWebIntakeDraft.va_sid == va_sid))
+        self._login(self.interviewer_id)
+        case = self.client.get(f"{INTAKE}/cases/{death_id}").get_json()["case"]
+        rows = self.client.get(f"{INTAKE}/cases?limit=200").get_json()["cases"]
+        row = next(r for r in rows if r["death_id"] == str(death_id))
+        return case, row
+
+    def test_a_not_codeable_case_stays_with_the_data_manager_until_sent_back(self):
+        va_sid = self._not_codeable()
+
+        case, row = self._case_detail(va_sid)
+        self.assertEqual((case["can_revise"], case["revision_requested"], row["revision_requested"]), (False, False, False))
+        revise = self._revise(va_sid, _answers(Id10017="Binita"))
+        self.assertEqual((revise.status_code, revise.get_json()["code"]), (409, "revision_locked"))
+        self._assert_state(va_sid, WORKFLOW_NOT_CODEABLE_BY_CODER)
+
+    def test_a_data_manager_sends_a_not_codeable_case_back_without_leaving_the_state(self):
+        for state in (WORKFLOW_NOT_CODEABLE_BY_CODER, WORKFLOW_NOT_CODEABLE_BY_DATA_MANAGER):
+            va_sid = self._not_codeable(state)
+            before = len(self._notifications(self.interviewer))
+
+            response = self._send_back_nc(va_sid, self.dm_id, "inconsistent_answers")
+
+            self.assertEqual(response.status_code, 200, response.get_json())
+            self.assertEqual(response.get_json(), {"va_sid": va_sid, "workflow_state": state, "reason_code": "inconsistent_answers"})
+            self._assert_state(va_sid, state)
+            self.assertEqual(self._events(va_sid)[-1], ("sent_back_for_revision", state, "data_manager"))
+            self.assertIn("sent_back_for_revision:inconsistent_answers", self._actions(va_sid))
+            rows = self._notifications(self.interviewer)[before:]
+            self.assertEqual([(r.kind, r.va_sid) for r in rows], [("revision_requested", va_sid)])
+            case, row = self._case_detail(va_sid)
+            self.assertEqual((case["can_revise"], case["revision_requested"], row["revision_requested"]), (True, True, True))
+            # Combined status is unchanged: still Not codeable.
+            self.assertEqual(row["coding_status"], "not_codeable")
+            # A repeat is refused and tells nobody again.
+            self.assertEqual(self._send_back_nc(va_sid, self.dm_id).get_json()["code"], "wrong_state")
+            self.assertEqual(len(self._notifications(self.interviewer)), before + 1)
+
+    def test_not_codeable_send_back_refusals(self):
+        va_sid = self._not_codeable()
+        response = self._send_back_nc(va_sid, self.dm_id, "free text")
+        self.assertEqual((response.status_code, response.get_json()["code"]), (422, "invalid_reason"))
+        self.assertEqual(self._send_back_nc(va_sid, self.other_dm_id).status_code, 403)  # as the cancel
+        self.assertEqual(self._send_back_nc(va_sid, self.coder_id).status_code, 403)  # role gate
+        self.assertEqual(self._send_back_nc(va_sid, self.interviewer_id).status_code, 403)
+        coded, _final = self._finalised()
+        response = self._send_back_nc(coded, self.dm_id)
+        self.assertEqual((response.status_code, response.get_json()["code"]), (409, "wrong_state"))
+        events = self._events(va_sid)
+        self.assertTrue(events)
+        self.assertNotIn("sent_back_for_revision", [e[0] for e in events])
+        # An admin may.
+        self.assertEqual(self._send_back_nc(va_sid, self.base_admin_id).status_code, 200)
+
+    def test_an_odk_not_codeable_case_is_not_sent_back_here(self):
+        now = datetime.now(UTC)
+        va_sid = f"uuid:{uuid.uuid4()}"
+        db.session.add(VaSubmissions(
+            va_sid=va_sid, va_form_id=self.ODK_FORM_ID, va_submission_date=now, va_odk_updatedat=now,
+            va_data_collector="Collector", va_instance_name=va_sid, va_uniqueid_real=va_sid, va_uniqueid_masked=va_sid,
+            va_consent="yes", va_narration_language="English", va_deceased_age=42, va_deceased_gender="male",
+            va_summary=[], va_catcount={}, va_category_list=[],
+        ))
+        db.session.flush()
+        self._state(va_sid, WORKFLOW_NOT_CODEABLE_BY_DATA_MANAGER)
+
+        response = self._send_back_nc(va_sid, self.dm_id)
+
+        self.assertEqual((response.status_code, response.get_json()["code"]), (409, "not_web_submission"))
+
+    def test_a_changed_revision_of_a_sent_back_not_codeable_case_starts_the_cycle_afresh(self):
+        va_sid = self._not_codeable()
+        self.assertEqual(self._send_back_nc(va_sid, self.dm_id).status_code, 200)
+
+        unchanged = self._revise(va_sid, _answers())
+        self.assertEqual(unchanged.status_code, 200, unchanged.get_json())
+        self.assertFalse(unchanged.get_json()["changed"])
+        self._assert_state(va_sid, WORKFLOW_NOT_CODEABLE_BY_CODER)  # still sent back
+
+        response = self._revise(va_sid, _answers(Id10017="Binita"))
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertTrue(response.get_json()["changed"])
+        db.session.expire_all()
+        self.assertNotIn(get_submission_workflow_state(va_sid), (WORKFLOW_NOT_CODEABLE_BY_CODER, WORKFLOW_FINALIZED_UPSTREAM_CHANGED))
+        self.assertEqual(db.session.scalar(sa.select(sa.func.count()).select_from(VaCoderReview).where(
+            VaCoderReview.va_sid == va_sid, VaCoderReview.va_creview_status == VaStatuses.active)), 0)
+        self.assertIn("va_coderreview_deletion_during_interviewer_revision", self._actions(va_sid))
+        case, _row = self._case_detail(va_sid)
+        self.assertFalse(case["revision_requested"])
+
+    def test_cancel_returns_a_not_codeable_send_back_to_the_data_manager(self):
+        va_sid = self._not_codeable()
+        self.assertEqual(self._send_back_nc(va_sid, self.dm_id).status_code, 200)
+
+        response = self._cancel(va_sid, self.dm_id)
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual(response.get_json()["previous_state"], WORKFLOW_NOT_CODEABLE_BY_CODER)
+        self._assert_state(va_sid, WORKFLOW_NOT_CODEABLE_BY_CODER)
+        self.assertEqual(self._events(va_sid)[-1], ("data_manager_cancelled_revision_request", WORKFLOW_NOT_CODEABLE_BY_CODER, "data_manager"))
+        self.assertIn("revision_request_cancelled_by_data_manager", self._actions(va_sid))
+        revise = self._revise(va_sid, _answers(Id10017="Binita"))
+        self.assertEqual((revise.status_code, revise.get_json()["code"]), (409, "revision_locked"))
+        self.assertEqual(self._cancel(va_sid, self.dm_id).status_code, 400)  # nothing open now
+        # Out of scope: the other project's data manager.
+        self.assertEqual(self._send_back_nc(va_sid, self.dm_id).status_code, 200)
+        self.assertIn(self._cancel(va_sid, self.other_dm_id).status_code, (403, 404))
+
+    def test_dm_table_badges_a_not_codeable_send_back_but_filters_it_as_not_codeable(self):
+        from app.services.data_management_service import dm_submissions_page
+
+        sent = self._not_codeable()
+        held = self._not_codeable()
+        self.assertEqual(self._send_back_nc(sent, self.dm_id).status_code, 200)
+
+        def page(workflow):
+            rows = dm_submissions_page(self.dm, project=self.PROJECT_ID, workflow=workflow, per_page=200)["data"]
+            return {r["va_sid"]: r for r in rows}
+
+        not_codeable = page(WORKFLOW_NOT_CODEABLE_BY_CODER)
+        # The filter keeps both under Not codeable, as the counts do (owner, 2026-12-16).
+        self.assertIn(sent, not_codeable)
+        self.assertIn(held, not_codeable)
+        self.assertEqual((not_codeable[sent]["revision_requested"], not_codeable[sent]["workflow_label"]), (True, "Sent back for revision"))
+        self.assertFalse(not_codeable[held]["revision_requested"])
+        self.assertEqual(
+            (not_codeable[held]["not_codeable_reason"], not_codeable[held]["not_codeable_remark"]),
+            ("narration_language", "Narration is in another language"),
+        )
+        self.assertEqual(not_codeable[held]["not_codeable_reason_label"], "Narrative language is not readable by the coder.")
+        self.assertNotIn(sent, page("sent_back_for_revision"))
+
+    def test_the_flowchart_count_equals_the_filtered_rows_for_a_not_codeable_send_back(self):
+        from app.services.data_management_service import dm_submissions_page
+
+        sent = self._not_codeable()
+        self.assertEqual(self._send_back_nc(sent, self.dm_id).status_code, 200)
+        self._login(self.dm_id)
+        response = self.client.get("/api/v1/analytics/dm-kpi/workflow/flowchart")
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        stages = response.get_json()["stages"]
+        filtered = dm_submissions_page(self.dm, workflow=WORKFLOW_NOT_CODEABLE_BY_CODER, per_page=200)
+        self.assertIn(sent, {r["va_sid"] for r in filtered["data"]})
+        self.assertGreaterEqual(filtered["total"], 1)
+        self.assertEqual(stages["excluded_coding"]["not_codeable_coder"], filtered["total"])
+
+    def test_a_closed_case_is_not_sent_back(self):
+        for close in ("cancelled", "withdrawn"):
+            va_sid = self._not_codeable()
+            death = db.session.scalar(sa.select(VaDeathRegister).join(
+                VaWebIntakeDraft, VaWebIntakeDraft.death_id == VaDeathRegister.death_id).where(VaWebIntakeDraft.va_sid == va_sid))
+            if close == "cancelled":
+                death.status = "cancelled"
+            else:
+                death.consent_withdrawn_at = datetime.now(UTC)
+            db.session.commit()
+            # A consent-withdrawn case is sealed to all but admin (404 first).
+            dm_expected = (409, "case_closed") if close == "cancelled" else (404, "not_found")
+            for user_id, expected in ((self.dm_id, dm_expected), (self.base_admin_id, (409, "case_closed"))):
+                response = self._send_back_nc(va_sid, user_id)
+                self.assertEqual((response.status_code, response.get_json()["code"]), expected, (close, user_id))
+            self.assertNotIn("sent_back_for_revision", [e[0] for e in self._events(va_sid)])
+
+    def test_a_changed_revision_of_a_sent_back_dm_not_codeable_clears_the_dm_review(self):
+        va_sid = self._not_codeable(WORKFLOW_NOT_CODEABLE_BY_DATA_MANAGER)
+        active = sa.select(sa.func.count()).select_from(VaDataManagerReview).where(
+            VaDataManagerReview.va_sid == va_sid, VaDataManagerReview.va_dmreview_status == VaStatuses.active)
+        self.assertEqual(db.session.scalar(active), 1)
+        self.assertEqual(self._send_back_nc(va_sid, self.dm_id).status_code, 200)
+
+        response = self._revise(va_sid, _answers(Id10017="Binita"))
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        db.session.expire_all()
+        self.assertEqual(db.session.scalar(active), 0)
+        self.assertNotEqual(get_submission_workflow_state(va_sid), WORKFLOW_NOT_CODEABLE_BY_DATA_MANAGER)
+
+    def test_a_resubmit_of_a_not_codeable_case_not_sent_back_is_kept_apart_and_locked(self):
+        from app.services.web_intake.device import resubmit_browser_draft
+
+        va_sid = self._not_codeable()
+        before = get_active_payload_version(va_sid).payload_version_id
+        draft = db.session.scalar(sa.select(VaWebIntakeDraft).where(VaWebIntakeDraft.va_sid == va_sid))
+
+        reply = resubmit_browser_draft(self.interviewer, draft, completion={"data": _answers(Id10017="Binita"), "valid": True})
+        db.session.commit()
+
+        self.assertEqual((reply["kept"], reply["locked"]), ("server", True))
+        self.assertEqual(get_active_payload_version(va_sid).payload_version_id, before)
+        self._assert_state(va_sid, WORKFLOW_NOT_CODEABLE_BY_CODER)
+
+    def test_a_coder_cannot_recode_their_not_codeable_while_it_is_sent_back(self):
+        from app.services.coder_workflow_service import AllocationError, start_recode_allocation
+
+        va_sid = self._not_codeable()
+        self.assertEqual(self._send_back_nc(va_sid, self.dm_id).status_code, 200)
+
+        with self.assertRaises(AllocationError) as caught:
+            start_recode_allocation(self.coder, va_sid)
+        self.assertIn("sent back", str(caught.exception))
+        db.session.rollback()
+        self._assert_state(va_sid, WORKFLOW_NOT_CODEABLE_BY_CODER)

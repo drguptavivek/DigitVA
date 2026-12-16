@@ -55,6 +55,15 @@ _DATA_MANAGER_REASON_LABELS = {
 }
 
 
+def not_codeable_reason_label(reason_code: str | None, actor_role: str = "coder") -> str | None:
+    """The human label of a coder's or data manager's Not Codeable reason
+    code; the code itself when unknown, None for none."""
+    if not reason_code:
+        return None
+    labels = _DATA_MANAGER_REASON_LABELS if actor_role == "data_manager" else _CODER_REASON_LABELS
+    return labels.get(reason_code, reason_code)
+
+
 @dataclass(slots=True)
 class OdkReviewSyncResult:
     success: bool

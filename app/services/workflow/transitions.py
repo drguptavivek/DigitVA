@@ -694,6 +694,35 @@ def keep_current_icd_on_upstream_change(
     )
 
 
+def mark_not_codeable_sent_back(va_sid: str, *, actor: WorkflowActor, state: str) -> TransitionResult:
+    """A data manager or admin sends the Not Codeable *va_sid* back to its
+    interviewer; the state stays *state* (digitva-wc76f). The event's reason
+    is what ``get_open_revision_request`` reads."""
+    return _apply_transition(
+        va_sid,
+        transition_id=wd.TRANSITION_NOT_CODEABLE_SENT_BACK,
+        target_state=state,
+        allowed_from=(state,) if state in wd.NOT_CODEABLE_STATES else (),
+        allowed_actor_kinds=DATA_MANAGER_ACTOR_KINDS,
+        reason="sent_back_for_revision",
+        actor=actor,
+    )
+
+
+def cancel_not_codeable_send_back(va_sid: str, *, actor: WorkflowActor, state: str) -> TransitionResult:
+    """Close a Not Codeable send-back: the case returns to the data manager,
+    still in *state* (digitva-wc76f)."""
+    return _apply_transition(
+        va_sid,
+        transition_id=wd.TRANSITION_NOT_CODEABLE_SEND_BACK_CANCELLED,
+        target_state=state,
+        allowed_from=(state,) if state in wd.NOT_CODEABLE_STATES else (),
+        allowed_actor_kinds=DATA_MANAGER_ACTOR_KINDS,
+        reason="data_manager_cancelled_revision_request",
+        actor=actor,
+    )
+
+
 def mark_demo_started(
     va_sid: str,
     *,

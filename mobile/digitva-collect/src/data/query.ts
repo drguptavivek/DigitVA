@@ -272,9 +272,12 @@ export function visibleColumns(redacted: boolean, changed: Partial<Record<Column
   return columnsFor(redacted).filter((column) => changed[column.key] ?? column.defaultVisible);
 }
 
-/** The Flask workflow state of a row for display: an open revision request has its own label and colour. */
+/**
+ * The Flask workflow state of a row for display: an open revision request has its own label and colour, a data
+ * manager's Not codeable send-back included (the server sets revision_requested only while one is open).
+ */
 export const rowState = (row: { workflow_state: string; revision_requested?: boolean }): string =>
-  row.workflow_state === "finalized_upstream_changed" && row.revision_requested ? "sent_back_for_revision" : row.workflow_state;
+  row.revision_requested ? "sent_back_for_revision" : row.workflow_state;
 
 /** Match a gender chosen from a panel to the spelling the server lists in /filter-options (case-insensitive); "" when none. */
 export function matchGender(options: string[], value: string | null): string {

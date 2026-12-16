@@ -8083,6 +8083,24 @@
   "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",
   "none": "401 application/json code=unauthorized"
  },
+ "POST /api/v1/data-management/submissions/<va_sid>/send-back-not-codeable": {
+  "admin_bearer": "403 application/json code=forbidden",
+  "admin_cookie": "400 application/json code=csrf_failed",
+  "admin_cookie_csrf": "422 application/json code=invalid_reason",
+  "bearer": "403 application/json code=forbidden",
+  "coder_bearer": "403 application/json code=forbidden",
+  "coder_cookie": "400 application/json code=csrf_failed",
+  "coder_cookie_csrf": "403 application/json code=forbidden",
+  "cookie": "400 application/json code=csrf_failed",
+  "cookie_csrf": "403 application/json code=forbidden",
+  "data_manager_cookie": "400 application/json code=csrf_failed",
+  "data_manager_cookie_csrf": "422 application/json code=invalid_reason",
+  "endpoint": "api_v1.data_management_api.send_back_not_codeable_route",
+  "interview_supervisor_bearer": "403 application/json code=forbidden",
+  "interview_supervisor_cookie": "400 application/json code=csrf_failed",
+  "interview_supervisor_cookie_csrf": "403 application/json code=forbidden",
+  "none": "401 application/json code=unauthorized"
+ },
  "POST /api/v1/data-management/submissions/<va_sid>/sync": {
   "admin_bearer": "403 application/json code=forbidden",
   "admin_cookie": "400 application/json code=csrf_failed",

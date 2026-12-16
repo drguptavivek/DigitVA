@@ -319,3 +319,77 @@ class MentorViewOnlyDataManagerTests(UnitScopeFixture, BaseTestCase):
 
 def can_grant_coder(actor, unit, *, role=R.coder) -> bool:
     return bool(authz.can_grant(actor, GrantTarget(role=role, scope_type=_U, org_unit_id=unit.org_unit_id)))
+
+
+class NotCodeableSendBackScopeTests(UnitScopeFixture, BaseTestCase):
+    """digitva-wc76f: who may send a Not codeable case back, cancel it, and
+    read its reason and remark on the data manager's table (TRIAGE only).
+    Tree CSC001: D01 > C01 > P01 (yg-in), P02."""
+
+    def setUp(self):
+        super().setUp()
+        from app.models import VaDataManagerReview
+        from app.services.workflow.state_store import set_submission_workflow_state
+
+        _, self.d1, self.chc, self.phc_a, self.phc_b = self._tree()
+        self._sub("yg-nc", unit=self.phc_a)
+        db.session.add(VaDataManagerReview(
+            va_sid="yg-nc", va_dmreview_by=self._get_or_make_user("yg.nc.marker@test.local", "UnitScope123").user_id,
+            va_dmreview_reason="others", va_dmreview_other="Remark naming a person",
+            va_dmreview_status=VaStatuses.active,
+        ))
+        set_submission_workflow_state("yg-nc", "not_codeable_by_data_manager", reason="test", by_role="test")
+        db.session.commit()
+        mentors.create_institute("YGN", "NC Institute")
+        mentors.attach_district("YGN", self.PROJECT, "D01")
+        self.view_only = self._get_or_make_user("yg.nc.mentor@test.local", "UnitScope123")
+        mentors.add_member("YGN", self.view_only.email)
+        db.session.add(VaUserAccessGrants(
+            user_id=self.view_only.user_id, role=R.data_manager, scope_type=_U,
+            org_unit_id=self.d1.org_unit_id, grant_status=VaStatuses.active,
+        ))
+        db.session.commit()
+        self.plain = self._user_with("yg.nc.dm@test.local", R.data_manager, self.d1)
+        self.other_unit_dm = self._user_with("yg.nc.p02dm@test.local", R.data_manager, self.phc_b)
+        self.collaborator = self._user_with("yg.nc.collab@test.local", R.collaborator, self.d1)
+
+    def _post(self, user, path, **body):
+        self._login(str(user.user_id))
+        return self.client.post(
+            f"/api/v1/data-management/submissions/yg-nc/{path}", headers=self._csrf_headers(), json=body)
+
+    def test_only_a_triage_grant_sends_back_or_cancels(self):
+        # Present first: the district data manager passes the gate (this case
+        # is ODK-shaped, so the service answers past it, not 403).
+        response = self._post(self.plain, "send-back-not-codeable", reason_code="missing_information")
+        self.assertEqual((response.status_code, response.get_json()["code"]), (409, "not_web_submission"))
+        for user in (self.view_only, self.other_unit_dm):
+            with self.subTest(user=user.email):
+                send = self._post(user, "send-back-not-codeable", reason_code="missing_information")
+                self.assertEqual(send.status_code, 403, send.get_json())
+                cancel = self._post(user, "cancel-revision-request")
+                self.assertEqual(cancel.status_code, 403, cancel.get_json())
+
+    def test_reason_and_remark_reach_triage_callers_only(self):
+        from unittest.mock import patch
+
+        from app.services.data_management_service import dm_submissions_page
+        from app.services.viewer_pii_service import PiiScope
+
+        def row(user):
+            rows = {r["va_sid"]: r for r in dm_submissions_page(user, per_page=200)["data"]}
+            self.assertIn("yg-nc", rows)  # the row itself is listed
+            return rows["yg-nc"]
+
+        plain = row(self.plain)
+        self.assertEqual(
+            (plain["not_codeable_reason"], plain["not_codeable_remark"]), ("others", "Remark naming a person"))
+        self.assertEqual(plain["not_codeable_reason_label"], "Other issue reported by data manager.")
+        with patch("app.services.data_management_service.pii_scope", return_value=PiiScope()):
+            redacted = row(self.plain)
+        self.assertEqual((redacted["not_codeable_reason"], redacted["not_codeable_remark"]), ("others", None))
+        for user in (self.view_only, self.collaborator):
+            with self.subTest(user=user.email):
+                listed = row(user)
+                self.assertNotIn("not_codeable_reason", listed)
+                self.assertNotIn("not_codeable_remark", listed)

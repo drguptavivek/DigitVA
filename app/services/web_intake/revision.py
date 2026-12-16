@@ -91,6 +91,7 @@ from app.services.web_intake.submission import (
     build_final_payload,
 )
 from app.services.workflow.definition import (
+    NOT_CODEABLE_STATES,
     PROTECTED_WORKFLOW_STATES,
     WORKFLOW_FINALIZED_UPSTREAM_CHANGED,
 )
@@ -129,13 +130,20 @@ SUPERVISOR_CORRECTION_REASON = "supervisor_correction"
 SUPERSEDED_BY_SUPERVISOR_REVISION = "superseded_by_supervisor_revision"
 
 
+#: Where a revision is refused unless the case is sent back or reopened: the
+#: protected states and, since digitva-wc76f, Not Codeable, which stays with
+#: the data manager until they send it back.
+_REVISION_LOCKED_STATES = PROTECTED_WORKFLOW_STATES | NOT_CODEABLE_STATES
+
+
 def revision_unlocked(submission: VaSubmissions) -> bool:
-    """True while a coder's or reviewer's send-back, or a supervisor's reopen
-    (``interview_send_back_service``), holds *submission* open for its
-    interviewer: it is in ``finalized_upstream_changed`` and the latest
-    workflow event that put it there was one of those two requests. An ODK
-    upstream change leaves it locked: that case is the data manager's to
-    accept or reject. One indexed lookup (``get_open_revision_request``)."""
+    """True while a coder's or reviewer's send-back, a supervisor's reopen,
+    or a data manager's Not Codeable send-back (``interview_send_back_service``)
+    holds *submission* open for its interviewer: the latest workflow event put
+    it in ``finalized_upstream_changed`` or a not-codeable state with one of
+    those requests. An ODK upstream change leaves it locked: that case is the
+    data manager's to accept or reject. One indexed lookup
+    (``get_open_revision_request``)."""
     return get_open_revision_request(submission.va_sid) is not None
 
 
@@ -179,15 +187,19 @@ def may_read_submitted_answers(user: VaUsers, va_sid: str) -> bool:
 def _revisable_now(death: VaDeathRegister) -> bool:
     """Whether ``revise_submission`` would take a revision of *death*'s
     submission now: the case is not closed or consent-withdrawn, and its
-    workflow is not in a protected state unless sent back or reopened
-    (docs/policy/interview-revisions.md "Where the lock starts")."""
+    workflow is not in a protected or not-codeable state unless sent back or
+    reopened (docs/policy/interview-revisions.md "Where the lock starts")."""
     if death.status in ("duplicate", "cancelled") or death.consent_withdrawn_at is not None:
         return False
     state = get_submission_workflow_state(death.va_sid)
-    if state not in PROTECTED_WORKFLOW_STATES:
+    if state not in _REVISION_LOCKED_STATES:
         return True
     submission = db.session.get(VaSubmissions, death.va_sid)
-    return state == WORKFLOW_FINALIZED_UPSTREAM_CHANGED and submission is not None and facade().revision_unlocked(submission)
+    return (
+        (state == WORKFLOW_FINALIZED_UPSTREAM_CHANGED or state in NOT_CODEABLE_STATES)
+        and submission is not None
+        and facade().revision_unlocked(submission)
+    )
 
 
 def case_submission_view(user: VaUsers, death: VaDeathRegister, my_submission: bool) -> dict:
@@ -202,9 +214,11 @@ def case_submission_view(user: VaUsers, death: VaDeathRegister, my_submission: b
     would take a revision (case not ``duplicate``/``cancelled``; workflow not
     in a protected state unless sent back or reopened). Revision stays open
     during active coding (rule 2). ``revise_reason_required`` is always True:
-    a client revision needs one of ``REVISION_REASONS``.
+    a client revision needs one of ``REVISION_REASONS``. ``revision_requested``:
+    a send-back or reopen is open on the submission (digitva-wc76f).
     """
-    view = {"submission": None, "can_view_answers": False, "can_revise": False, "revise_reason_required": True}
+    view = {"submission": None, "can_view_answers": False, "can_revise": False, "revise_reason_required": True,
+            "revision_requested": False}
     if not death.va_sid:
         return view
     draft = find_own_submission(user, death.va_sid) if my_submission else None
@@ -226,6 +240,8 @@ def case_submission_view(user: VaUsers, death: VaDeathRegister, my_submission: b
     view["can_view_answers"] = True
     # Mirrors revise_submission's lock check.
     view["can_revise"] = mine and _revisable_now(death)
+    # Additive: a send-back or reopen is open ("Sent back for revision").
+    view["revision_requested"] = get_open_revision_request(death.va_sid) is not None
     return view
 
 
@@ -276,8 +292,11 @@ def revise_submission(user: VaUsers, va_sid: str, *, reason_code: str, data: dic
     completed-to-completed revision syncs the form's identity answers onto the
     case again: the winning submission is the one corrected.
 
-    A protected case is locked, except one a coder, reviewer or supervisor
-    sent back or reopened (``revision_unlocked``): its changed revision
+    A protected or Not Codeable case is locked, except one a coder,
+    reviewer, supervisor or data manager sent back or reopened
+    (``revision_unlocked``). A sent-back Not Codeable takes a changed
+    revision as any changed payload (released and re-routed). A reopened
+    protected case: its changed revision
     restarts coding at once (``reopen_coding_after_revision``, the data
     manager's accept block under a system actor), rejects any lingering
     pending upstream payload, and keeps the earlier COD as inactive history.
@@ -354,8 +373,11 @@ def revise_submission(user: VaUsers, va_sid: str, *, reason_code: str, data: dic
     # A sent-back or reopened case takes the revision and restarts coding at
     # once; every other protected state is locked, an ODK upstream change
     # included (the data manager resolves that one).
-    reopening = state == WORKFLOW_FINALIZED_UPSTREAM_CHANGED and facade().revision_unlocked(submission)
-    locked = state in PROTECTED_WORKFLOW_STATES and not reopening
+    # A Not Codeable case the data manager sent back takes it as any changed
+    # payload: the release below clears the Not Codeable and re-routes it.
+    unlocked = state in _REVISION_LOCKED_STATES and facade().revision_unlocked(submission)
+    reopening = state == WORKFLOW_FINALIZED_UPSTREAM_CHANGED and unlocked
+    locked = state in _REVISION_LOCKED_STATES and not unlocked
     if locked and not resubmit:
         raise WebIntakeError("Coding has finished on this interview; it can no longer be revised.", 409, "revision_locked")
 

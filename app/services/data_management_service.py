@@ -72,7 +72,7 @@ from app.services.odk_retirement_service import (
     submission_is_in_odk,
     submission_is_retired,
 )
-from app.services.odk_review_service import resolve_odk_instance_id
+from app.services.odk_review_service import not_codeable_reason_label, resolve_odk_instance_id
 from app.services.organization_service import resolve_org_unit_export_labels
 from app.services.payload_bound_coding_artifact_service import (
     promote_active_reviewer_reviews_to_payload,
@@ -110,6 +110,7 @@ from app.services.workflow.transitions import admin_actor, data_manager_actor
 from app.services.workflow.state_store import get_submission_workflow_record
 from app.services.workflow.definition import (
     DM_CODED_STATES,
+    NOT_CODEABLE_STATES,
     PENDING_STATES,
 )
 from app.services.workflow.revision_request_sql import (
@@ -912,6 +913,40 @@ def sync_run_entries(run: VaSyncRun) -> list[dict]:
 # Paginated submissions table
 # ---------------------------------------------------------------------------
 
+def _triage_sids(user, sids: list[str]) -> set[str]:
+    """Which of *sids* *user* may triage (``Action.TRIAGE``: a data-manager
+    acting grant covering it, or admin); one query for a bounded page of ids.
+    Empty input costs no query."""
+    if not sids:
+        return set()
+    return set(db.session.scalars(
+        sa.select(VaSubmissions.va_sid).where(VaSubmissions.va_sid.in_(sids), scope_filter(user, Action.TRIAGE))
+    ))
+
+
+def _coder_not_codeable_notes(sids) -> dict[str, tuple[str, str | None]]:
+    """``{va_sid: (reason, remark)}`` of the operative coder Not Codeable
+    (active, not tester output; the latest when several) of *sids*, one
+    bounded page of ids. Empty input costs no query."""
+    sids = list(dict.fromkeys(sids))
+    if not sids:
+        return {}
+    rows = db.session.execute(
+        sa.select(VaCoderReview.va_sid, VaCoderReview.va_creview_reason, VaCoderReview.va_creview_other)
+        .where(
+            VaCoderReview.va_sid.in_(sids),
+            VaCoderReview.va_creview_status == VaStatuses.active,
+            VaCoderReview.is_tester.is_(False),
+        )
+        .order_by(VaCoderReview.va_sid, VaCoderReview.va_creview_createdat.desc())
+        .distinct(VaCoderReview.va_sid)
+    ).all()
+    return {row.va_sid: (row.va_creview_reason, row.va_creview_other) for row in rows}
+
+
+#: States whose page rows may hold an open revision request (digitva-wc76f).
+_REVISION_OPEN_STATES = NOT_CODEABLE_STATES | {"finalized_upstream_changed"}
+
 _WORKFLOW_LABEL = {
     "not_codeable_by_data_manager": "Flagged by Data Manager",
     "not_codeable_by_coder":        "Not Codeable By Coder",
@@ -1035,6 +1070,8 @@ def dm_submissions_page(
             VaSubmissions.va_sync_issue_updated_at,
             VaSubmissionWorkflow.workflow_state,
             VaDataManagerReview.va_dmreview_createdat,
+            VaDataManagerReview.va_dmreview_reason,
+            VaDataManagerReview.va_dmreview_other,
             analytics_age_band_column,
             VaSubmissions.va_deceased_gender,
             VaSubmissions.va_consent,
@@ -1136,9 +1173,20 @@ def dm_submissions_page(
     has_more = offset + len(rows) < total
 
     # One query for the page: which fuc rows are open revision requests
-    # (send-back or reopen) rather than ODK changes.
+    # (send-back or reopen) rather than ODK changes, and which Not Codeable
+    # rows a data manager sent back (digitva-wc76f).
     revision_sids = open_revision_request_sids(
-        row["va_sid"] for row in rows if row.get("workflow_state") == "finalized_upstream_changed"
+        row["va_sid"] for row in rows if row.get("workflow_state") in _REVISION_OPEN_STATES
+    )
+
+    # The Not Codeable reason and remark the data manager reads before
+    # sending a case back (digitva-wc76f): only on rows the caller may triage
+    # (a data-manager acting grant covering the row, or admin), one query for
+    # the page; then one for the coder's notes of those rows.
+    triage_sids = _triage_sids(user, [row["va_sid"] for row in rows if row.get("workflow_state") in NOT_CODEABLE_STATES])
+    coder_nc = _coder_not_codeable_notes(
+        row["va_sid"] for row in rows
+        if row.get("workflow_state") == "not_codeable_by_coder" and row["va_sid"] in triage_sids
     )
 
     # The page's visit notes (consent refusals only): one query for the rows
@@ -1167,6 +1215,15 @@ def dm_submissions_page(
         r["coded_on"] = _format_datetime_for_current_user(row.get("coded_on"))
         r["workflow_label"] = _WORKFLOW_LABEL.get(r.get("workflow_state", ""), r.get("workflow_state", ""))
         r["revision_requested"] = r["va_sid"] in revision_sids
+        # The Not Codeable reason and remark, for a caller who may triage the
+        # row only; the free-text remark is withheld from a redacted viewer.
+        dm_reason, dm_remark = r.pop("va_dmreview_reason", None), r.pop("va_dmreview_other", None)
+        if r["va_sid"] in triage_sids:
+            by_dm = r.get("workflow_state") == "not_codeable_by_data_manager"
+            reason, remark = (dm_reason, dm_remark) if by_dm else coder_nc.get(r["va_sid"], (None, None))
+            r["not_codeable_reason"] = reason
+            r["not_codeable_reason_label"] = not_codeable_reason_label(reason, "data_manager" if by_dm else "coder")
+            r["not_codeable_remark"] = None if redact_pii else remark
         if r["revision_requested"]:
             r["workflow_label"] = _WORKFLOW_LABEL[SENT_BACK_FOR_REVISION]
 
@@ -3500,8 +3557,9 @@ def dm_cancel_revision_request(
 ) -> str:
     """Cancel an open send-back or reopen: the case returns to the state it left.
 
-    Only a case in ``finalized_upstream_changed`` whose latest workflow event
-    is a revision request qualifies; an ODK upstream change is not cancellable
+    Only a case in ``finalized_upstream_changed`` or a not-codeable state
+    whose latest workflow event is a revision request qualifies (a Not
+    Codeable keeps its state); an ODK upstream change is not cancellable
     (it is accepted or kept). Its coding stays untouched. Returns the state
     the case returned to.
 
@@ -3509,15 +3567,36 @@ def dm_cancel_revision_request(
     Does NOT commit — caller is responsible.
     """
     from app.services.workflow.definition import (
+        NOT_CODEABLE_STATES,
         WORKFLOW_CODER_FINALIZED,
         WORKFLOW_FINALIZED_UPSTREAM_CHANGED,
     )
-    from app.services.workflow.transitions import keep_current_icd_on_upstream_change
+    from app.services.workflow.transitions import (
+        cancel_not_codeable_send_back,
+        keep_current_icd_on_upstream_change,
+    )
 
     _dm_submission_scope_check(user, va_sid)
 
     workflow_record = get_submission_workflow_record(va_sid, for_update=True)
     current_state = workflow_record.workflow_state if workflow_record else None
+    if current_state in NOT_CODEABLE_STATES:
+        # A Not Codeable send-back (digitva-wc76f) never left its state: a
+        # second self-transition closes it and the case stays with the DM.
+        if get_open_revision_request(va_sid) is None:
+            raise ValueError(no_request_message)
+        actor = _upstream_resolution_actor(user)
+        cancel_not_codeable_send_back(va_sid, actor=actor, state=current_state)
+        db.session.add(
+            VaSubmissionsAuditlog(
+                va_sid=va_sid,
+                va_audit_byrole=actor.audit_role,
+                va_audit_by=user.user_id,
+                va_audit_operation="u",
+                va_audit_action="revision_request_cancelled_by_data_manager",
+            )
+        )
+        return current_state
     if current_state != WORKFLOW_FINALIZED_UPSTREAM_CHANGED:
         raise ValueError(
             f"Submission is in state '{current_state}', not finalized_upstream_changed."

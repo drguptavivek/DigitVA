@@ -90,6 +90,7 @@ from app.services.workflow.intake_modes import (
     split_form_ids_by_coding_intake_mode,
 )
 from app.services.workflow.state_store import get_submission_workflow_state
+from app.services.workflow.upstream_changes import get_open_revision_request
 from app.services.workflow.transitions import (
     WorkflowTransitionError,
     admin_actor,
@@ -1342,6 +1343,11 @@ def start_recode_allocation(user, va_sid: str) -> AllocationResult:
         # it stays operative until a final COD or a new Not Codeable replaces it.
         if get_active_coder_not_codeable(va_sid, user.user_id) is None:
             raise AllocationError("You can only re-code VA forms you initially coded.")
+        if get_open_revision_request(va_sid) is not None:
+            # The data manager sent it back to its interviewer (digitva-wc76f).
+            raise AllocationError(
+                "This case is sent back to its interviewer; the data manager must cancel that first.", 409
+            )
         authoritative_final = None
     elif current_state != WORKFLOW_CODER_FINALIZED:
         if (

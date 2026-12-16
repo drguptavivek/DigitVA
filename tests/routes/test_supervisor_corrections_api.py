@@ -426,6 +426,24 @@ class SupervisorCorrectionTests(BaseTestCase):
         self.assertEqual(accepted, ["supervisor_revision"])
         self.assertNotEqual(get_submission_workflow_state(va_sid), "finalized_upstream_changed")
 
+    def test_a_not_codeable_case_is_locked_until_the_data_manager_sends_it_back(self):
+        from app.services.workflow.transitions import data_manager_actor, mark_not_codeable_sent_back
+
+        _death_id, va_sid, _draft = self._submitted()
+        set_submission_workflow_state(va_sid, "not_codeable_by_coder", reason="test", by_role="test")
+        db.session.commit()
+        locked = self._revise(self.hv, va_sid, _answers(Id10017="Binita"))
+        self.assertEqual((locked.status_code, locked.get_json()["code"]), (409, "revision_locked"))
+
+        mark_not_codeable_sent_back(va_sid, actor=data_manager_actor(None), state="not_codeable_by_coder")
+        db.session.commit()
+        corrected = self._revise(self.hv, va_sid, _answers(Id10017="Binita"))
+
+        self.assertEqual(corrected.status_code, 200, corrected.get_json())
+        self.assertEqual(self._active(va_sid).revision_reason_code, "supervisor_correction")
+        db.session.expire_all()
+        self.assertNotEqual(get_submission_workflow_state(va_sid), "not_codeable_by_coder")
+
     def test_a_supervisor_cannot_change_the_outcome(self):
         _death_id, va_sid, _draft = self._submitted()
         response = self._revise(self.hv, va_sid, _answers(interview_outcome="partially_completed"), valid=False)

@@ -59,6 +59,7 @@ from app.services.web_intake.scope import (
 from app.services.web_intake.serializers import (
     serialize_worklist_row,
 )
+from app.services.workflow.revision_request_sql import open_revision_request_sids
 from app.services.workflow.definition import (
     WORKFLOW_READY_FOR_CODING,
 )
@@ -340,6 +341,8 @@ def worklist_page(user: VaUsers, args, *, project_id: str | None = None,
     one query for the page). ``coding_status``: ``awaiting_coding``,
     ``in_coding``, ``coded``, ``not_codeable`` or None (no submission, or
     refused / duplicate / cancelled), from the same select.
+    ``revision_requested``: a send-back or reopen is open on the case's
+    submission (``open_revision_request_sids``, one query for the page).
     *project_id* and *context* as ``list_worklist``.
     """
     mine = (args.get("mine") or "").lower()
@@ -378,6 +381,8 @@ def worklist_page(user: VaUsers, args, *, project_id: str | None = None,
     fixes = register_pii_accessor.open_register_pii(shows_fix, only=("latitude", "longitude"))
     seqs = case_number_service.interview_seqs(d.va_sid for d in deaths)
     old_ids = case_number_service.old_ids_by_death(deaths)
+    # One query for the page: which cases are sent back for revision.
+    requested = open_revision_request_sids(d.va_sid for d in deaths if d.va_sid)
     rows = []
     for row in result["cases"]:
         serialized = serialize_worklist_row(user, *row, register=names[row[0].death_id],
@@ -392,6 +397,8 @@ def worklist_page(user: VaUsers, args, *, project_id: str | None = None,
             serialized["longitude"] = fix.get("longitude")
         serialized["possible_duplicates"] = possible.get(row[0].death_id, [])
         serialized["coding_status"] = result["coding_status"][row[0].death_id]
+        # Additive: a send-back or reopen is open ("Sent back for revision").
+        serialized["revision_requested"] = row[0].va_sid in requested
         # A case reached only as its reporter: no interview here, so nothing
         # about other interviewers' drafts (as _case_body, digitva-t6q).
         serialized["can_interview"] = row[0].death_id not in result["reporter_only"]

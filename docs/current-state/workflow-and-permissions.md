@@ -267,6 +267,7 @@ the revision arrives (`app/services/interview_send_back_service.py`).
 |---|---|---|---|
 | `POST /api/v1/coding/submissions/<va_sid>/send-back` | the coder who authored the final COD; a reviewer in scope on a `reviewer_eligible` submission, holding the session (`reviewer_coding_in_progress`, released first) or having finalised it (`reviewer_finalized`) | `sent_back_for_revision` | `coder_finalized`, `reviewer_eligible`, `reviewer_coding_in_progress`, `reviewer_finalized` |
 | `POST /api/v1/intake/supervision/submissions/<va_sid>/reopen-for-revision` | `admin`; `interview_supervisor` or `data_manager` (or In-charge, project PI) whose supervision reach covers the interview's case; for an interview with no case, a data manager of its scope | `reopened_for_revision` | `coder_finalized`, `reviewer_eligible`, `reviewer_finalized` |
+| `POST /api/v1/data-management/submissions/<va_sid>/send-back-not-codeable` | `admin`; a data manager with triage on the submission | `sent_back_for_revision` (self-transition, `not_codeable_sent_back`) | `not_codeable_by_coder`, `not_codeable_by_data_manager`, not already sent back |
 
 A third move opens a finalised case for a different reason: a supervisor
 choosing another interviewer's complete interview

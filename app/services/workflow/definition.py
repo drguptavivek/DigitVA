@@ -61,6 +61,8 @@ SMARTVA_BLOCKED_WORKFLOW_STATES = frozenset(
     PROTECTED_WORKFLOW_STATES | {WORKFLOW_CONSENT_REFUSED}
 )
 
+NOT_CODEABLE_STATES = frozenset({WORKFLOW_NOT_CODEABLE_BY_CODER, WORKFLOW_NOT_CODEABLE_BY_DATA_MANAGER})
+
 CODER_READY_POOL_STATES = frozenset({WORKFLOW_READY_FOR_CODING})
 
 # Coding-progress buckets shown on the area dashboard
@@ -163,6 +165,10 @@ TRANSITION_INCOMPLETE_RECODE_RESET = "incomplete_recode_reset"
 TRANSITION_INCOMPLETE_NOT_CODEABLE_RECODE_RESET = "incomplete_not_codeable_recode_reset"
 TRANSITION_INCOMPLETE_REVIEWER_RESET = "incomplete_reviewer_reset"
 TRANSITION_DEMO_RESET = "demo_reset"
+#: A data manager sends a web or device Not Codeable back to its interviewer,
+#: and cancels that, without leaving the state (digitva-wc76f).
+TRANSITION_NOT_CODEABLE_SENT_BACK = "not_codeable_sent_back"
+TRANSITION_NOT_CODEABLE_SEND_BACK_CANCELLED = "not_codeable_send_back_cancelled"
 
 #: SQL predicates over ``va_submission_workflow_events e`` for the C-01 grid's
 #: per-day "Not analysable" / "Not Codeable" counts (dm_kpi_grid.compute_c01);
@@ -324,6 +330,14 @@ TRANSITIONS = {
     TRANSITION_DEMO_RESET: TransitionDefinition(
         transition_id=TRANSITION_DEMO_RESET,
         label="Demo Reset",
+    ),
+    TRANSITION_NOT_CODEABLE_SENT_BACK: TransitionDefinition(
+        transition_id=TRANSITION_NOT_CODEABLE_SENT_BACK,
+        label="Not Codeable Sent Back For Revision",
+    ),
+    TRANSITION_NOT_CODEABLE_SEND_BACK_CANCELLED: TransitionDefinition(
+        transition_id=TRANSITION_NOT_CODEABLE_SEND_BACK_CANCELLED,
+        label="Not Codeable Send-back Cancelled",
     ),
     TRANSITION_DEMO_STARTED: TransitionDefinition(
         transition_id=TRANSITION_DEMO_STARTED,

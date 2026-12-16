@@ -33,6 +33,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import sqlalchemy as sa
+import sqlalchemy.orm as so
 from flask import current_app
 
 from app import db
@@ -54,10 +55,12 @@ from app.models import (
     VaProjectMaster,
     VaResearchProjects,
     VaReviewerFinalAssessments,
+    VaSmartvaResults,
     VaStatuses,
     VaSubmissionAttachments,
     VaSubmissionPayloadVersion,
     VaSubmissions,
+    VaSubmissionsAuditlog,
     VaSubmissionWorkflow,
     VaUserAccessGrants,
     VaUsers,
@@ -756,11 +759,75 @@ def _attachment_copy(src, new_sid: str, name: str, local_path, is_s3: bool) -> V
     )
 
 
+#: Audit action of a SmartVA result copied from a training copy's source case
+#: (digitva-8jhxc); the backfill reverts by it.
+SMARTVA_COPY_AUDIT_ACTION = "va_smartva_copied_for_training"
+
+_SMARTVA_RESULT_FIELDS = (
+    "va_smartva_age", "va_smartva_gender", "va_smartva_cause1", "va_smartva_likelihood1",
+    "va_smartva_keysymptom1", "va_smartva_cause2", "va_smartva_likelihood2", "va_smartva_keysymptom2",
+    "va_smartva_cause3", "va_smartva_likelihood3", "va_smartva_keysymptom3", "va_smartva_allsymptoms",
+    "va_smartva_resultfor", "va_smartva_cause1icd", "va_smartva_cause2icd", "va_smartva_cause3icd",
+)
+
+
+def copy_source_smartva_results(copies, actor_id=None, note=None) -> list[uuid.UUID]:
+    """Give each training copy its source's SmartVA result (digitva-8jhxc).
+
+    *copies* holds ``(copy_sid, copy_payload_version_id, source_payload_version_id)``.
+    The source's newest active successful result of the copied payload version is
+    copied onto the copy's own payload version, so the coding page reads it as
+    done (the pseudonymiser keeps every answer, age and date). No run is copied:
+    ``smartva_run_id`` stays empty and an audit row marks the copy. A source
+    without such a result gives none. One query for all copies. Adds the rows;
+    the caller flushes or commits. Returns the new result ids."""
+    copies = list(copies)
+    if not copies:
+        return []
+    newest = {}
+    for row in db.session.scalars(
+        sa.select(VaSmartvaResults)
+        .where(
+            VaSmartvaResults.payload_version_id.in_({source for _, _, source in copies}),
+            VaSmartvaResults.va_smartva_status == VaStatuses.active,
+            VaSmartvaResults.va_smartva_outcome == VaSmartvaResults.OUTCOME_SUCCESS,
+        )
+        .order_by(VaSmartvaResults.va_smartva_addedat.desc())
+    ):
+        newest.setdefault(row.payload_version_id, row)
+    created = []
+    for copy_sid, copy_version_id, source_version_id in copies:
+        source = newest.get(source_version_id)
+        if source is None:
+            continue
+        result_id = uuid.uuid4()
+        db.session.add(VaSmartvaResults(
+            va_smartva_id=result_id,
+            va_sid=copy_sid,
+            payload_version_id=copy_version_id,
+            smartva_run_id=None,
+            va_smartva_outcome=VaSmartvaResults.OUTCOME_SUCCESS,
+            **{field: getattr(source, field) for field in _SMARTVA_RESULT_FIELDS},
+        ))
+        db.session.add(VaSubmissionsAuditlog(
+            va_sid=copy_sid,
+            va_audit_entityid=result_id,
+            va_audit_byrole="vaadmin",
+            va_audit_by=actor_id,
+            va_audit_operation="c",
+            va_audit_action=SMARTVA_COPY_AUDIT_ACTION,
+            va_audit_note=note,
+        ))
+        created.append(result_id)
+    return created
+
+
 def _write_copies(session_row, form, assignments, payloads, causes, slot_units, actor, created_objects) -> dict:
     """Write one pseudonymised copy per *assignments* entry
     ``(case_number, slot, source_submission, source_version)``: the submission
     ``trn-<code>-<n>`` on the slot's unit, its payload version, attachment
-    copies (per source form), ``ready_for_coding`` and the ``MapTrainingCase``
+    copies (per source form), the source's SmartVA result
+    (``copy_source_smartva_results``), ``ready_for_coding`` and the ``MapTrainingCase``
     with the source's final cause as the answer key. Flushes; the caller
     commits, or rolls back and removes *created_objects*. Returns counts only."""
     from app.services.submission_payload_version_service import write_payload_version
@@ -831,6 +898,11 @@ def _write_copies(session_row, form, assignments, payloads, causes, slot_units, 
     db.session.flush()
     for sub, version in zip(new_subs, versions, strict=True):
         sub.active_payload_version_id = version.payload_version_id
+    smartva_copied = copy_source_smartva_results(
+        ((sub.va_sid, version.payload_version_id, source_version.payload_version_id)
+         for sub, version, (_, _, source_version) in zip(new_subs, versions, new_versions, strict=True)),
+        actor.user_id,
+    )
     attachment_rows, skipped, not_stored = _copy_attachments_by_form(form.form_id, pairs, created_objects)
     db.session.add_all(attachment_rows)
     db.session.add_all(
@@ -847,6 +919,7 @@ def _write_copies(session_row, form, assignments, payloads, causes, slot_units, 
         "attachments_copied": len(attachment_rows),
         "attachments_skipped": skipped,
         "attachments_not_stored": not_stored,
+        "smartva_copied": len(smartva_copied),
     }
 
 
@@ -1094,6 +1167,98 @@ def scrub_device_ids(session_ref=None, *, apply: bool = False) -> dict:
         "training device ids scrubbed session=%s versions_checked=%d versions_changed=%d",
         session_ref or "all", len(versions), len(changed),
     )
+    result["applied"] = True
+    return result
+
+
+#: ``va_audit_note`` of the results the backfill adds; ``--revert`` touches only those.
+SMARTVA_BACKFILL_NOTE = "backfill digitva-8jhxc"
+SMARTVA_BACKFILL_REVERT_ACTION = "va_smartva_copy_backfill_reverted"
+
+
+def backfill_copy_smartva(session_ref=None, *, apply: bool = False, revert: bool = False, actor_id=None) -> dict:
+    """Give the copies of active sessions (one *session_ref*, or every active
+    TRN01 session) their source's SmartVA result (digitva-8jhxc: copies made
+    before ``_write_copies`` copied it).
+
+    Skips a copy that already has an active result of its current payload (a
+    trainee's coding-page run) and a source without an active successful
+    result of its current payload. Dry run by default: counts only. With
+    *apply*, adds the results in one transaction, each audited with
+    ``SMARTVA_BACKFILL_NOTE``. With *revert* (and *apply*), deactivates the
+    still-active results the backfill added (in any session, closed ones
+    too) and audits each; nothing else is touched. Returns counts only, never case content."""
+    _require_configured()
+    sessions = sa.select(MasTrainingSession.training_session_id).where(
+        MasTrainingSession.project_id == TRAINING_PROJECT_ID
+    )
+    if session_ref is not None:
+        sessions = sessions.where(MasTrainingSession.training_session_id == _find_session(session_ref).training_session_id)
+    # The revert reaches a session closed after the apply; the backfill only active ones.
+    copy_sids = sa.select(MapTrainingCase.va_sid).where(MapTrainingCase.training_session_id.in_(sessions))
+    sessions = sessions.where(MasTrainingSession.status == "active")
+    if revert:
+        rows = db.session.scalars(
+            sa.select(VaSmartvaResults)
+            .join(VaSubmissionsAuditlog, VaSubmissionsAuditlog.va_audit_entityid == VaSmartvaResults.va_smartva_id)
+            .where(
+                VaSmartvaResults.va_sid.in_(copy_sids),
+                VaSmartvaResults.va_smartva_status == VaStatuses.active,
+                VaSubmissionsAuditlog.va_audit_action == SMARTVA_COPY_AUDIT_ACTION,
+                VaSubmissionsAuditlog.va_audit_note == SMARTVA_BACKFILL_NOTE,
+            )
+        ).all()
+        result = {"backfilled_results_active": len(rows), "reverted": False}
+        if not apply or not rows:
+            return result
+        try:
+            for row in rows:
+                row.va_smartva_status = VaStatuses.deactive
+                db.session.add(VaSubmissionsAuditlog(
+                    va_sid=row.va_sid, va_audit_entityid=row.va_smartva_id, va_audit_byrole="vaadmin",
+                    va_audit_by=actor_id, va_audit_operation="u", va_audit_action=SMARTVA_BACKFILL_REVERT_ACTION,
+                ))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        log.info("training copy SmartVA backfill reverted session=%s results=%d", session_ref or "all", len(rows))
+        result["reverted"] = True
+        return result
+
+    source = so.aliased(VaSubmissions)
+    copy = so.aliased(VaSubmissions)
+    has_result = (
+        sa.select(VaSmartvaResults.va_smartva_id)
+        .where(
+            VaSmartvaResults.va_sid == copy.va_sid,
+            VaSmartvaResults.payload_version_id == copy.active_payload_version_id,
+            VaSmartvaResults.va_smartva_status == VaStatuses.active,
+        )
+        .exists()
+    )
+    candidates = db.session.execute(
+        sa.select(copy.va_sid, copy.active_payload_version_id, source.active_payload_version_id)
+        .join(MapTrainingCase, MapTrainingCase.va_sid == copy.va_sid)
+        .join(source, source.va_sid == MapTrainingCase.source_va_sid)
+        .where(
+            MapTrainingCase.training_session_id.in_(sessions),
+            copy.active_payload_version_id.is_not(None),
+            source.active_payload_version_id.is_not(None),
+            ~has_result,
+        )
+    ).all()  # ponytail: one session is at most 1000 copies; batch if all-session runs grow large
+    created = copy_source_smartva_results(candidates, actor_id, note=SMARTVA_BACKFILL_NOTE)
+    result = {"copies_without_result": len(candidates), "results_to_copy": len(created), "applied": False}
+    if not apply or not created:
+        db.session.rollback()
+        return result
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+    log.info("training copy SmartVA backfilled session=%s results=%d", session_ref or "all", len(created))
     result["applied"] = True
     return result
 

@@ -7,6 +7,7 @@
   flask training-demo remove-participant S001 user@example.org coder --by admin@example.org
   flask training-demo check-source [--form-id UNSW01NC0101 | --corpus english_v1] [--limit N]
   flask training-demo scrub-device-ids [--session S001] [--apply]
+  flask training-demo backfill-smartva [--session S003] [--apply] [--revert] --by admin@example.org
   flask training-demo report S001 --by admin@example.org [--csv coders.csv --cases-csv cases.csv]
   flask training-demo close-session S001 --by admin@example.org
   flask training-demo reopen-session S001 --by admin@example.org
@@ -78,6 +79,17 @@ def check_source(form_id, limit, corpus):
 def scrub_device_ids(session_code, apply):
     """Replace ODK device ids left in training copies' payloads (dry run by default)."""
     _run(service.scrub_device_ids, session_code, apply=apply)
+
+
+@training_demo_group.command("backfill-smartva")
+@click.option("--session", "session_code", default=None, help="Session code (default: every active TRN01 session).")
+@click.option("--apply", is_flag=True, help="Write the change; without it, a dry run that prints counts only.")
+@click.option("--revert", is_flag=True, help="Deactivate the results this backfill added (with --apply).")
+@by_option
+def backfill_smartva(session_code, apply, revert, by):
+    """Copy each source's SmartVA result onto active sessions' copies that lack one (dry run by default)."""
+    _run(lambda: service.backfill_copy_smartva(
+        session_code, apply=apply, revert=revert, actor_id=_admin(by).user_id))
 
 
 @training_demo_group.command("create-session")

@@ -155,6 +155,14 @@ occurs (case-insensitive, whole word).
   They may
   show real details, so trainees are told not to copy, photograph or share
   them (public page, welcome page, help page).
+- SmartVA decision (digitva-8jhxc): each copy gets its source's active,
+  successful SmartVA result of the copied payload version, bound to the
+  copy's own payload version, with no run row (`smartva_run_id` empty) and an
+  audit row `va_smartva_copied_for_training`. The pseudonymiser keeps every
+  answer, age and date, so the result holds for the copy; a source without one
+  gives the copy none (a trainee may still press Run SmartVA). Copies made
+  before this get theirs from `flask training-demo backfill-smartva` (active
+  sessions, dry run by default, `--revert` deactivates only its own rows).
 
 ## Participants and grants
 

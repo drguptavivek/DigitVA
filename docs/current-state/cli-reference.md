@@ -3,7 +3,7 @@ title: CLI Reference
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 ---
 
 # CLI Reference
@@ -69,6 +69,7 @@ grant audit trail's actor). Policy: [training-demo-project.md](../policy/trainin
 | `training-demo report CODE --by EMAIL [--csv FILE] [--cases-csv FILE]` | Print the session report's totals as JSON (no case content); optionally write the coder table and the coded-case table as CSV. Holds the answer key: keep the files private. |
 | `training-demo close-session CODE --by EMAIL` | Deactivate every active participant's training grants. Nothing is deleted. |
 | `training-demo reopen-session CODE --by EMAIL` | Reactivate the grants of participants still active. |
+| `training-demo backfill-smartva [--session CODE] [--apply] [--revert] --by EMAIL` | Copy each training copy's source SmartVA result onto copies that lack one (digitva-8jhxc), in every active session or `--session`. A dry run that prints counts unless `--apply`; rerunning adds nothing. `--revert --apply` deactivates only the results this backfill added, in any session (audited). |
 
 ---
 

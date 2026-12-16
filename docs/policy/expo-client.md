@@ -668,8 +668,9 @@ at runtime in `mobile/digitva-collect/src/screenCapture.ts`).
 
 - Temporary, owner update 2026-11-12 (`digitva-hs7e.14`): standard and Plus
   Android builds made with
-  `EXPO_PUBLIC_ALLOW_SCREENSHOTS_UNTIL=2026-12-31T18:30:00Z` allow screenshots
-  until the end of 31 December 2026 in India (exclusive, device clock). This
+  `EXPO_PUBLIC_ALLOW_SCREENSHOTS_UNTIL=2027-01-31T18:30:00Z` allow screenshots
+  until the end of 31 January 2027 in India (exclusive, device clock; owner
+  2026-12-16, was 31 December 2026). This
   supersedes the 25 November expiry and the 28-day cap (now 60 days). The same
   installed APK blocks again automatically afterwards. A date more than 60 days
   past app start, or an invalid or unset value, keeps the block. Remove the
@@ -677,7 +678,7 @@ at runtime in `mobile/digitva-collect/src/screenCapture.ts`).
   date; only new CI builds carry the new one.
 - Owner 2026-11-24: development builds too. `mobile/digitva-collect/.env.development`
   sets the same date for dev Metro, so debug builds on emulators and test
-  phones allow screenshots until the same end of 31 December 2026; remove it
+  phones allow screenshots until the same end of 31 January 2027; remove it
   with the release setting.
 
 ## Offline gate (native; `digitva-5u65`)

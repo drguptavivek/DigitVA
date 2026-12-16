@@ -3,7 +3,7 @@ title: Release Process
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-11-12
+last_updated: 2026-12-16
 ---
 
 # Release Process
@@ -455,7 +455,8 @@ In this order:
   before every published release.
 - Screenshot allowance. Each APK workflow sets
   `EXPO_PUBLIC_ALLOW_SCREENSHOTS_UNTIL` to a fixed instant (currently
-  `2026-11-25T08:12:11Z`). Screenshots block again after it.
+  `2027-01-31T18:30:00Z`, the end of 31 Jan 2027 in India; rule in
+  `docs/policy/expo-client.md`). Screenshots block again after it.
 - Hosted APKs on staging are not part of the image. Check them after a deploy.
 - Mac-built versus CI-built engine. Do not swap the pinned engine for the CI
   build until bead `digitva-9cll.11` is closed.

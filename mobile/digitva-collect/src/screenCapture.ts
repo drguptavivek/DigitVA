@@ -1,7 +1,7 @@
 import { allowScreenCaptureAsync, preventScreenCaptureAsync } from "expo-screen-capture";
 import { AppState, Platform } from "react-native";
 
-// Owner update 2026-11-12: screenshots allowed for field testing until 31 Dec 2026 in builds made
+// Owner update 2026-11-12: screenshots allowed for field testing until 31 Jan 2027 (owner 2026-12-16; was 31 Dec 2026) in builds made
 // with EXPO_PUBLIC_ALLOW_SCREENSHOTS_UNTIL=<ISO date>; blocked again from that
 // date by the same APK. Unset or invalid = blocked. See docs/policy/expo-client.md.
 const MAX_ALLOWANCE_MS = 60 * 24 * 60 * 60 * 1000;

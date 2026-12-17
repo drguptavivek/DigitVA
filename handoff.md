@@ -15,7 +15,7 @@ the classifier refuses go to the owner in the Committer's session.
 
 ## Staging & Demo state
 
-Staging runs `c77a04446` (deployed 2026-12-16, owner go): phones are offered
+Staging runs `e749ca763` (deployed 2026-12-17, owner go; previous `92aa251a9`): phones are offered
 Collect and Collect Plus `0.3.38` (not device-checked). Case numbers are cut
 over; Translator Workbench live; 133 Odia edits intact (`digitva-u34fj`).
 Rollback image `6e894f1224090d63710b9ec2ec707c797e186faf` (pins offer `0.3.37`;
@@ -103,6 +103,11 @@ Main is `02b5fabd2`; staging is undeployed for `21df2cb52..02b5fabd2`
   gitignored and must never be staged.
 - The hidden-answer worktree holds `68b7u` follow-ups; check against `main`
   before removing it (cleanup, step 3).
+- Staging mail goes through Amazon SES since 2026-12-17 (`digitva-atc5y`,
+  `docs/policy/email-delivery-policy.md`; host role and rollback in
+  `private/ops-notes.md`). Queued mail is verified; the password and
+  enrolment-QR emails are not yet tried live. Bounces are not suppressed by
+  the app; the SES account list does that.
 - Leave the 71 CHC05 staging grants alone; do not raise them.
 - The 2026-12-16 move of DEMOHP trainees from CHC05 to JDR01 left CHC05 drafts
   on phones that cannot upload (`project_forbidden`). The owner chose to keep

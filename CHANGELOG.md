@@ -8,7 +8,9 @@ What landed, newest first. Details live in the commits and the linked docs;
 - **Send email through Amazon SES (`digitva-atc5y`).** `MAIL_BACKEND=ses`
   sends the same messages as raw SES v2 mail through the EC2 instance role,
   with no stored keys; SMTP stays the default. See
-  [email delivery policy](docs/policy/email-delivery-policy.md).
+  [email delivery policy](docs/policy/email-delivery-policy.md). Deployed to
+  staging 2026-12-17 and switched on there with `MAIL_BACKEND=ses`; queued mail
+  verified live.
 
 - **Reduce repeated backend test setup (`digitva-h8846`, `digitva-kxnfr`, `digitva-28tlh`, `digitva-w314x`).**
   Eligible migration tests can clone an opt-in PostgreSQL template.

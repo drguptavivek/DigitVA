@@ -333,3 +333,11 @@ class TestSesBackend(BaseTestCase):
             with self.assertRaises(RuntimeError):
                 _dispatch_email.apply(args=("a@example.org", "S", "t", {})).get()
         mark.assert_not_called()
+
+    def test_no_mail_without_a_sender_from_the_environment(self):
+        from app.services.email_service import is_mail_configured
+
+        with self.app.app_context(), patch.dict(
+            self.app.config, {"MAIL_BACKEND": "ses", "MAIL_DEFAULT_SENDER": ""}
+        ):
+            self.assertFalse(is_mail_configured())

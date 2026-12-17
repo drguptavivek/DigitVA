@@ -30,7 +30,6 @@ def init_mail(app) -> None:
     app.config.setdefault("MAIL_USE_SSL", False)
     app.config.setdefault("MAIL_USERNAME", "")
     app.config.setdefault("MAIL_PASSWORD", "")
-    app.config.setdefault("MAIL_DEFAULT_SENDER", "noreply-DigitVA <no-reply@causeofdeathindia.com>")
     mail.init_app(app)
 
 
@@ -39,8 +38,11 @@ def _uses_ses() -> bool:
 
 
 def is_mail_configured() -> bool:
-    """Return True if mail can be sent: the SES backend (credentials come from
-    the instance role) or SMTP with a non-empty MAIL_SERVER."""
+    """Return True if mail can be sent: a sender is set in MAIL_DEFAULT_SENDER
+    (env only, no address in code) and either the SES backend (credentials come
+    from the instance role) or SMTP with a non-empty MAIL_SERVER."""
+    if not (current_app.config.get("MAIL_DEFAULT_SENDER") or "").strip():
+        return False
     if _uses_ses():
         return True
     server = current_app.config.get("MAIL_SERVER", "")

@@ -49,7 +49,10 @@ Applies to:
    containers: boto3 would use them before the role. Containers reach the
    role through the instance metadata service, so its hop limit must be 2
    when the app runs in Docker bridge networking.
-9. An SES failure surfaces as `RuntimeError("SES send failed: <ErrorCode>")`
+9. The sender comes only from `MAIL_DEFAULT_SENDER` in the environment; no
+   address is set in code. While it is empty no mail is sent, on either
+   backend.
+10. An SES failure surfaces as `RuntimeError("SES send failed: <ErrorCode>")`
    carrying the AWS error code only, never the AWS message (it can echo an
    address). SES errors are not treated as permanent recipient failures and
    so are retried, bounded by the task's retry limit and backoff; a sandbox

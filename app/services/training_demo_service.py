@@ -44,7 +44,6 @@ from app.models import (
     MapTrainingCase,
     MapTrainingParticipant,
     MasCadre,
-    MasConsentNoticeVersion,
     MasOrgUnit,
     MasTrainingSession,
     VaAccessRoles,
@@ -72,17 +71,20 @@ from app.models.mas_training import (
     PARTICIPANT_ROLES,
     SESSION_TYPES,
 )
+from app.models.mas_training_corpus_media import TRAINING_CORPUS_MEDIA_FORM, MasTrainingCorpusMedia
+from app.models.va_submission_payload_versions import PAYLOAD_VERSION_STATUS_PENDING_UPSTREAM
 from app.services import authz, case_number_service, consent_service
 from app.services import organization_service as org
+from app.services.duplicate_exclusion import not_withdrawn_submission_condition
 from app.services.org_grant_service import validate_org_unit_grant
 from app.services.organization_service import OrganizationError, _spreadsheet_safe
+from app.services.security_event_service import record_security_event
 from app.services.training_pseudonymiser import (
     COUNT_KEYS,
     DEVICE_ID_KEYS,
     pseudonymise_payload,
     residual_categories,
 )
-from app.services.security_event_service import record_security_event
 from app.services.user_account_service import mask_mobile
 
 log = logging.getLogger(__name__)
@@ -120,6 +122,11 @@ MESSAGES = {
     "invalid_session_type": "Unknown session type.",
     "corpus_cases_ineligible": "{count} case(s) of the English training case list are not eligible (missing, no consent or no active version); fix the list.",
     "corpus_missing": "The English training case list is not available yet; coder and self-coding sessions cannot take coders.",
+    "corpus_media_list_missing": "The source form has no frozen training case list.",
+    "corpus_media_pending_revision": "Resolve pending upstream revisions on training source cases before publishing their media.",
+    "corpus_media_drift": "The published training media no longer matches the case list or payload versions. Run freeze-media for this corpus.",
+    "corpus_media_missing": "{count} expected attachment(s) could not be found. Restore them or explicitly accept the gaps with --allow-missing.",
+    "corpus_media_unavailable": "The training media store could not verify the snapshot.",
     "role_not_in_session_type": "That role is not allowed in this session type.",
     "bulk_too_many_coders": "Add at most 50 coders at a time to a coder or self-coding session.",
     "invalid_name": "Give the session a name of 1 to 200 characters.",
@@ -569,6 +576,7 @@ def _load_corpus_rows(entries: list[tuple[str, str]]) -> dict:
             VaSubmissionPayloadVersion.version_status == "active",
             VaSubmissions.va_consent != "",
             sa.func.lower(VaSubmissions.va_consent) != "no",
+            not_withdrawn_submission_condition(VaSubmissions.va_sid),
         )
     ).all()
     found = {sub.va_sid: (sub, version) for sub, version in rows if forms[sub.va_sid] == sub.va_form_id}
@@ -598,6 +606,7 @@ def _load_source_rows(source_form_id: str, limit: int | None = None, *, strict: 
             VaSubmissionPayloadVersion.version_status == "active",
             VaSubmissions.va_consent != "",
             sa.func.lower(VaSubmissions.va_consent) != "no",
+            not_withdrawn_submission_condition(VaSubmissions.va_sid),
         )
     )
     if corpus is not None:
@@ -759,6 +768,246 @@ def _attachment_copy(src, new_sid: str, name: str, local_path, is_s3: bool) -> V
     )
 
 
+_MEDIA_FIELDS = (
+    "filename", "mime_type", "source_state", "source_mime_type",
+    "derivative_state", "derivative_mime_type", "derivative_source_validator",
+)
+_MEDIA_TIMESTAMPS = ("last_downloaded_at", "source_verified_at", "derivative_verified_at")
+
+
+def _frozen_media_metadata(row, storage_name: str) -> dict:
+    metadata = {name: getattr(row, name) for name in _MEDIA_FIELDS}
+    for name in _MEDIA_TIMESTAMPS:
+        value = getattr(row, name)
+        metadata[name] = value.isoformat() if value is not None else None
+    return {**metadata, "storage_name": storage_name}
+
+
+def _verify_frozen_objects(store, manifest) -> None:
+    from app.services.attachment_store import StoreTarget
+
+    if manifest.store_name != store.name:
+        raise TrainingDemoError("corpus_media_unavailable")
+    for item in manifest.attachments:
+        target = StoreTarget(TRAINING_CORPUS_MEDIA_FORM, item["storage_name"])
+        present = store.require_exists(target) if store.name == "s3" else store.exists(target)
+        if not present:
+            raise TrainingDemoError("corpus_media_unavailable")
+
+
+def _freeze_case_media(store, source, version, attachments, corpus_name, *, apply, created):
+    from app.services.attachment_service import generate_storage_name
+    from app.services.attachment_store import AttachmentCopyConflict, StoreTarget
+
+    listed_count = sum(row.exists_on_odk for row in attachments)
+    unlisted = max(0, (version.attachments_expected or 0) - listed_count)
+    frozen, skipped, not_stored, missing_expected = [], 0, unlisted, unlisted
+    for row in attachments:
+        if not row.exists_on_odk or not row.storage_name:
+            not_stored += 1
+            if row.exists_on_odk and not row.refused_reason:
+                missing_expected += 1
+            continue
+        origin = StoreTarget(source.va_form_id, row.storage_name, row.local_path)
+        name = generate_storage_name(row.filename)
+        target = StoreTarget(TRAINING_CORPUS_MEDIA_FORM, name)
+        mime = row.mime_type or row.source_mime_type
+        if store.name == "s3":
+            if apply:
+                created.append(target)
+                try:
+                    present = store.require_copy(origin, target, content_type=mime)
+                except AttachmentCopyConflict:
+                    created.pop()
+                    raise
+                if not present:
+                    created.pop()
+            else:
+                present = store.require_exists(origin)
+        else:
+            path = store.open_local_path(origin)
+            present = path is not None
+            if apply and present:
+                if store.exists(target):
+                    raise AttachmentCopyConflict("Attachment copy destination already exists.")
+                created.append(target)
+                store.put(target, path, content_type=mime)
+                if not store.exists(target):
+                    raise TrainingDemoError("corpus_media_unavailable")
+        if present:
+            frozen.append(_frozen_media_metadata(row, name))
+        else:
+            skipped += 1
+            if not row.refused_reason:
+                missing_expected += 1
+    manifest = MasTrainingCorpusMedia(
+        corpus_name=corpus_name, source_va_sid=source.va_sid,
+        payload_version_id=version.payload_version_id, store_name=store.name,
+        attachments=frozen, skipped=skipped, not_stored=not_stored,
+    )
+    return manifest, missing_expected
+
+
+def _require_no_pending_corpus_revisions(source_sids) -> None:
+    pending = db.session.scalar(sa.select(sa.exists(
+        sa.select(1).where(
+            VaSubmissionPayloadVersion.va_sid.in_(source_sids),
+            VaSubmissionPayloadVersion.version_status == PAYLOAD_VERSION_STATUS_PENDING_UPSTREAM,
+        )
+    )))
+    if pending:
+        raise TrainingDemoError("corpus_media_pending_revision")
+
+
+def freeze_corpus_media(
+    *, source_form_id: str | None = None, apply: bool = False, allow_missing: bool = False,
+) -> dict:
+    """Verify or publish a read-only snapshot of the listed cases' stored media."""
+    from app.services.attachment_store import AttachmentStoreError, get_attachment_store
+
+    _require_configured()
+    corpus_name = CORPUS_NAME
+    if source_form_id is not None:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,59}", source_form_id):
+            raise TrainingDemoError("source_form_missing")
+        if db.session.get(VaForms, source_form_id) is None:
+            raise TrainingDemoError("source_form_missing")
+        case_ids = _corpus_sids(source_form_id)
+        if not case_ids:
+            raise TrainingDemoError("corpus_media_list_missing")
+        corpus_name = f"form:{source_form_id}"
+        entries = [(source_form_id, sid) for sid in case_ids]
+    else:
+        entries = typed_corpus()
+
+    store = get_attachment_store()
+    created = []
+    committing = False
+    try:
+        if apply:
+            db.session.execute(
+                sa.text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+                {"key": f"training-corpus-media:{corpus_name}"},
+            )
+        sources = _load_corpus_rows(entries)
+        expected_versions = {sid: version.payload_version_id for sid, (_, version) in sources.items()}
+        manifests = _matching_corpus_media(corpus_name, expected_versions)
+        for manifest in manifests.values():
+            _verify_frozen_objects(store, manifest)
+        unpublished = [sid for sid in sources if sid not in manifests]
+        missing_expected = 0
+        if unpublished:
+            _require_no_pending_corpus_revisions(unpublished)
+            by_sid = {sid: [] for sid in unpublished}
+            for row in db.session.scalars(
+                sa.select(VaSubmissionAttachments).where(VaSubmissionAttachments.va_sid.in_(unpublished))
+            ):
+                by_sid[row.va_sid].append(row)
+            new_manifests = {}
+            for sid in unpublished:
+                manifest, missing = _freeze_case_media(
+                    store, *sources[sid], by_sid[sid], corpus_name, apply=apply, created=created,
+                )
+                new_manifests[sid] = manifest
+                missing_expected += missing
+            if apply:
+                if missing_expected and not allow_missing:
+                    raise TrainingDemoError("corpus_media_missing", count=missing_expected)
+                current_versions = dict(db.session.execute(
+                    sa.select(VaSubmissions.va_sid, VaSubmissions.active_payload_version_id).where(
+                        VaSubmissions.va_sid.in_(expected_versions),
+                        VaSubmissions.va_consent != "",
+                        sa.func.lower(VaSubmissions.va_consent) != "no",
+                        not_withdrawn_submission_condition(VaSubmissions.va_sid),
+                    )
+                ).all())
+                if current_versions != expected_versions:
+                    raise TrainingDemoError("corpus_media_drift")
+                _require_no_pending_corpus_revisions(unpublished)
+                db.session.add_all(new_manifests.values())
+            manifests.update(new_manifests)
+
+        report = {
+            "cases": len(manifests),
+            "attachments": sum(len(row.attachments) for row in manifests.values()),
+            "attachments_skipped": sum(row.skipped for row in manifests.values()),
+            "attachments_not_stored": sum(row.not_stored for row in manifests.values()),
+            "new_missing_expected": missing_expected,
+            "objects_written": len(created),
+            "published": not unpublished or apply,
+        }
+        if apply:
+            db.session.flush()
+            committing = True
+            db.session.commit()
+        return report
+    except Exception as exc:
+        if apply:
+            db.session.rollback()
+            # A lost commit acknowledgement can leave the manifest published.
+            # Preserve the possible backing objects until an operator verifies it.
+            if not committing:
+                _remove_objects(created)
+        if isinstance(exc, AttachmentStoreError):
+            raise TrainingDemoError("corpus_media_unavailable") from exc
+        raise
+
+
+def _matching_corpus_media(corpus_name: str, source_versions: dict) -> dict:
+    return {
+        row.source_va_sid: row for row in db.session.scalars(
+            sa.select(MasTrainingCorpusMedia).where(
+                MasTrainingCorpusMedia.corpus_name == corpus_name,
+                sa.tuple_(MasTrainingCorpusMedia.source_va_sid, MasTrainingCorpusMedia.payload_version_id)
+                .in_(list(source_versions.items())),
+            )
+        )
+    }
+
+
+def _published_corpus_media(corpus_name: str, source_versions: dict) -> dict:
+    """Return compatible snapshots for the selected cases, or empty before publication."""
+    from app.services.attachment_store import get_attachment_store
+
+    if not source_versions:
+        return {}
+    corpus = sa.select(MasTrainingCorpusMedia).where(MasTrainingCorpusMedia.corpus_name == corpus_name)
+    if db.session.scalar(sa.select(corpus.exists())) is not True:
+        return {}
+    manifests = _matching_corpus_media(corpus_name, source_versions)
+    if manifests.keys() != source_versions.keys():
+        raise TrainingDemoError("corpus_media_drift")
+    store = get_attachment_store().name
+    if any(row.store_name != store for row in manifests.values()):
+        raise TrainingDemoError("corpus_media_unavailable")
+    return manifests
+
+
+def _link_corpus_media(manifests: dict, by_source: dict):
+    from app.services.attachment_service import generate_storage_name
+
+    rows, skipped, not_stored = [], 0, 0
+    for source_sid, new_sids in by_source.items():
+        media = manifests[source_sid]
+        skipped += media.skipped * len(new_sids)
+        not_stored += media.not_stored * len(new_sids)
+        for item in media.attachments:
+            metadata = {field: item[field] for field in _MEDIA_FIELDS}
+            metadata.update({
+                field: datetime.fromisoformat(item[field]) if item[field] is not None else None
+                for field in _MEDIA_TIMESTAMPS
+            })
+            for sid in new_sids:
+                rows.append(VaSubmissionAttachments(
+                    **metadata, va_sid=sid, exists_on_odk=True,
+                    storage_name=generate_storage_name(item["filename"]),
+                    training_media_name=item["storage_name"],
+                    store_state=media.store_name,
+                    local_fallback_state="absent" if media.store_name == "s3" else "present",
+                ))
+    return rows, skipped, not_stored
+
+
 #: Audit action of a SmartVA result copied from a training copy's source case
 #: (digitva-8jhxc); the backfill reverts by it.
 SMARTVA_COPY_AUDIT_ACTION = "va_smartva_copied_for_training"
@@ -822,7 +1071,10 @@ def copy_source_smartva_results(copies, actor_id=None, note=None) -> list[uuid.U
     return created
 
 
-def _write_copies(session_row, form, assignments, payloads, causes, slot_units, actor, created_objects) -> dict:
+def _write_copies(
+    session_row, form, assignments, payloads, causes, slot_units, actor, created_objects,
+    *, corpus_name: str,
+) -> dict:
     """Write one pseudonymised copy per *assignments* entry
     ``(case_number, slot, source_submission, source_version)``: the submission
     ``trn-<code>-<n>`` on the slot's unit, its payload version, attachment
@@ -833,6 +1085,9 @@ def _write_copies(session_row, form, assignments, payloads, causes, slot_units, 
     from app.services.submission_payload_version_service import write_payload_version
     from app.services.va_data_sync.va_data_sync_01_odkcentral import build_submission_projection
 
+    manifests = _published_corpus_media(
+        corpus_name, {source.va_sid: version.payload_version_id for _, _, source, version in assignments},
+    )
     code = session_row.session_code
     replacements = dict.fromkeys(COUNT_KEYS, 0)
     new_subs, new_versions, cases, pairs = [], [], [], {}
@@ -903,7 +1158,11 @@ def _write_copies(session_row, form, assignments, payloads, causes, slot_units, 
          for sub, version, (_, _, source_version) in zip(new_subs, versions, new_versions, strict=True)),
         actor.user_id,
     )
-    attachment_rows, skipped, not_stored = _copy_attachments_by_form(form.form_id, pairs, created_objects)
+    if manifests:
+        by_source = {sid: new_sids for form_pairs in pairs.values() for sid, new_sids in form_pairs.items()}
+        attachment_rows, skipped, not_stored = _link_corpus_media(manifests, by_source)
+    else:
+        attachment_rows, skipped, not_stored = _copy_attachments_by_form(form.form_id, pairs, created_objects)
     db.session.add_all(attachment_rows)
     db.session.add_all(
         VaSubmissionWorkflow(
@@ -971,6 +1230,7 @@ def _copy_slot_cases(session_row, slots: list[int], actor, created_objects: list
     copied = _write_copies(
         session_row, _web_form(), assignments, payloads, causes,
         {slot: units[code] for slot, code in codes.items()}, actor, created_objects,
+        corpus_name=CORPUS_NAME,
     )
     log.info(
         "training slot cases copied code=%s slots=%d cases=%d skipped_attachments=%d",
@@ -1054,7 +1314,10 @@ def create_training_session(
                 (number, _slot_of(number), *rows[shuffled[index]])
                 for number, index in enumerate(_source_order(coder_slots, len(rows)), start=1)
             ]
-            copied = _write_copies(session_row, form, assignments, payloads, causes, slot_units, actor, created_objects)
+            copied = _write_copies(
+                session_row, form, assignments, payloads, causes, slot_units, actor, created_objects,
+                corpus_name=f"form:{source_form_id}",
+            )
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -1947,9 +2210,11 @@ def _bulk_enrol(session_row, ids: list[str], roles: list[str], actor, *, dry_run
             plan.append((user, role, participant, slot))
     new_slots = [slot for _u, role, participant, slot in plan if role == "coder" and participant is None]
     if dry_run and typed_coders and new_slots:
-        # The preview checks the drawn cases too (no unseal), so it never
-        # disagrees with the apply, which loads them in _copy_slot_cases.
-        _load_corpus_rows([e for picked in _slot_draws(session_row, new_slots).values() for e in picked])
+        # Check case eligibility and published snapshot versions without unsealing payloads.
+        sources = _load_corpus_rows([e for picked in _slot_draws(session_row, new_slots).values() for e in picked])
+        _published_corpus_media(
+            CORPUS_NAME, {sid: version.payload_version_id for sid, (_, version) in sources.items()},
+        )
     refused = [r for r in rows if r["action"] == "refuse"]
     if dry_run:
         return {"dry_run": True, "rows": rows}

@@ -3,7 +3,7 @@ title: Training and Demo Project (TRN01)
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 ---
 
 # Training and demo project (TRN01)
@@ -105,6 +105,16 @@ A session is refused when a listed source case is no longer eligible, or when
 a form without a list has fewer than 10 eligible cases.
 
 ## Pseudonymisation
+
+For a published frozen corpus, an operator prepares a private media snapshot
+before enrolment. Each training case keeps its own attachment records and
+download tokens. Those records reference the corpus files, which are written
+once and are read-only during training. A batch rollback leaves those files
+intact. Requests still require access to the training case and stop serving
+shared media if consent is withdrawn on the source case. If the source payload
+version changes, the operator freezes media for the new version before
+enrolling more trainees. Existing attachment records and imports from unpublished
+corpora or unlisted source forms continue to use their existing storage path.
 
 The copies are de-identified by replacing, not removing, personal data with
 random synthetic values, consistently within a case: the same original value

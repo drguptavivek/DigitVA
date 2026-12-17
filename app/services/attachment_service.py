@@ -28,21 +28,25 @@ import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session
 from flask import abort, current_app, g, redirect, send_file, stream_with_context
+from sqlalchemy.orm import Session
 from werkzeug.utils import secure_filename
 
-from app import db, cache as flask_cache
+from app import cache as flask_cache
+from app import db
 from app.models import (
+    MapTrainingCase,
     VaForms,
     VaProjectMaster,
     VaSubmissions,
 )
+from app.models.mas_training_corpus_media import TRAINING_CORPUS_MEDIA_FORM
 from app.models.va_submission_attachments import VaSubmissionAttachments
+from app.services.duplicate_exclusion import not_withdrawn_submission_condition
 from app.services.odk_retirement_service import MISSING_IN_ODK
 
 log = logging.getLogger(__name__)
@@ -159,6 +163,7 @@ class AttachmentRecord:
     local_path: str | None
     mime_type: str | None
     source_mime_type: str | None = None
+    training_media_name: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -189,6 +194,7 @@ def resolve_attachment_record(storage_name: str) -> AttachmentRecord | None:
             local_path=cached.get("local_path"),
             mime_type=cached.get("mime_type"),
             source_mime_type=cached.get("source_mime_type"),
+            training_media_name=cached.get("training_media_name"),
         )
 
     row = db.session.execute(
@@ -199,6 +205,7 @@ def resolve_attachment_record(storage_name: str) -> AttachmentRecord | None:
             VaSubmissionAttachments.local_path,
             VaSubmissionAttachments.mime_type,
             VaSubmissionAttachments.source_mime_type,
+            VaSubmissionAttachments.training_media_name,
         )
         .join(VaSubmissions, VaSubmissions.va_sid == VaSubmissionAttachments.va_sid)
         .where(VaSubmissionAttachments.storage_name == storage_name)
@@ -214,6 +221,7 @@ def resolve_attachment_record(storage_name: str) -> AttachmentRecord | None:
         local_path=row.local_path,
         mime_type=row.mime_type,
         source_mime_type=row.source_mime_type,
+        training_media_name=row.training_media_name,
     )
 
 
@@ -314,6 +322,7 @@ def authorize_legacy_attachment(user, va_form_id: str, va_filename: str) -> Atta
             VaSubmissionAttachments.storage_name,
             VaSubmissionAttachments.local_path,
             VaSubmissionAttachments.mime_type,
+            VaSubmissionAttachments.training_media_name,
         )
         .join(VaSubmissions, VaSubmissions.va_sid == VaSubmissionAttachments.va_sid)
         .where(
@@ -343,6 +352,7 @@ def authorize_legacy_attachment(user, va_form_id: str, va_filename: str) -> Atta
         filename=va_filename,
         local_path=row.local_path,
         mime_type=row.mime_type,
+        training_media_name=row.training_media_name,
     )
 
 
@@ -390,6 +400,7 @@ def resolve_attachment_presence(
     storage_name: str | None,
     store_state: str | None,
     include_audit: bool = False,
+    training_media_name: str | None = None,
 ) -> str | None:
     """Return an opaque presence identity for one row, or None when absent.
 
@@ -407,6 +418,9 @@ def resolve_attachment_presence(
     Callers only ever test the result for truthiness or deduplicate it, so the
     identity's shape is not part of the contract.
     """
+    if training_media_name:
+        form_id = TRAINING_CORPUS_MEDIA_FORM
+        storage_name = training_media_name
     if store_state == STORE_STATE_S3:
         if not storage_name:
             return None
@@ -446,6 +460,7 @@ def present_attachment_files_by_submission(
             VaSubmissionAttachments.local_path,
             VaSubmissionAttachments.storage_name,
             VaSubmissionAttachments.store_state,
+            VaSubmissionAttachments.training_media_name,
         )
         .select_from(VaSubmissionAttachments)
         .join(VaSubmissions, VaSubmissions.va_sid == VaSubmissionAttachments.va_sid)
@@ -465,6 +480,7 @@ def present_attachment_files_by_submission(
             local_path=row["local_path"],
             storage_name=row["storage_name"],
             store_state=row["store_state"],
+            training_media_name=row["training_media_name"],
         )
         if not identity:
             continue
@@ -780,7 +796,7 @@ def _store_open(record: AttachmentRecord, path: str):
     )
 
 
-def _store_redirect(record: AttachmentRecord, store):
+def _store_redirect(record: AttachmentRecord, store, *, target=None):
     """Redirect to a freshly signed, short-lived GET for the stored object.
 
     The DigitVA route stays the only URL in any page: the signed URL exists
@@ -791,7 +807,7 @@ def _store_redirect(record: AttachmentRecord, store):
     Range requests are answered by the bucket directly.
     """
     url = store.presigned_url(
-        record,
+        target if target is not None else record,
         content_type=safe_mime_type(record.mime_type),
         filename=_content_disposition_filename(record.storage_name),
     )
@@ -800,12 +816,40 @@ def _store_redirect(record: AttachmentRecord, store):
     return apply_no_store_policy(redirect(url, code=302))
 
 
-def _serve_from_store(record: AttachmentRecord, store):
+def _serve_from_store(record: AttachmentRecord, store, *, target=None):
     """Serve a store hit, however the selected store delivers bytes."""
-    path = store.open_local_path(record)
+    path = store.open_local_path(target if target is not None else record)
     if path is not None:
         return _store_open(record, path)
-    return _store_redirect(record, store)
+    return _store_redirect(record, store, target=target)
+
+
+def _deliver_training_media(record: AttachmentRecord, store):
+    from app.services.attachment_store import StoreTarget
+
+    # Check the original consent on every request, even on a cached token
+    # lookup. An alias confers access only through its owning training case.
+    eligible = db.session.scalar(
+        sa.select(sa.exists(
+            sa.select(1)
+            .select_from(MapTrainingCase)
+            .join(VaSubmissions, VaSubmissions.va_sid == MapTrainingCase.source_va_sid)
+            .where(
+                MapTrainingCase.va_sid == record.va_sid,
+                VaSubmissions.va_consent != "",
+                sa.func.lower(VaSubmissions.va_consent) != "no",
+                not_withdrawn_submission_condition(VaSubmissions.va_sid),
+            )
+        ))
+    )
+    if not eligible:
+        abort(404)
+    target = StoreTarget(TRAINING_CORPUS_MEDIA_FORM, record.training_media_name)
+    if store.exists(target):
+        response = _serve_from_store(record, store, target=target)
+        if response is not None:
+            return response
+    abort(404)
 
 
 def _store_write(record: AttachmentRecord, chunks):
@@ -935,6 +979,8 @@ def deliver_local_attachment(record: AttachmentRecord):
     from app.services.attachment_store import get_attachment_store
 
     store = get_attachment_store()
+    if record.training_media_name:
+        return _deliver_training_media(record, store)
     if not store.exists(record):
         invalidate_attachment_record(record.storage_name)
         abort(404)
@@ -956,6 +1002,8 @@ def deliver_legacy_media(record: AttachmentRecord):
     from app.services.attachment_store import get_attachment_store
 
     store = get_attachment_store()
+    if record.training_media_name:
+        return _deliver_training_media(record, store)
     if not store.exists(record):
         abort(404)
     response = _serve_from_store(record, store)
@@ -1213,6 +1261,11 @@ def deliver(record: AttachmentRecord):
     started_at = time.monotonic()
 
     store = get_attachment_store()
+    if record.training_media_name:
+        response = _deliver_training_media(record, store)
+        cache_attachment_record(record)
+        _record_delivery(record, OUTCOME_LOCAL, started_at)
+        return response
     if store.exists(record):
         response = _serve_from_store(record, store)
         if response is not None:
@@ -1826,7 +1879,7 @@ def _rebuild_audio_derivative(record: AttachmentRecord, result) -> RepairOutcome
             temp_path=temp_path,
             mime_type=safe_mime_type(result.mime_type) or record.source_mime_type,
             etag=etag,
-            downloaded_at=datetime.now(timezone.utc),
+            downloaded_at=datetime.now(UTC),
             storage_name=record.storage_name,
         )
     except AttachmentTooLarge as exc:
@@ -1996,6 +2049,7 @@ def attachment_state_by_submission(
             VaSubmissionAttachments.local_path,
             VaSubmissionAttachments.storage_name,
             VaSubmissionAttachments.store_state,
+            VaSubmissionAttachments.training_media_name,
             VaSubmissionAttachments.source_state,
             VaSubmissionAttachments.derivative_state,
             VaSubmissionAttachments.refused_reason,
@@ -2032,6 +2086,7 @@ def attachment_state_by_submission(
             local_path=row["local_path"],
             storage_name=row["storage_name"],
             store_state=row["store_state"],
+            training_media_name=row["training_media_name"],
         )
         if row["refused_reason"] and not identity:
             # Refused for size and recorded (docs/policy/odk-attachment-intake-limits.md):
@@ -2091,6 +2146,7 @@ def repair_candidates(
         .where(
             VaSubmissionAttachments.va_sid.in_(sorted({sid for sid, _ in wanted})),
             VaSubmissionAttachments.storage_name.is_not(None),
+            VaSubmissionAttachments.training_media_name.is_(None),
         )
         .order_by(VaSubmissionAttachments.va_sid, VaSubmissionAttachments.filename)
     ).all()
@@ -2463,6 +2519,7 @@ def local_integrity_check(
             VaSubmissions.va_form_id,
         )
         .join(VaSubmissions, VaSubmissions.va_sid == VaSubmissionAttachments.va_sid)
+        .where(VaSubmissionAttachments.training_media_name.is_(None))
         .order_by(
             VaSubmissions.va_form_id,
             VaSubmissionAttachments.va_sid,
@@ -2590,7 +2647,10 @@ def s3_integrity_check(*, form_id: str | None = None) -> dict:
             VaSubmissions.va_form_id,
         )
         .join(VaSubmissions, VaSubmissions.va_sid == VaSubmissionAttachments.va_sid)
-        .where(VaSubmissionAttachments.exists_on_odk.is_(True))
+        .where(
+            VaSubmissionAttachments.exists_on_odk.is_(True),
+            VaSubmissionAttachments.training_media_name.is_(None),
+        )
         .order_by(VaSubmissions.va_form_id, VaSubmissionAttachments.va_sid)
     )
     if form_id:
@@ -2781,6 +2841,7 @@ def _upload_candidate_page(form_id, after, page_size):
             VaSubmissionAttachments.exists_on_odk.is_(True),
             VaSubmissionAttachments.storage_name.is_not(None),
             VaSubmissionAttachments.store_state != STORE_STATE_S3,
+            VaSubmissionAttachments.training_media_name.is_(None),
         )
         .order_by(VaSubmissionAttachments.va_sid, VaSubmissionAttachments.filename)
         .limit(page_size)
@@ -2852,6 +2913,7 @@ def s3_upload_pending_count(form_id: str | None = None) -> int:
             VaSubmissionAttachments.exists_on_odk.is_(True),
             VaSubmissionAttachments.storage_name.is_not(None),
             VaSubmissionAttachments.store_state != STORE_STATE_S3,
+            VaSubmissionAttachments.training_media_name.is_(None),
         )
     )
     if form_id:
@@ -2988,6 +3050,7 @@ def quarantine_local_copies(
         .where(
             VaSubmissionAttachments.store_state == STORE_STATE_S3,
             VaSubmissionAttachments.storage_name.is_not(None),
+            VaSubmissionAttachments.training_media_name.is_(None),
         )
         .order_by(VaSubmissionAttachments.va_sid, VaSubmissionAttachments.filename)
     )

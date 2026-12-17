@@ -3,7 +3,7 @@ title: Current Data Model
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 ---
 
 # Current Data Model
@@ -1214,6 +1214,28 @@ another project; not unique, since a source case may be copied into several
 slots of one session) and `source_final_cod` (the source case's authoritative final
 cause, the trainer's answer key; read only by admin-only code, never rendered
 on a coder screen). Index `(training_session_id, coder_slot)`.
+
+### `mas_training_corpus_media`
+
+One published media manifest per corpus and source payload version, including
+stored attachment metadata and missing-file counts. The
+files live under `training-corpus/objects/media/` in the configured attachment
+store. Training attachment rows have individual `storage_name` tokens and
+use nullable `training_media_name` to reference the frozen object. A null
+reference uses ordinary per-form attachment storage. Per-form integrity,
+repair and cutover commands skip shared references. Run the corpus freeze
+command in dry-run mode to verify the active corpus objects.
+
+Run `flask training-demo freeze-media` to preview counts for the typed
+corpus, then repeat with `--apply` to publish. Use
+`--form-id UNSW01NC0101` to select the legacy frozen form list. Repeat after
+source payload revisions to publish their media alongside prior versions.
+Include the corpus object namespace in backups and when migrating stores.
+Apply after attachment sync finishes and pending upstream revisions are
+resolved. Publication requires complete expected media by default.
+`--allow-missing` accepts the reported gaps in that snapshot.
+After new training cases use the shared media, rollbacks need a server that
+understands those references or recovery to a pre-publication backup.
 
 ### `map_training_participants`
 

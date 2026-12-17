@@ -1,7 +1,9 @@
+from datetime import datetime
+
 import sqlalchemy as sa
 import sqlalchemy.orm as so
+
 from app import db
-from datetime import datetime, timezone
 
 
 class VaSubmissionAttachments(db.Model):
@@ -69,6 +71,9 @@ class VaSubmissionAttachments(db.Model):
     storage_name: so.Mapped[str | None] = so.mapped_column(
         sa.String(64), nullable=True,
     )
+    # Corpus object for a training attachment. The unique storage_name still
+    # identifies this case's download route.
+    training_media_name: so.Mapped[str | None] = so.mapped_column(sa.String(64))
 
     # --- Source state (the original, owned by ODK Central) -----------------
     source_state: so.Mapped[str] = so.mapped_column(

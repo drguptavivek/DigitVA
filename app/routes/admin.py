@@ -6926,6 +6926,7 @@ def admin_sync_backfill_stats():
                 VaSubmissionAttachments.local_path,
                 VaSubmissionAttachments.storage_name,
                 VaSubmissionAttachments.store_state,
+                VaSubmissionAttachments.training_media_name,
             )
             .select_from(VaSubmissionAttachments)
             .join(VaSubmissions, VaSubmissions.va_sid == VaSubmissionAttachments.va_sid)
@@ -6949,6 +6950,7 @@ def admin_sync_backfill_stats():
                 storage_name=storage_name,
                 store_state=row["store_state"],
                 include_audit=True,
+                training_media_name=row["training_media_name"],
             )
             if attachment_filename == "audit.csv":
                 if storage_name:

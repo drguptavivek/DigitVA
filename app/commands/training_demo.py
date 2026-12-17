@@ -6,6 +6,7 @@
   flask training-demo add-participant S001 user@example.org coder,reviewer_data_manager --by admin@example.org
   flask training-demo remove-participant S001 user@example.org coder --by admin@example.org
   flask training-demo check-source [--form-id UNSW01NC0101 | --corpus english_v1] [--limit N]
+  flask training-demo freeze-media [--form-id UNSW01NC0101] [--apply] [--allow-missing]
   flask training-demo scrub-device-ids [--session S001] [--apply]
   flask training-demo backfill-smartva [--session S003] [--apply] [--revert] --by admin@example.org
   flask training-demo report S001 --by admin@example.org [--csv coders.csv --cases-csv cases.csv]
@@ -71,6 +72,15 @@ def setup(by):
 def check_source(form_id, limit, corpus):
     """Read-only: pseudonymise the source cases in memory and print counts only."""
     _run(service.check_source, form_id, limit, corpus=corpus)
+
+
+@training_demo_group.command("freeze-media")
+@click.option("--form-id", help="Use a legacy form's frozen case list. Defaults to the typed corpus.")
+@click.option("--apply", is_flag=True, help="Publish the snapshot. The default reports counts only.")
+@click.option("--allow-missing", is_flag=True, help="Publish despite missing expected attachments.")
+def freeze_media(form_id, apply, allow_missing):
+    """Verify or publish a private media snapshot of the frozen training corpus."""
+    _run(service.freeze_corpus_media, source_form_id=form_id, apply=apply, allow_missing=allow_missing)
 
 
 @training_demo_group.command("scrub-device-ids")

@@ -96,6 +96,7 @@ from app.models.va_background_jobs import VaBackgroundJob
 from app.models.va_db_backups import VaDbBackup
 from app.models.va_demo_reset_runs import VaDemoResetRun
 from app.models.mas_training import MapTrainingCase, MapTrainingParticipant, MasTrainingSession
+from app.models.mas_training_corpus_media import MasTrainingCorpusMedia
 from app.models.va_field_mapping import (
     MasCategoryDisplayConfig,
     MasCategoryOrder,

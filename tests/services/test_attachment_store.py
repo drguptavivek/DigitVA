@@ -9,8 +9,10 @@ Policy baseline: docs/policy/attachment-storage.md.
 import os
 import tempfile
 from unittest import TestCase
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from app.services import attachment_store as store_mod
@@ -237,6 +239,27 @@ class S3StoreInterfaceTests(TestCase):
         self.store.put(target, self._source(), content_type=None)
         head = self.store.head(self.store.key_for(target))
         self.assertEqual(head["ContentType"], "application/octet-stream")
+
+    def test_verified_copy_is_independent_of_source_and_refuses_replacement(self):
+        source = self._target("source.jpg")
+        target = self._target("frozen.jpg")
+        self.assertFalse(self.store.require_copy(source, target, content_type="image/jpeg"))
+        self.store.put(source, self._source(b"frozen bytes"), content_type="image/jpeg")
+        self.assertTrue(self.store.require_copy(source, target, content_type="image/jpeg"))
+        self.store.delete(source)
+        self.assertTrue(self.store.require_exists(target))
+        self.store.put(source, self._source(b"replacement"), content_type="image/jpeg")
+        failure = ClientError({"ResponseMetadata": {"HTTPStatusCode": 412}}, "CopyObject")
+        with patch.object(self.store.client, "copy_object", side_effect=failure) as copy:
+            with self.assertRaises(store_mod.AttachmentCopyConflict):
+                self.store.require_copy(source, target, content_type="image/jpeg")
+        self.assertEqual(copy.call_args.kwargs["IfNoneMatch"], "*")
+        result = self.store.client.get_object(
+            Bucket=self.store.bucket, Key=self.store.key_for(target)
+        )
+        self.assertEqual(result["CacheControl"], "private, no-store")
+        with result["Body"] as body:
+            self.assertEqual(body.read(), b"frozen bytes")
 
     def test_presigned_url_fixes_the_response_headers_and_expiry(self):
         target = self._target()

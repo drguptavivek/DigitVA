@@ -3,6 +3,16 @@
 What landed, newest first. Details live in the commits and the linked docs;
 `handoff.md` holds only what is next.
 
+## 2026-12-17
+
+- **Freeze training corpus media once per source version (`digitva-l0f2p`).**
+  After `flask training-demo freeze-media --apply` publishes a verified snapshot,
+  trainee CSV imports and participant adds reuse its private files through
+  case-scoped attachment records. Downloads recheck source consent and existing
+  batches retain their files. Migration `a47f39ade286`. Staging publication and
+  timing checks are pending. See [training policy](docs/policy/training-demo-project.md)
+  and the [data model](docs/current-state/data-model.md#mas_training_corpus_media).
+
 ## 2026-12-16
 
 - **Staging deployed `92aa251a9` and backfilled training SmartVA results (`digitva-mm9q8`, `digitva-5xsz7`):** verified both volume snapshots, the deployment database backup, the running revision, migration head `b6d2f8a4c1e9`, and ten minutes of health and service logs. The deploy preserved the hosted APKs. A separate verified database backup preceded the SmartVA dry run and apply. The backfill copied 259 results, and the verification dry run found zero left to copy. Staging rollback target: `c77a044462da78c01e500107c837f1662262a5ed`.

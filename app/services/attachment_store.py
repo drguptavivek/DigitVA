@@ -92,6 +92,10 @@ class AttachmentStoreError(RuntimeError):
     """A store operation failed. Detail goes to the log, not to a caller."""
 
 
+class AttachmentCopyConflict(AttachmentStoreError):
+    """The copy destination already exists and is owned by an earlier write."""
+
+
 # ---------------------------------------------------------------------------
 # Local files
 # ---------------------------------------------------------------------------
@@ -297,6 +301,59 @@ class S3AttachmentStore:
         if key is None:
             raise AttachmentStoreError("Cannot store an object without a storage_name.")
         return self._put_absolute(key, source, content_type)
+
+    def _require_head(self, record: StoredObject) -> dict | None:
+        """Return None only for a confirmed missing object."""
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        key = self.key_for(record)
+        if key is None:
+            raise AttachmentStoreError("An attachment key is required.")
+        try:
+            return self.client.head_object(Bucket=self.bucket, Key=key)
+        except ClientError as exc:
+            if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 404:
+                return None
+            raise AttachmentStoreError("Attachment store verification failed.") from exc
+        except BotoCoreError as exc:
+            raise AttachmentStoreError("Attachment store verification failed.") from exc
+
+    def require_exists(self, record: StoredObject) -> bool:
+        return self._require_head(record) is not None
+
+    def require_copy(
+        self, source: StoredObject, target: StoredObject, *, content_type: str | None
+    ) -> bool:
+        """Copy the observed source into a new key and verify the result."""
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        source_metadata = self._require_head(source)
+        if source_metadata is None:
+            return False
+        try:
+            self.client.copy_object(
+                Bucket=self.bucket,
+                Key=self.key_for(target),
+                CopySource={"Bucket": self.bucket, "Key": self.key_for(source)},
+                CopySourceIfMatch=source_metadata["ETag"],
+                IfNoneMatch="*",
+                MetadataDirective="REPLACE",
+                ContentType=content_type or DEFAULT_CONTENT_TYPE,
+                CacheControl=STORE_CACHE_CONTROL,
+                ContentDisposition=STORE_CONTENT_DISPOSITION,
+                ServerSideEncryption=STORE_SERVER_SIDE_ENCRYPTION,
+            )
+        except ClientError as exc:
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            if status in (409, 412):
+                raise AttachmentCopyConflict("Attachment copy precondition failed.") from exc
+            raise AttachmentStoreError("Attachment store copy failed.") from exc
+        except BotoCoreError as exc:
+            raise AttachmentStoreError("Attachment store copy failed.") from exc
+        target_metadata = self._require_head(target)
+        if target_metadata is None or target_metadata["ContentLength"] != source_metadata["ContentLength"]:
+            raise AttachmentStoreError("Attachment copy could not be verified.")
+        return True
 
     # -- Keyed access -----------------------------------------------------
     #

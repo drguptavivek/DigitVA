@@ -30,7 +30,7 @@ def init_mail(app) -> None:
     app.config.setdefault("MAIL_USE_SSL", False)
     app.config.setdefault("MAIL_USERNAME", "")
     app.config.setdefault("MAIL_PASSWORD", "")
-    app.config.setdefault("MAIL_DEFAULT_SENDER", "noreply@digitva.org")
+    app.config.setdefault("MAIL_DEFAULT_SENDER", "noreply-DigitVA <no-reply@causeofdeathindia.com>")
     mail.init_app(app)
 
 

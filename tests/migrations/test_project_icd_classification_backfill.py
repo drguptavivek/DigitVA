@@ -19,6 +19,7 @@ from flask_migrate import downgrade as alembic_downgrade
 from flask_migrate import upgrade as alembic_upgrade
 
 from config import TestConfig
+from tests.migrations.template_database import create_migration_database_sql
 
 # Its own database, dropped and recreated here.
 BACKFILL_DB_NAME = "minerva_test_icd_classification"
@@ -69,7 +70,7 @@ class ProjectIcdClassificationBackfillTest(unittest.TestCase):
         from tests.base import create_app_without_celery_takeover
 
         _drop_database()
-        _admin_execute(f'CREATE DATABASE "{BACKFILL_DB_NAME}"')
+        _admin_execute(create_migration_database_sql(BACKFILL_DB_NAME, PARENT_REVISION))
         try:
             app = create_app_without_celery_takeover(BackfillConfig)
             with app.app_context():

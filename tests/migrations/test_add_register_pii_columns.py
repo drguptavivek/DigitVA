@@ -19,6 +19,7 @@ from flask_migrate import downgrade as alembic_downgrade
 from flask_migrate import upgrade as alembic_upgrade
 
 from config import TestConfig
+from tests.migrations.template_database import create_migration_database_sql
 
 # Its own database, dropped and recreated here; never the suite's database.
 DB_NAME = "minerva_test_register_pii_mig"
@@ -107,7 +108,7 @@ class AddRegisterPiiColumnsMigrationTest(unittest.TestCase):
             run(sql, **values)
 
         _drop_database()
-        _admin_execute(f'CREATE DATABASE "{DB_NAME}"')
+        _admin_execute(create_migration_database_sql(DB_NAME, PREVIOUS_HEAD))
         try:
             app = create_app_without_celery_takeover(RegisterPiiMigrationConfig)
             with app.app_context():

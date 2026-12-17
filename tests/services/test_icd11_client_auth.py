@@ -56,7 +56,7 @@ class Icd11ClientAuthServiceTests(BaseTestCase):
             sa.text("SELECT * FROM auth_icd11_api_clients WHERE id = :id"), {"id": row.id}
         ).mappings().one()
         self.assertTrue(stored)
-        secret = token.rsplit("_", 1)[1]
+        secret = token.split("_", 2)[2]
         for value in stored.values():
             self.assertNotIn(token, str(value))
             self.assertNotIn(secret, str(value))

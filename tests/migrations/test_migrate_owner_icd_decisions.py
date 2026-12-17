@@ -25,6 +25,7 @@ from flask_migrate import stamp as alembic_stamp
 from flask_migrate import upgrade as alembic_upgrade
 
 from config import TestConfig
+from tests.migrations.template_database import create_migration_database_sql
 
 MIGRATION_DB_NAME = "minerva_test_migration_owner_icd_decisions"
 PARENT_REVISION = "fba41e2f1f9d"
@@ -65,7 +66,7 @@ def _csv_count(path):
 class OwnerIcdDecisionsMigrationTest(unittest.TestCase):
     def setUp(self):
         _admin_execute(f'DROP DATABASE IF EXISTS "{MIGRATION_DB_NAME}"')
-        _admin_execute(f'CREATE DATABASE "{MIGRATION_DB_NAME}"')
+        _admin_execute(create_migration_database_sql(MIGRATION_DB_NAME, PARENT_REVISION))
         self.addCleanup(lambda: _admin_execute(f'DROP DATABASE IF EXISTS "{MIGRATION_DB_NAME}"'))
 
         from tests.base import create_app_without_celery_takeover

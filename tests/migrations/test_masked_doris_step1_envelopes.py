@@ -8,6 +8,7 @@ from flask_migrate import downgrade as alembic_downgrade
 from flask_migrate import upgrade as alembic_upgrade
 
 from config import TestConfig
+from tests.migrations.template_database import create_migration_database_sql
 
 DATABASE = "minerva_test_masked_doris_step1"
 PARENT = "a3f7c1d8e5b2"
@@ -66,7 +67,7 @@ class MaskedDorisStep1EnvelopesMigrationTest(unittest.TestCase):
         from tests.base import create_app_without_celery_takeover
 
         _drop_database()
-        _admin(f'CREATE DATABASE "{DATABASE}"')
+        _admin(create_migration_database_sql(DATABASE, PARENT))
         try:
             app = create_app_without_celery_takeover(MaskedDorisStep1MigrationConfig)
             with app.app_context():

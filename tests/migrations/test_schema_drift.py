@@ -59,36 +59,35 @@ def _admin_execute(statement):
 class SchemaDriftTest(unittest.TestCase):
     """`flask db upgrade` output must match the models exactly."""
 
-    def test_migrations_match_models(self):
-        # Deliberate exception to test-harness rule 2 (no second Flask app): the
-        # Alembic env needs an app whose db is bound to the throwaway database,
-        # and this test never touches the shared session schema.
-        from app import db
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
 
+        from app import db
         from tests.base import create_app_without_celery_takeover
 
+        # Both checks only read the schema, so they share one full migration replay.
         _admin_execute(f'DROP DATABASE IF EXISTS "{DRIFT_DB_NAME}"')
         _admin_execute(f'CREATE DATABASE "{DRIFT_DB_NAME}"')
-        try:
-            app = create_app_without_celery_takeover(DriftConfig)
-            with app.app_context():
-                # "heads" (plural), not the default "head": two uncommitted
-                # migration heads sharing a committed parent is a normal,
-                # correct state in a shared working tree (Migration Chaining
-                # Policy rule 4), not a defect for this test to fail on.
-                alembic_upgrade(revision="heads")
-                with db.engine.connect() as conn:
-                    context = MigrationContext.configure(
-                        conn,
-                        opts={
-                            "include_object": include_object,
-                            "compare_type": False,
-                        },
-                    )
-                    diffs = compare_metadata(context, db.metadata)
-                db.engine.dispose()
-        finally:
-            _admin_execute(f'DROP DATABASE IF EXISTS "{DRIFT_DB_NAME}"')
+        cls.addClassCleanup(_admin_execute, f'DROP DATABASE IF EXISTS "{DRIFT_DB_NAME}"')
+        cls.app = create_app_without_celery_takeover(DriftConfig)
+        with cls.app.app_context():
+            cls.addClassCleanup(db.engine.dispose)
+            # Multiple uncommitted migrations may share a committed parent.
+            alembic_upgrade(revision="heads")
+
+    def test_migrations_match_models(self):
+        from app import db
+
+        with self.app.app_context(), db.engine.connect() as conn:
+            context = MigrationContext.configure(
+                conn,
+                opts={
+                    "include_object": include_object,
+                    "compare_type": False,
+                },
+            )
+            diffs = compare_metadata(context, db.metadata)
 
         self.assertEqual(
             diffs,
@@ -118,27 +117,14 @@ class SchemaDriftTest(unittest.TestCase):
         """
         from app import db
 
-        from tests.base import create_app_without_celery_takeover
-
-        _admin_execute(f'DROP DATABASE IF EXISTS "{DRIFT_DB_NAME}"')
-        _admin_execute(f'CREATE DATABASE "{DRIFT_DB_NAME}"')
-        try:
-            app = create_app_without_celery_takeover(DriftConfig)
-            with app.app_context():
-                alembic_upgrade(revision="heads")
-                with db.engine.connect() as conn:
-                    # conrelid::regclass gives the table each CHECK belongs to,
-                    # so the doubled-prefix check does not have to guess where
-                    # the table name ends and the discriminator begins.
-                    rows = conn.execute(
-                        sa.text(
-                            "SELECT conrelid::regclass::text, conname FROM pg_constraint "
-                            "WHERE contype = 'c' AND conname LIKE 'ck\\_%' ESCAPE '\\'"
-                        )
-                    ).all()
-                db.engine.dispose()
-        finally:
-            _admin_execute(f'DROP DATABASE IF EXISTS "{DRIFT_DB_NAME}"')
+        with self.app.app_context(), db.engine.connect() as conn:
+            # conrelid::regclass maps each CHECK to its table.
+            rows = conn.execute(
+                sa.text(
+                    "SELECT conrelid::regclass::text, conname FROM pg_constraint "
+                    "WHERE contype = 'c' AND conname LIKE 'ck\\_%' ESCAPE '\\'"
+                )
+            ).all()
 
         # celery_* tables (and their built-in "ck_celery_..._check" constraints)
         # are owned by celery-sqlalchemy-scheduler, not by this app's models --

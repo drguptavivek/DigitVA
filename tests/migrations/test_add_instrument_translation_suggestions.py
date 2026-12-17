@@ -17,6 +17,7 @@ from flask_migrate import downgrade as alembic_downgrade
 from flask_migrate import upgrade as alembic_upgrade
 
 from config import TestConfig
+from tests.migrations.template_database import create_migration_database_sql
 
 MIGRATION_DB_NAME = "minerva_test_mits_mig"
 REVISION = "g3k7n1s5v9y2"
@@ -55,7 +56,9 @@ class InstrumentTranslationSuggestionsMigrationTest(unittest.TestCase):
         from tests.base import create_app_without_celery_takeover
 
         _drop_database()
-        _admin_execute(f'CREATE DATABASE "{MIGRATION_DB_NAME}"')
+        _admin_execute(
+            create_migration_database_sql(MIGRATION_DB_NAME, REVISION, before_upgrade=True)
+        )
         try:
             app = create_app_without_celery_takeover(SuggestionsMigrationConfig)
             with app.app_context():

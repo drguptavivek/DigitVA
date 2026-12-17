@@ -48,9 +48,10 @@ class TestDorisClinicalFinalization(BaseTestCase):
     USER_EMAIL_SUFFIX = f"+dorisfinal{_SUFFIX.lower()}"
 
     @classmethod
-    def _make_user(cls, email, password):
+    def _get_or_make_user(cls, email, password):
+        # Scope the lookup too: nontransactional tests can leave base users committed.
         local, domain = email.split("@", 1)
-        return super()._make_user(
+        return super()._get_or_make_user(
             f"{local}{cls.USER_EMAIL_SUFFIX}@{domain}", password
         )
 
@@ -82,7 +83,7 @@ class TestDorisClinicalFinalization(BaseTestCase):
                 VaProjectSites.site_id == cls.BASE_SITE_ID,
             )
         )
-        cls.reviewer = cls._make_user(
+        cls.reviewer = cls._get_or_make_user(
             "reviewer.doris.final@test.local", "ReviewerDorisFinal123"
         )
         cls.reviewer.landing_page = "reviewer"

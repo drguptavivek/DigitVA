@@ -8,6 +8,7 @@ import sqlalchemy as sa
 from flask_migrate import upgrade as alembic_upgrade
 
 from config import TestConfig
+from tests.migrations.template_database import create_migration_database_sql
 
 DATABASE = "minerva_test_final_uniqueness"
 PARENT = "d9e0f1a2b3c4"
@@ -49,7 +50,7 @@ class ActiveFinalAssessmentUniquenessTest(unittest.TestCase):
         from tests.base import create_app_without_celery_takeover
 
         _drop_database()
-        _admin(f'CREATE DATABASE "{DATABASE}"')
+        _admin(create_migration_database_sql(DATABASE, PARENT))
         try:
             app = create_app_without_celery_takeover(FinalUniquenessMigrationConfig)
             with app.app_context():

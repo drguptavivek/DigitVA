@@ -59,6 +59,7 @@ import unittest
 import uuid
 import warnings
 from datetime import datetime, timezone
+from functools import cache
 from urllib.parse import urlencode, urlparse
 
 # Suppress deprecation warnings from libraries in tests
@@ -84,6 +85,20 @@ from app.models import (
     VaUsers,
 )
 from config import TestConfig
+
+
+_BASE_ADMIN_PASSWORD = "BaseAdmin123"
+_BASE_PROJECT_PI_PASSWORD = "BaseProjectPi123"
+_BASE_CODER_PASSWORD = "BaseCoder123"
+_BASE_FIXTURE_PASSWORDS = {_BASE_ADMIN_PASSWORD, _BASE_PROJECT_PI_PASSWORD, _BASE_CODER_PASSWORD}
+
+
+@cache
+def _base_fixture_password_hash(password):
+    # Reuse only the hash; each class still creates and rolls back its own users.
+    user = VaUsers()
+    user.set_password(password)
+    return user.password
 
 
 def create_app_without_celery_takeover(config_class):
@@ -285,9 +300,9 @@ class BaseTestCase(unittest.TestCase):
             ))
             db.session.flush()
 
-        cls.base_admin_user = cls._get_or_make_user("base.admin@test.local", "BaseAdmin123")
-        cls.base_project_pi_user = cls._get_or_make_user("base.project_pi@test.local", "BaseProjectPi123")
-        cls.base_coder_user = cls._get_or_make_user("base.coder@test.local", "BaseCoder123")
+        cls.base_admin_user = cls._get_or_make_user("base.admin@test.local", _BASE_ADMIN_PASSWORD)
+        cls.base_project_pi_user = cls._get_or_make_user("base.project_pi@test.local", _BASE_PROJECT_PI_PASSWORD)
+        cls.base_coder_user = cls._get_or_make_user("base.coder@test.local", _BASE_CODER_PASSWORD)
 
         # Grants are idempotent via the role+user+scope combination
         admin_grant = db.session.scalar(
@@ -475,7 +490,10 @@ class BaseTestCase(unittest.TestCase):
             email_verified=True,
             user_status=VaStatuses.active,
         )
-        user.set_password(password)
+        if password in _BASE_FIXTURE_PASSWORDS:
+            user.password = _base_fixture_password_hash(password)
+        else:
+            user.set_password(password)
         db.session.add(user)
         db.session.flush()
         return user

@@ -21,6 +21,7 @@ from flask_migrate import upgrade as alembic_upgrade
 from sqlalchemy.exc import IntegrityError
 
 from config import TestConfig
+from tests.migrations.template_database import create_migration_database_sql
 
 MIGRATION_DB_NAME = "minerva_test_migration_b8f2d6a9c4e1"
 PARENT_REVISION = "e9d4b6f8a3c2"
@@ -61,7 +62,7 @@ def _admin_execute(statement):
 class CodSearchTelemetryMigrationTest(unittest.TestCase):
     def setUp(self):
         _admin_execute(f'DROP DATABASE IF EXISTS "{MIGRATION_DB_NAME}"')
-        _admin_execute(f'CREATE DATABASE "{MIGRATION_DB_NAME}"')
+        _admin_execute(create_migration_database_sql(MIGRATION_DB_NAME, PARENT_REVISION))
         self.addCleanup(lambda: _admin_execute(f'DROP DATABASE IF EXISTS "{MIGRATION_DB_NAME}"'))
 
         from tests.base import create_app_without_celery_takeover

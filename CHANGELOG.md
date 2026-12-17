@@ -5,6 +5,13 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-17
 
+- **Reduce repeated backend test setup (`digitva-h8846`, `digitva-kxnfr`, `digitva-28tlh`, `digitva-w314x`).**
+  Eligible migration tests can clone an opt-in PostgreSQL template.
+  Schema-drift checks share one full Alembic replay, base test fixtures
+  reuse password hashes per worker, and the polling rate-limit test stubs
+  Celery worker inspection. The timing-order experiment was removed after
+  exposing test isolation failures. See [test harness policy](docs/policy/test-harness.md).
+
 - **Freeze training corpus media once per source version (`digitva-l0f2p`).**
   After `flask training-demo freeze-media --apply` publishes a verified snapshot,
   trainee CSV imports and participant adds reuse its private files through

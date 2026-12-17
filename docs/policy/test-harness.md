@@ -3,7 +3,7 @@ title: Test Harness Policy
 doc_type: policy
 status: active
 owner: engineering
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 ---
 
 # Test Harness Policy
@@ -122,6 +122,36 @@ outright; serializing runs only narrows the window.
 test database therefore needs `--entrypoint sh`, or it migrates something you
 did not mean to touch on its way to doing what you asked.
 
+### Opt-in migration database template
+
+To compare full runs at eight workers, run the same selection with and without
+`-p tests.migrations.template_database` in `ARGS`:
+
+```sh
+make check-py TEST_DB=minerva_test_h8846 \
+  ARGS='tests -n 8 -p tests.migrations.template_database --durations=20'
+```
+
+The plugin builds one test database at revision `6c11b620f48f` in a separate
+process and removes it after the run. An eligible migration test clones it
+into a fresh scratch database and upgrades from there. The template must be
+at or before the setup revision and strictly before the migration under test.
+Full-chain, fresh-install and bespoke-schema tests still start from an empty
+database, as do tests that exercise revisions at or before the cutoff.
+Use the check runner's wall time, which includes template creation and cleanup.
+The single-runner rule applies because the per-file scratch database names are
+fixed.
+
+The schema-drift checks share one database built by replaying Alembic from
+empty to all heads. Each check uses its own read connection.
+
+### Timing-based ordering experiment
+
+The four-worker `--duration-order-from` experiment took 8m39s and failed
+40 tests. The same suite passed in 9m25s with the standard ordering.
+The option was removed. The remaining test isolation failures are tracked
+in `digitva-40y9r`.
+
 ### Isolation: class transaction plus per-test savepoint
 
 Nothing a test class writes ever reaches the database. `BaseTestCase`
@@ -130,6 +160,8 @@ Nothing a test class writes ever reaches the database. `BaseTestCase`
 1. `setUpClass()` opens one connection, begins a transaction on it, and binds
    `db.session` to that connection with `join_transaction_mode="create_savepoint"`.
    Base fixtures and class fixtures are seeded inside this transaction.
+   Workers reuse the hashes of the three fixed base fixture passwords when
+   creating fresh users for each class.
 2. `setUp()` opens a SAVEPOINT on that connection, one level inside the class
    transaction.
 3. `tearDown()` rolls back to the per-test savepoint. Class fixtures survive for

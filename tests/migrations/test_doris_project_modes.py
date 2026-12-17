@@ -7,6 +7,7 @@ from flask_migrate import downgrade as alembic_downgrade
 from flask_migrate import upgrade as alembic_upgrade
 
 from config import TestConfig
+from tests.migrations.template_database import create_migration_database_sql
 
 DATABASE = "minerva_test_doris_modes"
 PARENT = "d9e0f1a2b3c4"
@@ -45,7 +46,7 @@ class DorisProjectModesMigrationTest(unittest.TestCase):
         from tests.base import create_app_without_celery_takeover
 
         _drop_database()
-        _admin(f'CREATE DATABASE "{DATABASE}"')
+        _admin(create_migration_database_sql(DATABASE, PARENT))
         try:
             app = create_app_without_celery_takeover(DorisModeMigrationConfig)
             with app.app_context():

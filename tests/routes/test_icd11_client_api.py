@@ -512,5 +512,5 @@ class Icd11ClientApiTests(BaseTestCase):
         self.assertIn(f"path={API}/search", text)
         # The logger never parses this namespace's body (8 KiB cap is the API's).
         self.assertIn(f"path={API}/search query= payload=-", text)
-        for secret in (token, token.rsplit("_", 1)[1], f"Bearer {token}", QUERY):
+        for secret in (token, token.split("_", 2)[2], f"Bearer {token}", QUERY):
             self.assertNotIn(secret, text)

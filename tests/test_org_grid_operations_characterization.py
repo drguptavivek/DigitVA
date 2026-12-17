@@ -3,9 +3,9 @@
 Pins what the first file leaves open, on the code before the operation string
 dispatch became an OPERATIONS registry: every key of ``_BULK_ROLE_MAP``, the
 order in which validation stages fire (unknown operation, scope, inactive user),
-the order of DB writes and audit rows across a multi-user and multi-operation
-apply, and the state left behind when a batch fails part-way (the service
-flushes but never commits or rolls back; the caller owns the transaction).
+batched grant inserts and audit row order across a multi-user and multi-operation
+apply, and the state left behind when a batch fails part-way (the caller owns
+the transaction).
 """
 import uuid
 from datetime import UTC, datetime
@@ -245,7 +245,7 @@ class BulkApplyOperationsCharacterizationTests(BaseTestCase):
             self._apply([self.u1], "set_languages", actor=self.u1, languages=["english"])
         self.assertEqual(sorted(self.u2.vacode_language), ["english", "hindi"])
 
-    # -- ordering of writes and audit rows --------------------------------
+    # -- batched writes and audit ordering --------------------------------
 
     def _record_writes(self, fn):
         statements = []
@@ -265,13 +265,18 @@ class BulkApplyOperationsCharacterizationTests(BaseTestCase):
             sa.event.remove(db.engine, "before_cursor_execute", listener)
         return result, statements
 
-    def test_multi_user_apply_orders_writes_and_audit_rows_by_request_order(self):
+    def test_multi_user_apply_batches_inserts_and_orders_audit_rows_by_request_order(self):
         (summary, changed), writes = self._record_writes(
             lambda: self._apply([self.u2, self.u1], "coder", "own"))
         self.assertEqual(summary["grants_created"], 2)
         self.assertEqual([d["user_id"] for d, _a in changed], [self.u2.user_id, self.u1.user_id])
         self.assertEqual([d["org_unit_id"] for d, _a in changed], [self.c2.org_unit_id, self.c1.org_unit_id])
-        self.assertEqual(writes, [("INSERT", "va_user_access_grants")] * 2)
+        self.assertEqual(writes, [("INSERT", "va_user_access_grants")])
+        persisted = db.session.execute(
+            sa.select(VaUserAccessGrants.user_id, VaUserAccessGrants.grant_id)
+            .where(VaUserAccessGrants.user_id.in_([self.u1.user_id, self.u2.user_id]))
+        ).all()
+        self.assertEqual(dict(persisted), {d["user_id"]: d["grant_id"] for d, _ in changed})
 
     def test_multi_operation_sequence_leaves_the_exact_audit_trail(self):
         trail = []
@@ -292,18 +297,22 @@ class BulkApplyOperationsCharacterizationTests(BaseTestCase):
         ])
         self.assertEqual({r[2] for r in self._grant_rows(self.u1)}, {"deactive"})
 
-    def test_grant_then_paired_revoke_order_within_one_apply(self):
+    def test_paired_revoke_preserves_audit_order_and_applies_both_changes(self):
         self._apply([self.u3], "viewer_pii", "project")
         (summary, changed), writes = self._record_writes(
             lambda: self._apply([self.u3], "collaborator", "project"))
-        # grant the role first, then revoke the paired collaborator_pii.
+        self.assertEqual(summary["grants_created"], 1)
+        self.assertEqual(summary["grants_revoked"], 1)
         self.assertEqual([(d["role"], a) for d, a in changed],
                          [("collaborator", "grant_created"), ("collaborator_pii", "grant_revoked")])
-        self.assertEqual(writes, [("INSERT", "va_user_access_grants"), ("UPDATE", "va_user_access_grants")])
+        self.assertCountEqual(writes, [("INSERT", "va_user_access_grants"), ("UPDATE", "va_user_access_grants")])
+        self.assertEqual(self._grant_rows(self.u3), [
+            ("collaborator", "project", "active"), ("collaborator_pii", "project", "deactive"),
+        ])
 
     # -- partial failure ---------------------------------------------------
 
-    def test_failure_mid_batch_leaves_earlier_flushed_rows_and_returns_nothing(self):
+    def test_validation_failure_mid_batch_does_not_insert_earlier_grant(self):
         anm = next(c for c in org.list_cadres(self.PROJECT) if c.cadre_code == "ANM")
         db.session.add(MasOrgUnitWorker(
             project_id=self.PROJECT, org_unit_id=self.c2.org_unit_id, cadre_id=anm.cadre_id,
@@ -313,9 +322,11 @@ class BulkApplyOperationsCharacterizationTests(BaseTestCase):
         with self.assertRaises(org.OrganizationError) as ctx:
             self._apply([self.u1, self.u3], "coder", "own")
         self.assertIn("not defined at level", str(ctx.exception))
-        # The service neither commits nor rolls back: u1's grant is still in the session.
-        self.assertEqual(self._grant_rows(self.u1), [("coder", "org_unit", "active")])
+        self.assertEqual(self._grant_rows(self.u1), [])
         self.assertEqual(self._grant_rows(self.u3), [])
+        summary, _ = self._apply([self.u1], "coder", "own")
+        self.assertEqual(summary["grants_created"], 1)
+        self.assertEqual(self._grant_rows(self.u1), [("coder", "org_unit", "active")])
 
     def test_public_names_stay_importable_from_both_modules(self):
         for name in ("bulk_apply_project_users_grid", "_BULK_ROLE_MAP", "get_project_users_grid"):

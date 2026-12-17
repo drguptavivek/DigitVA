@@ -49,6 +49,9 @@ class ApplyContext:
     users_map: dict[uuid.UUID, VaUsers]
     summary: dict
     changed_grants: list[tuple[dict, str]] = field(default_factory=list)
+    # Keep new rows out of the session until all lookups have run, so
+    # validation queries cannot autoflush a partial batch.
+    new_grants: list[VaUserAccessGrants] = field(default_factory=list)
 
     def load(self) -> None:
         # Preload project units, level_cadres, workers, and existing grants in bulk
@@ -306,6 +309,7 @@ class ApplyContext:
         g = self.unit_grants_map.get((uid, role, unit_id))
         if g is None:
             g = VaUserAccessGrants(
+                grant_id=uuid.uuid4(),
                 user_id=uid,
                 role=role,
                 scope_type=VaAccessScopeTypes.org_unit,
@@ -315,8 +319,7 @@ class ApplyContext:
                 grant_status=VaStatuses.active,
                 created_by_user_id=self.actor.user_id,
             )
-            db.session.add(g)
-            db.session.flush()
+            self.new_grants.append(g)
             self.unit_grants_map[(uid, role, unit_id)] = g
             self.all_user_project_grants.setdefault(uid, []).append(g)
             self.summary["grants_created"] += 1
@@ -381,6 +384,7 @@ class ApplyContext:
                 g = self.site_grants_map.get((uid, role, ps.project_site_id))
                 if g is None:
                     g = VaUserAccessGrants(
+                        grant_id=uuid.uuid4(),
                         user_id=uid,
                         role=role,
                         scope_type=VaAccessScopeTypes.project_site,
@@ -388,8 +392,7 @@ class ApplyContext:
                         grant_status=VaStatuses.active,
                         created_by_user_id=self.actor.user_id,
                     )
-                    db.session.add(g)
-                    db.session.flush()
+                    self.new_grants.append(g)
                     self.site_grants_map[(uid, role, ps.project_site_id)] = g
                     self.all_user_project_grants.setdefault(uid, []).append(g)
                     self.summary["grants_created"] += 1
@@ -436,6 +439,7 @@ class ApplyContext:
         g = self.proj_grants_map.get((uid, role))
         if g is None:
             g = VaUserAccessGrants(
+                grant_id=uuid.uuid4(),
                 user_id=uid,
                 role=role,
                 scope_type=VaAccessScopeTypes.project,
@@ -443,8 +447,7 @@ class ApplyContext:
                 grant_status=VaStatuses.active,
                 created_by_user_id=self.actor.user_id,
             )
-            db.session.add(g)
-            db.session.flush()
+            self.new_grants.append(g)
             self.proj_grants_map[(uid, role)] = g
             self.all_user_project_grants.setdefault(uid, []).append(g)
             self.summary["grants_created"] += 1

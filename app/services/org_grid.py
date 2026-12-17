@@ -334,5 +334,6 @@ def bulk_apply_project_users_grid(
     if op is None:
         raise OrganizationError(f"Unknown bulk operation {operation!r}.")
     op.handler(ctx)
+    db.session.add_all(ctx.new_grants)
     db.session.flush()
     return ctx.summary, ctx.changed_grants

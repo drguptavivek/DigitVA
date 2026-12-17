@@ -409,6 +409,10 @@ class Config:
     MAIL_USE_SSL = os.environ.get("MAIL_USE_SSL", "false").lower() in ("true", "1", "yes")
     MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
+    # Transport: "smtp" (Flask-Mail, above) or "ses" (Amazon SES v2 through the
+    # EC2 instance role; no keys). Baseline: docs/policy/email-delivery-policy.md.
+    MAIL_BACKEND = os.environ.get("MAIL_BACKEND", "smtp").strip().lower()
+    SES_REGION = os.environ.get("SES_REGION", "ap-south-1")
     # Provisional: 1 bulk invitation per 2 s; MAX_ROWS 1000 x 2 s = 2000 s stays under
     # the broker's 1 h visibility timeout (beyond it delayed tasks are redelivered as duplicates).
     INVITE_PACE_SECONDS = int(os.environ.get("INVITE_PACE_SECONDS", "2"))
@@ -838,6 +842,8 @@ class TestConfig(Config):
     HIBP_PASSWORD_BREACH_CHECK_ENABLED = False
     HIBP_PASSWORD_BREACH_CHECK_TIMEOUT_SECONDS = 1.0
     MAIL_SUPPRESS_SEND = True
+    # Off whatever .env holds: tests exercise the SMTP path and its outbox.
+    MAIL_BACKEND = "smtp"
     # Low enough that a test solves it in microseconds; individual tests that
     # care about the difficulty check itself override this further.
     CAPTCHA_DIFFICULTY = 4

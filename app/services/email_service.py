@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import smtplib
+import threading
 from datetime import UTC, datetime
 
 from flask import current_app, render_template
@@ -33,8 +34,15 @@ def init_mail(app) -> None:
     mail.init_app(app)
 
 
+def _uses_ses() -> bool:
+    return (current_app.config.get("MAIL_BACKEND") or "smtp").strip().lower() == "ses"
+
+
 def is_mail_configured() -> bool:
-    """Return True if SMTP is configured (non-empty MAIL_SERVER)."""
+    """Return True if mail can be sent: the SES backend (credentials come from
+    the instance role) or SMTP with a non-empty MAIL_SERVER."""
+    if _uses_ses():
+        return True
     server = current_app.config.get("MAIL_SERVER", "")
     return bool(server and server != "localhost")
 
@@ -47,6 +55,65 @@ def can_send_mail() -> bool:
         and _email_delivery_enabled()
         and not current_app.config.get("MAIL_SUPPRESS_SEND")
     )
+
+
+class SesSendError(RuntimeError):
+    """An SES send failed. The text is the AWS error code only (no address)."""
+
+
+_ses_clients: dict[str, object] = {}
+_ses_client_lock = threading.Lock()
+
+
+def _ses_client(region: str):
+    """One SES v2 client per region per process. No keys are passed: boto3
+    resolves the EC2 instance role through its default credential chain."""
+    client = _ses_clients.get(region)
+    if client is None:
+        with _ses_client_lock:
+            client = _ses_clients.get(region)
+            if client is None:
+                import boto3
+                from botocore.config import Config as BotoConfig
+
+                client = boto3.client(
+                    "sesv2",
+                    region_name=region,
+                    config=BotoConfig(
+                        retries={"max_attempts": 3, "mode": "standard"},
+                        connect_timeout=5,
+                        read_timeout=20,
+                    ),
+                )
+                _ses_clients[region] = client
+    return client
+
+
+def reset_ses_clients() -> None:
+    """Drop the cached clients. Tests only."""
+    with _ses_client_lock:
+        _ses_clients.clear()
+
+
+def _send_via_ses(msg: Message) -> None:
+    """Send the built Flask-Mail message as a raw SES v2 message, so inline
+    images, Reply-To and the text/HTML parts travel exactly as over SMTP.
+    Raises RuntimeError carrying the AWS error code only: the AWS message can
+    echo an address."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    if msg.has_bad_headers():
+        raise SesSendError("SES send failed: BadHeaders")
+    try:
+        _ses_client(current_app.config.get("SES_REGION") or "ap-south-1").send_email(
+            Destination={"ToAddresses": list(msg.send_to)},
+            Content={"Raw": {"Data": msg.as_bytes()}},
+        )
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "Unknown")
+        raise SesSendError(f"SES send failed: {code}") from exc
+    except BotoCoreError as exc:
+        raise SesSendError(f"SES send failed: {type(exc).__name__}") from exc
 
 
 def _masked_recipients(to) -> str:
@@ -435,7 +502,7 @@ def send_account_deletion_request_notice(*, to: str, name: str, email: str | Non
 def _actually_send_email(
     to: str, subject: str, template_name: str, context: dict, inline_images=None, reply_to=None
 ) -> None:
-    """Render templates and send via Flask-Mail. Runs inside Celery worker,
+    """Render templates and send via Flask-Mail or SES. Runs inside Celery worker,
     or inline for credential-bearing mail. *inline_images* is a list of
     ``(content_id, png_bytes)`` the HTML references as ``cid:<content_id>``;
     synchronous senders only, never through the Celery task. *reply_to* sets
@@ -459,7 +526,11 @@ def _actually_send_email(
             f"{content_id}.png", "image/png", data,
             disposition="inline", headers={"Content-ID": f"<{content_id}>"},
         )
-    mail.send(msg)
+    if _uses_ses():
+        if not current_app.config.get("MAIL_SUPPRESS_SEND"):
+            _send_via_ses(msg)
+    else:
+        mail.send(msg)
     log.info("Email sent to %s: %s", _masked_recipients(to), subject)
 
 
@@ -515,6 +586,8 @@ try:
             attempts = _dispatch_email.max_retries + 1
             code = getattr(exc, "smtp_code", None) or getattr(exc, "errno", None)
             error = f"{type(exc).__name__}({code})" if code else type(exc).__name__
+            if isinstance(exc, SesSendError):
+                error = str(exc)  # the AWS error code only, by construction
             if attempt >= attempts:
                 log.error(
                     "Email send gave up for %s after %d attempts (%s): %s",

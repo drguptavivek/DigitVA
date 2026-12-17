@@ -5,6 +5,11 @@ What landed, newest first. Details live in the commits and the linked docs;
 
 ## 2026-12-17
 
+- **Send email through Amazon SES (`digitva-atc5y`).** `MAIL_BACKEND=ses`
+  sends the same messages as raw SES v2 mail through the EC2 instance role,
+  with no stored keys; SMTP stays the default. See
+  [email delivery policy](docs/policy/email-delivery-policy.md).
+
 - **Reduce repeated backend test setup (`digitva-h8846`, `digitva-kxnfr`, `digitva-28tlh`, `digitva-w314x`).**
   Eligible migration tests can clone an opt-in PostgreSQL template.
   Schema-drift checks share one full Alembic replay, base test fixtures

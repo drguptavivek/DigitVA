@@ -248,3 +248,88 @@ class TestEmailService(BaseTestCase):
 
         self.app.config["EMAIL_DELIVERY_ENABLED"] = old_enabled
         dispatch_delay.assert_not_called()
+
+
+class TestSesBackend(BaseTestCase):
+    def _send(self, **config):
+        from app.services.email_service import _actually_send_email
+
+        with patch.dict(self.app.config, {"MAIL_BACKEND": "ses", **config}), patch(
+            "app.services.email_service.render_template", return_value="x"
+        ), patch("app.services.email_service.mail.send") as smtp_send, patch(
+            "app.services.email_service._ses_client"
+        ) as ses_client:
+            _actually_send_email(
+                to="a@example.org", subject="S", template_name="emails/x", context={},
+                reply_to="r@example.org", inline_images=[("cid1", b"png")],
+            )
+        return smtp_send, ses_client
+
+    def test_ses_is_configured_without_a_mail_server(self):
+        from app.services.email_service import is_mail_configured
+
+        with self.app.app_context(), patch.dict(
+            self.app.config, {"MAIL_BACKEND": "ses", "MAIL_SERVER": "localhost"}
+        ):
+            self.assertTrue(is_mail_configured())
+
+    def test_ses_sends_raw_message_not_smtp(self):
+        with self.app.app_context():
+            smtp_send, ses_client = self._send(MAIL_SUPPRESS_SEND=False)
+        smtp_send.assert_not_called()
+        kwargs = ses_client.return_value.send_email.call_args.kwargs
+        self.assertEqual(kwargs["Destination"], {"ToAddresses": ["a@example.org"]})
+        raw = kwargs["Content"]["Raw"]["Data"]
+        self.assertIn(b"Reply-To: r@example.org", raw)
+        self.assertIn(b"Content-ID: <cid1>", raw)
+
+    def test_ses_honours_mail_suppress_send(self):
+        with self.app.app_context():
+            _, ses_client = self._send(MAIL_SUPPRESS_SEND=True)
+        ses_client.return_value.send_email.assert_not_called()
+
+    def test_ses_client_error_becomes_runtime_error_with_code_only(self):
+        from botocore.exceptions import ClientError
+
+        err = ClientError({"Error": {"Code": "MessageRejected", "Message": "a@example.org bad"}}, "SendEmail")
+        with self.app.app_context(), patch.dict(
+            self.app.config, {"MAIL_BACKEND": "ses", "MAIL_SUPPRESS_SEND": False}
+        ), patch("app.services.email_service.render_template", return_value="x"), patch(
+            "app.services.email_service._ses_client"
+        ) as ses_client:
+            ses_client.return_value.send_email.side_effect = err
+            from app.services.email_service import _actually_send_email
+
+            with self.assertRaises(RuntimeError) as ctx:
+                _actually_send_email(to="a@example.org", subject="S", template_name="t", context={})
+        self.assertEqual(str(ctx.exception), "SES send failed: MessageRejected")
+
+    def test_ses_missing_credentials_become_ses_send_error(self):
+        from botocore.exceptions import NoCredentialsError
+
+        from app.services.email_service import SesSendError, _actually_send_email
+
+        with self.app.app_context(), patch.dict(
+            self.app.config, {"MAIL_BACKEND": "ses", "MAIL_SUPPRESS_SEND": False}
+        ), patch("app.services.email_service.render_template", return_value="x"), patch(
+            "app.services.email_service._ses_client"
+        ) as ses_client:
+            ses_client.return_value.send_email.side_effect = NoCredentialsError()
+            with self.assertRaises(SesSendError) as ctx:
+                _actually_send_email(to="a@example.org", subject="S", template_name="t", context={})
+        self.assertEqual(str(ctx.exception), "SES send failed: NoCredentialsError")
+
+    def test_dispatch_retries_ses_failure_without_suppressing_recipient(self):
+        from app.services.email_service import SesSendError, _dispatch_email
+
+        with self.app.app_context(), patch(
+            "app.services.email_service._should_attempt_email_delivery", return_value=True
+        ), patch(
+            "app.services.email_service._actually_send_email",
+            side_effect=SesSendError("SES send failed: MessageRejected"),
+        ), patch("app.services.email_service._mark_suppressed_email") as mark, patch.object(
+            _dispatch_email, "retry", side_effect=RuntimeError("retry-called")
+        ) as retry:
+            with self.assertRaises(RuntimeError):
+                _dispatch_email.apply(args=("a@example.org", "S", "t", {})).get()
+        mark.assert_not_called()

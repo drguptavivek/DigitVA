@@ -3,7 +3,7 @@ title: Runtime And Operations
 doc_type: current-state
 status: active
 owner: engineering
-last_updated: 2026-12-13
+last_updated: 2026-12-17
 ---
 
 # Runtime And Operations
@@ -1285,7 +1285,10 @@ What exists today:
 
 - Flask-Mail integration in [`app/services/email_service.py`](../../app/services/email_service.py)
 - Celery task dispatch for verification and password-reset messages
-- SMTP settings in [`config.py`](../../config.py)
+- SMTP settings in [`config.py`](../../config.py); `MAIL_BACKEND=ses` sends the
+  same messages through Amazon SES v2 (`SES_REGION`, default `ap-south-1`) with
+  the EC2 instance role, no stored keys (policy:
+  [`email-delivery-policy.md`](../policy/email-delivery-policy.md))
 - email verification and password reset templates under
   [`app/templates/emails`](../../app/templates/emails)
 - Redis/cache-backed recipient suppression after permanent SMTP failures
